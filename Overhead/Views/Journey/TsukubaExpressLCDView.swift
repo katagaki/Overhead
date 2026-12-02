@@ -172,8 +172,21 @@ struct TsukubaExpressLCDView: View {
             ) { color in
                 TXBandShape(roundedOnLeading: !mirrored)
                     .fill(runGradient(color))
+                    .overlay(
+                        TXBandShape(roundedOnLeading: !mirrored).fill(
+                            LinearGradient(
+                                stops: [
+                                    .init(color: .white.opacity(0.24), location: 0.0),
+                                    .init(color: .clear, location: 0.45),
+                                    .init(color: .black.opacity(0.14), location: 1.0),
+                                ],
+                                startPoint: .top, endPoint: .bottom
+                            )
+                        )
+                    )
                     .frame(height: Self.bandHeight)
             }
+            .shadow(color: .black.opacity(0.18), radius: 0.8, x: 0, y: 0.8)
 
             // Everything behind the train, capped where the train stands.
             Rectangle()
@@ -239,7 +252,10 @@ struct TsukubaExpressLCDView: View {
             }
         }
         .frame(width: Self.minuteBox.width, height: Self.minuteBox.height)
-        .background(Color.white)
+        .background(
+            LinearGradient(colors: [.white, Color(hex: "#E6E8EF")],
+                           startPoint: .top, endPoint: .bottom)
+        )
         .overlay(Rectangle().strokeBorder(Self.ink.opacity(0.55), lineWidth: 0.5))
     }
 

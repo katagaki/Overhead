@@ -37,12 +37,44 @@ extension EnvironmentValues {
     }
 }
 
-/// The screen clip every LCD style applies inside its bezel.
+/// The screen clip every LCD style applies inside its bezel, with a subtle
+/// recessed glass finish so panels read as backlit hardware behind acrylic.
 struct LCDScreenClip: ViewModifier {
     @Environment(\.lcdScreenCornerRadius) private var radius
 
     func body(content: Content) -> some View {
-        content.clipShape(RoundedRectangle(cornerRadius: radius))
+        let shape = RoundedRectangle(cornerRadius: radius)
+        content
+            .overlay {
+                ZStack {
+                    // Subtle anti-glare acrylic reflection across the upper-left corner.
+                    LinearGradient(
+                        stops: [
+                            .init(color: .white.opacity(0.055), location: 0.0),
+                            .init(color: .white.opacity(0.015), location: 0.32),
+                            .init(color: .clear, location: 0.52),
+                            .init(color: .black.opacity(0.03), location: 1.0),
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    // Recessed top-edge inner shadow from the bezel lip.
+                    VStack(spacing: 0) {
+                        LinearGradient(
+                            colors: [.black.opacity(0.18), .clear],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .frame(height: 3)
+                        Spacer(minLength: 0)
+                    }
+                    // Crisp inner seating hairline.
+                    shape
+                        .strokeBorder(Color.black.opacity(0.24), lineWidth: 0.8)
+                }
+                .allowsHitTesting(false)
+            }
+            .clipShape(shape)
     }
 }
 
@@ -134,6 +166,9 @@ struct StyledTrainLCDView: View {
         case .keisei:
             KeiseiLCDView(journey: journey, state: state, lineColor: lineColor,
                           orientation: orientation)
+        case .mrt:
+            MRTLCDView(journey: journey, state: state, lineColor: lineColor,
+                       orientation: orientation)
         }
     }
 }

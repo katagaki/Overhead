@@ -30,9 +30,24 @@ struct LEDMatrixView: View {
         GeometryReader { geo in
             let scale = geo.size.width / Self.designWidth
             ZStack {
-                Color(hue: 0, saturation: 0, brightness: 0.05)
+                LinearGradient(
+                    colors: [Color(hex: "#0D0F0E"), Color(hex: "#070808")],
+                    startPoint: .top, endPoint: .bottom
+                )
                 offDots
                 onDots(pages)
+                // Smoked acrylic cover sheen & recessed inner frame lip.
+                LinearGradient(
+                    stops: [
+                        .init(color: .white.opacity(0.06), location: 0.0),
+                        .init(color: .white.opacity(0.015), location: 0.35),
+                        .init(color: .clear, location: 0.42),
+                    ],
+                    startPoint: .top, endPoint: .bottom
+                )
+                RoundedRectangle(cornerRadius: 2)
+                    .strokeBorder(Color.white.opacity(0.07), lineWidth: 0.8)
+                    .padding(3)
             }
             .frame(width: Self.designWidth, height: Self.designHeight)
             .scaleEffect(scale, anchor: .topLeading)
@@ -48,7 +63,7 @@ struct LEDMatrixView: View {
                 for col in 0..<Self.gridColumns {
                     ctx.fill(
                         Path(ellipseIn: Self.dotRect(col: col, row: row)),
-                        with: .color(.white.opacity(0.055))
+                        with: .color(Color(hex: "#1E221E"))
                     )
                 }
             }
@@ -72,10 +87,22 @@ struct LEDMatrixView: View {
             guard shown.contains(sourceColumn) else { continue }
             for row in 0..<Self.lineRows {
                 let colorIndex = page.raster.dot(column: sourceColumn, row: row)
-                guard colorIndex > 0 else { continue }
+                guard colorIndex > 0, let led = LEDColor(rawValue: colorIndex - 1) else { continue }
+                let rect = Self.dotRect(col: col, row: rowBase + row)
+                // Outer LED bloom halo.
                 ctx.fill(
-                    Path(ellipseIn: Self.dotRect(col: col, row: rowBase + row)),
-                    with: .color(LEDColor(rawValue: colorIndex - 1)!.color)
+                    Path(ellipseIn: rect.insetBy(dx: -Self.dotPitch * 0.42, dy: -Self.dotPitch * 0.42)),
+                    with: .color(led.color.opacity(0.22))
+                )
+                // Saturated LED lens body.
+                ctx.fill(
+                    Path(ellipseIn: rect),
+                    with: .color(led.color)
+                )
+                // Bright phosphor center core.
+                ctx.fill(
+                    Path(ellipseIn: rect.insetBy(dx: rect.width * 0.28, dy: rect.height * 0.28)),
+                    with: .color(led.coreColor.opacity(0.6))
                 )
             }
         }
@@ -276,9 +303,17 @@ private enum LEDColor: UInt8 {
 
     var color: Color {
         switch self {
-        case .orange: return Color(hex: "#FF9E00")
-        case .green: return Color(hex: "#61E82B")
-        case .red: return Color(hex: "#FF3A24")
+        case .orange: return Color(hex: "#FF9600")
+        case .green: return Color(hex: "#4CE82E")
+        case .red: return Color(hex: "#FF321E")
+        }
+    }
+
+    var coreColor: Color {
+        switch self {
+        case .orange: return Color(hex: "#FFE399")
+        case .green: return Color(hex: "#C8FFBE")
+        case .red: return Color(hex: "#FFB3A8")
         }
     }
 

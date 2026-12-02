@@ -17,6 +17,7 @@ enum TrainLCDStyle: String, CaseIterable, Identifiable {
     case rinkai
     case tsukubaExpress
     case keisei
+    case mrt
 
     static let storageKey = "journey.lcdStyle"
 
@@ -34,7 +35,7 @@ enum TrainLCDStyle: String, CaseIterable, Identifiable {
         switch self {
         case .ledMatrix, .shinkansen, .tube, .neon: return 1.0 / 24.0
         case .galaxy: return 1.0 / 8.0
-        case .joban, .keihinTohoku, .tokyoMetro, .rinkai, .tsukubaExpress: return 0.5
+        case .joban, .keihinTohoku, .yamanote, .tokyoMetro, .rinkai, .tsukubaExpress, .keisei, .hankyu, .mrt: return 0.5
         default: return 1.0
         }
     }
@@ -42,7 +43,7 @@ enum TrainLCDStyle: String, CaseIterable, Identifiable {
     /// The rest show their own fixed languages whatever the selection.
     var followsLanguageSelection: Bool {
         switch self {
-        case .joban, .keihinTohoku, .yamanote, .tokyoMetro, .rinkai, .tsukubaExpress, .keisei: return true
+        case .joban, .keihinTohoku, .yamanote, .tokyoMetro, .rinkai, .tsukubaExpress, .keisei, .mrt: return true
         case .ledMatrix, .kivotos, .shinkansen, .hankyu, .tube, .find, .neon, .galaxy: return false
         }
     }
@@ -65,6 +66,7 @@ enum TrainLCDStyle: String, CaseIterable, Identifiable {
         case .rinkai: return "りんかい線"
         case .tsukubaExpress: return "つくばエクスプレス"
         case .keisei: return "京成"
+        case .mrt: return "シンガポールMRT"
         }
     }
 }
@@ -90,7 +92,7 @@ enum TrainLCDStyleCategory: String, CaseIterable, Identifiable {
         switch self {
         case .standard:
             return [.joban, .yamanote, .keihinTohoku, .tokyoMetro,
-                    .rinkai, .tsukubaExpress, .keisei, .hankyu, .find]
+                    .rinkai, .tsukubaExpress, .keisei, .hankyu, .find, .mrt]
         case .strips: return [.ledMatrix, .shinkansen, .tube]
         case .fictional: return [.kivotos, .neon, .galaxy]
         }

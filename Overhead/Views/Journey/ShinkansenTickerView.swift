@@ -28,7 +28,12 @@ struct ShinkansenTickerView: View {
             let scale = geo.size.width / Self.designWidth
             VStack(spacing: 0) {
                 Color.clear.frame(height: 5)
-                Self.bodyBlue.frame(height: Self.stripeHeight)
+                LinearGradient(
+                    colors: [Color(hex: "#1964BE"), Self.bodyBlue, Color(hex: "#0C3F82")],
+                    startPoint: .top, endPoint: .bottom
+                )
+                .frame(height: Self.stripeHeight)
+                .shadow(color: .black.opacity(0.16), radius: 0.8, x: 0, y: 0.8)
                 Color.clear.frame(height: 4)
                 window
                     .frame(height: Self.windowHeight)
@@ -36,7 +41,7 @@ struct ShinkansenTickerView: View {
             }
             .frame(width: Self.designWidth, height: Self.designHeight, alignment: .top)
             .background(LinearGradient(
-                colors: [Color(hex: "#FDFDFC"), Color(hex: "#ECEFF1")],
+                colors: [Color(hex: "#FBFBF9"), Color(hex: "#E8ECEF")],
                 startPoint: .top, endPoint: .bottom
             ))
             .scaleEffect(scale, anchor: .topLeading)
@@ -50,36 +55,84 @@ struct ShinkansenTickerView: View {
         let segments = self.segments
         return LCDTimeline(animationInterval: 1.0 / 30.0) { context in
             Canvas { ctx, size in
-                ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(hex: "#050505")))
+                ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(hex: "#08090B")))
                 if context.reduceMotion {
                     drawStaticPage(ctx, size: size, segments: segments, at: context.date)
-                    return
-                }
-                let resolved = segments.map { segment in
-                    ctx.resolve(
-                        Text(verbatim: segment.text)
-                            .font(.system(size: 24, weight: .bold))
-                            .foregroundColor(segment.color)
-                    )
-                }
-                let widths = resolved.map { $0.measure(in: CGSize(width: .greatestFiniteMagnitude, height: size.height)).width }
-                let total = widths.reduce(0, +)
-                let cycle = total + size.width
-                let t = context.date.timeIntervalSinceReferenceDate
-                let offset = (t * Self.scrollPointsPerSecond).truncatingRemainder(dividingBy: cycle)
-                var x = size.width - offset
-                ctx.clip(to: Path(CGRect(origin: .zero, size: size)))
-                for (text, width) in zip(resolved, widths) {
-                    if x + width > 0 && x < size.width {
-                        ctx.draw(text, at: CGPoint(x: x, y: size.height / 2), anchor: .leading)
+                } else {
+                    let resolved = segments.map { segment in
+                        ctx.resolve(
+                            Text(verbatim: segment.text)
+                                .font(LCDFont.gothic(size: 23, weight: .bold))
+                                .foregroundColor(segment.color)
+                        )
                     }
-                    x += width
+                    let widths = resolved.map { $0.measure(in: CGSize(width: .greatestFiniteMagnitude, height: size.height)).width }
+                    let total = widths.reduce(0, +)
+                    let cycle = total + size.width
+                    let t = context.date.timeIntervalSinceReferenceDate
+                    let offset = (t * Self.scrollPointsPerSecond).truncatingRemainder(dividingBy: cycle)
+                    var x = size.width - offset
+                    ctx.clip(to: Path(CGRect(origin: .zero, size: size)))
+
+                    // Soft LED bloom pass behind the scrolling full-color text.
+                    ctx.drawLayer { glowLayer in
+                        glowLayer.addFilter(.blur(radius: 2.2))
+                        glowLayer.opacity = 0.55
+                        var gx = x
+                        for (text, width) in zip(resolved, widths) {
+                            if gx + width > 0 && gx < size.width {
+                                glowLayer.draw(text, at: CGPoint(x: gx, y: size.height / 2), anchor: .leading)
+                            }
+                            gx += width
+                        }
+                    }
+
+                    for (text, width) in zip(resolved, widths) {
+                        if x + width > 0 && x < size.width {
+                            ctx.draw(text, at: CGPoint(x: x, y: size.height / 2), anchor: .leading)
+                        }
+                        x += width
+                    }
                 }
+
+                // Subtle fine LED pixel-pitch matrix mask (N700A/N700S full-color LED look).
+                let pitch: CGFloat = 2.0
+                var grid = Path()
+                var gy: CGFloat = 0
+                while gy < size.height {
+                    grid.move(to: CGPoint(x: 0, y: gy))
+                    grid.addLine(to: CGPoint(x: size.width, y: gy))
+                    gy += pitch
+                }
+                var gx: CGFloat = 0
+                while gx < size.width {
+                    grid.move(to: CGPoint(x: gx, y: 0))
+                    grid.addLine(to: CGPoint(x: gx, y: size.height))
+                    gx += pitch
+                }
+                ctx.stroke(grid, with: .color(.black.opacity(0.36)), lineWidth: 0.65)
             }
+        }
+        .overlay {
+            LinearGradient(
+                stops: [
+                    .init(color: .white.opacity(0.08), location: 0.0),
+                    .init(color: .white.opacity(0.02), location: 0.32),
+                    .init(color: .clear, location: 0.42),
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+            .allowsHitTesting(false)
         }
         .overlay(
             RoundedRectangle(cornerRadius: 4)
-                .strokeBorder(Color(hex: "#43474D"), lineWidth: 2)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [Color(hex: "#26292E"), Color(hex: "#585D65")],
+                        startPoint: .top, endPoint: .bottom
+                    ),
+                    lineWidth: 2
+                )
         )
         .clipShape(RoundedRectangle(cornerRadius: 4))
     }
@@ -88,7 +141,7 @@ struct ShinkansenTickerView: View {
         func resolve(_ run: LCDTextPaging.Run) -> GraphicsContext.ResolvedText {
             ctx.resolve(
                 Text(verbatim: run.text)
-                    .font(.system(size: 24, weight: .bold))
+                    .font(LCDFont.gothic(size: 23, weight: .bold))
                     .foregroundColor(segments[run.style].color)
             )
         }

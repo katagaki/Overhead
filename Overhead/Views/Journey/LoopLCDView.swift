@@ -16,7 +16,8 @@ struct LoopLCDView: View {
     private static let designHeight: CGFloat = designWidth * 9 / 16
     private static let headerHeight: CGFloat = 58
     private static let maxStops = 5
-    private static let markerRed = Color(hex: "#7A2B20")
+    private static let markerRed = Color(hex: "#D71920")
+    private static let markerRedDim = Color(hex: "#8E161B")
 
     // Stop layout, dialed in by hand.
     private static let stopT: [CGFloat] = [0.2, 0.33, 0.44, 0.53, 0.62]
@@ -39,15 +40,16 @@ struct LoopLCDView: View {
     }
 
     var body: some View {
-        LCDTimeline(every: 1.0) { context in
+        LCDTimeline(every: 0.5) { context in
             GeometryReader { geo in
                 let scale = geo.size.width / Self.designWidth
                 let language = context.language
                 let phase = LCDPhase.of(journey: journey, state: state, now: context.date)
+                let markerLit = state.currentStationIndex != nil || context.isLit(period: 0.5)
                 VStack(spacing: 0) {
                     header(language: language, phase: phase)
                         .frame(height: Self.headerHeight)
-                    arcBody(now: context.date, language: language)
+                    arcBody(now: context.date, language: language, markerLit: markerLit)
                         .frame(maxHeight: .infinity)
                 }
                 .frame(width: Self.designWidth, height: Self.designHeight)
@@ -64,14 +66,26 @@ struct LoopLCDView: View {
     private func header(language: TrainLCDLanguage, phase: LCDPhase) -> some View {
         HStack(spacing: 0) {
             VStack(alignment: .trailing, spacing: 1) {
-                Text(language.destinationName(journey))
-                    .font(LCDFont.gothic(size: 12.5, weight: .heavy))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .frame(height: 13)
-                Text(verbatim: language.directionSuffix)
-                    .font(LCDFont.gothic(size: 6.5, weight: .bold))
-                    .frame(height: 7)
+                if language.isLatin {
+                    Text(verbatim: "for")
+                        .font(LCDFont.latin(size: 7.5, weight: .bold))
+                        .opacity(0.85)
+                        .frame(height: 8)
+                    Text(language.destinationName(journey))
+                        .font(LCDFont.latin(size: 12, weight: .bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.55)
+                        .frame(height: 13)
+                } else {
+                    Text(language.destinationName(journey))
+                        .font(LCDFont.gothic(size: 12.5, weight: .heavy))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .frame(height: 13)
+                    Text(verbatim: language.directionSuffix)
+                        .font(LCDFont.gothic(size: 6.5, weight: .bold))
+                        .frame(height: 7)
+                }
             }
             .foregroundColor(.white)
             .frame(width: 54, alignment: .trailing)
@@ -80,7 +94,19 @@ struct LoopLCDView: View {
             .padding(.bottom, 3)
 
             Rectangle()
-                .fill(lineColor)
+                .fill(
+                    LinearGradient(
+                        stops: [
+                            .init(color: lineColor, location: 0.0),
+                            .init(color: lineColor.opacity(0.95), location: 0.5),
+                            .init(color: arcShadow(lineColor), location: 1.0),
+                        ],
+                        startPoint: .leading, endPoint: .trailing
+                    )
+                )
+                .overlay(alignment: .leading) {
+                    Rectangle().fill(Color.white.opacity(0.28)).frame(width: 1.5)
+                }
                 .frame(width: 13)
                 .padding(.bottom, 3)
                 .padding(.leading, 7)
@@ -105,10 +131,17 @@ struct LoopLCDView: View {
                 .offset(y: language.isLatin ? 1 : 3)
 
             VStack(alignment: .center, spacing: -2) {
-                Text(verbatim: "\(carNumber)")
-                    .font(.system(size: 14, weight: .regular))
-                Text(verbatim: "号車")
-                    .font(.system(size: 6.5, weight: .regular))
+                if language.isLatin {
+                    Text(verbatim: "Car")
+                        .font(LCDFont.latin(size: 6.5, weight: .bold))
+                    Text(verbatim: "\(carNumber)")
+                        .font(LCDFont.latin(size: 14, weight: .bold))
+                } else {
+                    Text(verbatim: "\(carNumber)")
+                        .font(.system(size: 14, weight: .regular))
+                    Text(verbatim: language.carLabel)
+                        .font(LCDFont.gothic(size: 6.5, weight: .regular))
+                }
             }
             .foregroundColor(.white)
             .modifier(CarNumberSkew())
@@ -122,7 +155,21 @@ struct LoopLCDView: View {
         // otherwise inflate the header, sinking bottom-anchored items under
         // the arc body and pushing the top row off screen.
         .frame(height: Self.headerHeight)
-        .background(Color(hue: 0, saturation: 0, brightness: 0.08))
+        .background(
+            LinearGradient(
+                stops: [
+                    .init(color: Color(hex: "#222429"), location: 0.0),
+                    .init(color: Color(hex: "#141518"), location: 0.45),
+                    .init(color: Color(hex: "#0B0C0E"), location: 1.0),
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+        )
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(Color(hex: "#A5A9B0"))
+                .frame(height: 1)
+        }
     }
 
     @ViewBuilder
@@ -161,7 +208,7 @@ struct LoopLCDView: View {
 
     // MARK: - Arc Body
 
-    private func arcBody(now: Date, language: TrainLCDLanguage) -> some View {
+    private func arcBody(now: Date, language: TrainLCDLanguage, markerLit: Bool) -> some View {
         let stops = arcStops(now: now)
         let mirrored = orientation == .right
 
@@ -172,7 +219,8 @@ struct LoopLCDView: View {
                 }
 
                 let samples = 25
-                func bandPath(from t0: CGFloat, to t1: CGFloat) -> Path {
+                func bandPath(from t0: CGFloat, to t1: CGFloat,
+                              upperScale: CGFloat = 1.0, lowerScale: CGFloat = 1.0) -> Path {
                     var upperEdge: [CGPoint] = []
                     var lowerEdge: [CGPoint] = []
                     for i in 0...samples {
@@ -180,8 +228,10 @@ struct LoopLCDView: View {
                         let p = arcPoint(t)
                         let n = arcNormal(t)
                         let half = Self.arcWidth(t) / 2
-                        upperEdge.append(x(CGPoint(x: p.x - n.x * half, y: p.y - n.y * half)))
-                        lowerEdge.append(x(CGPoint(x: p.x + n.x * half, y: p.y + n.y * half)))
+                        upperEdge.append(x(CGPoint(x: p.x - n.x * half * upperScale,
+                                                   y: p.y - n.y * half * upperScale)))
+                        lowerEdge.append(x(CGPoint(x: p.x + n.x * half * lowerScale,
+                                                   y: p.y + n.y * half * lowerScale)))
                     }
                     var band = Path()
                     band.move(to: upperEdge[0])
@@ -196,7 +246,7 @@ struct LoopLCDView: View {
                         let t = t0 + (t1 - t0) * CGFloat(i) / CGFloat(samples)
                         let p = arcPoint(t)
                         let n = arcNormal(t)
-                        let offset = Self.arcWidth(t) / 2 + 1.5
+                        let offset = Self.arcWidth(t) / 2 + 1.0
                         let point = x(CGPoint(x: p.x + n.x * offset, y: p.y + n.y * offset))
                         if i == 0 { shadow.move(to: point) } else { shadow.addLine(to: point) }
                     }
@@ -215,10 +265,11 @@ struct LoopLCDView: View {
                     let t0 = run.range.lowerBound == 0 ? 0 : boundaryT(run.range.lowerBound) - 0.004
                     let t1 = run.range.upperBound >= stops.count - 1
                         ? 1 : boundaryT(run.range.upperBound + 1)
+                    // Clean uniform line color with crisp lower shadow edge.
                     ctx.fill(bandPath(from: t0, to: t1), with: .color(run.color))
                     ctx.stroke(
                         shadowPath(from: t0, to: t1), with: .color(arcShadow(run.color)),
-                        style: StrokeStyle(lineWidth: 2.5, lineCap: .butt)
+                        style: StrokeStyle(lineWidth: 2.0, lineCap: .butt)
                     )
                 }
 
@@ -230,15 +281,33 @@ struct LoopLCDView: View {
                         x: p.x - radius, y: p.y - radius,
                         width: radius * 2, height: radius * 2
                     )
-                    ctx.fill(
-                        Path(ellipseIn: circleRect),
-                        with: .color(index == 0 ? Self.nextGold : .white)
-                    )
                     if index == 0 {
+                        ctx.fill(
+                            Path(ellipseIn: circleRect),
+                            with: .linearGradient(
+                                Gradient(colors: [Color(hex: "#FFE066"), Self.nextGold, Color(hex: "#D49B12")]),
+                                startPoint: CGPoint(x: p.x, y: p.y - radius),
+                                endPoint: CGPoint(x: p.x, y: p.y + radius)
+                            )
+                        )
                         ctx.stroke(
                             Path(ellipseIn: circleRect),
                             with: .color(.white),
-                            lineWidth: 1.5
+                            lineWidth: 1.6
+                        )
+                    } else {
+                        ctx.fill(
+                            Path(ellipseIn: circleRect),
+                            with: .linearGradient(
+                                Gradient(colors: [.white, Color(hex: "#ECEFF2")]),
+                                startPoint: CGPoint(x: p.x, y: p.y - radius),
+                                endPoint: CGPoint(x: p.x, y: p.y + radius)
+                            )
+                        )
+                        ctx.stroke(
+                            Path(ellipseIn: circleRect),
+                            with: .color(.black.opacity(0.15)),
+                            lineWidth: 0.6
                         )
                     }
 
@@ -246,7 +315,7 @@ struct LoopLCDView: View {
                         ctx.draw(
                             ctx.resolve(
                                 Text(verbatim: "\(minutes)")
-                                    .font(.system(size: radius * 0.95, weight: .heavy))
+                                    .font(.system(size: radius * 0.95, weight: .heavy).monospacedDigit())
                                     .foregroundColor(.black)
                             ),
                             at: p
@@ -256,10 +325,12 @@ struct LoopLCDView: View {
                     if index == stops.count - 1 {
                         // On the arc's centerline just past the last bubble, so it
                         // follows the band instead of drifting off its lower edge.
+                        let unit = language.isLatin ? "(min)" : "(\(language.minuteLabel))"
                         ctx.draw(
                             ctx.resolve(
-                                Text(verbatim: "(分)")
-                                    .font(LCDFont.gothic(size: 5.5, weight: .bold))
+                                Text(verbatim: unit)
+                                    .font(language.isLatin ? LCDFont.latin(size: 5.5, weight: .bold)
+                                                  : LCDFont.gothic(size: 5.5, weight: .bold))
                                     .foregroundColor(.black)
                             ),
                             at: x(arcPoint(t + 0.05)),
@@ -320,12 +391,21 @@ struct LoopLCDView: View {
                 ctx.drawLayer { layer in
                     layer.translateBy(x: markerCenter.x, y: markerCenter.y)
                     layer.rotate(by: .degrees(mirrored ? -24 : 24))
-                    layer.fill(marker, with: .color(Self.markerRed))
+                    let fillTop = markerLit ? Color(hex: "#F2262E") : Self.markerRedDim
+                    let fillBottom = markerLit ? Self.markerRed : Color(hex: "#610D10")
+                    layer.fill(
+                        marker,
+                        with: .linearGradient(
+                            Gradient(colors: [fillTop, fillBottom]),
+                            startPoint: CGPoint(x: 0, y: -6),
+                            endPoint: CGPoint(x: 0, y: 12)
+                        )
+                    )
                     layer.stroke(marker, with: .color(.white), lineWidth: 1.8)
                 }
             }
 
-            transferPanel
+            transferPanel(language: language)
                 .frame(
                     maxWidth: .infinity, maxHeight: .infinity,
                     alignment: mirrored ? .bottomLeading : .bottomTrailing
@@ -391,35 +471,65 @@ struct LoopLCDView: View {
     // MARK: - Transfer Panel
 
     @ViewBuilder
-    private var transferPanel: some View {
+    private func transferPanel(language: TrainLCDLanguage) -> some View {
         if let station = headlineStation {
             let lines = transfers(at: station)
             if !lines.isEmpty {
-                VStack(alignment: .trailing, spacing: 2.5) {
-                    VStack(alignment: .trailing, spacing: 2.5) {
-                        Text(verbatim: "\(station.name)駅")
-                            .font(LCDFont.gothic(size: 9, weight: .heavy))
+                let align: HorizontalAlignment = orientation == .right ? .leading : .trailing
+                VStack(alignment: align, spacing: 2.5) {
+                    VStack(alignment: align, spacing: 2) {
+                        Text(verbatim: transferStationTitle(station, language: language))
+                            .font(language.isLatin ? LCDFont.latin(size: 8.5, weight: .bold)
+                                          : LCDFont.gothic(size: 9, weight: .heavy))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                             .frame(height: 10)
-                        Text(verbatim: "乗換えのご案内")
-                            .font(LCDFont.gothic(size: 7.5, weight: .regular))
+                        Text(verbatim: transferGuideLabel(language: language))
+                            .font(language.isLatin ? LCDFont.latin(size: 7, weight: .medium)
+                                          : LCDFont.gothic(size: 7.5, weight: .regular))
+                            .foregroundColor(.black.opacity(0.75))
                             .frame(height: 8)
                     }
-                    .padding(.bottom, 3)
+                    .padding(.bottom, 2)
+
+                    Rectangle()
+                        .fill(lineColor.opacity(0.65))
+                        .frame(width: 72, height: 1)
+                        .padding(.bottom, 1)
 
                     ForEach(lines) { line in
                         HStack(spacing: 4) {
                             LineSymbolBadge(symbol: line.lineSymbol, color: line.color, dimension: 9,
                                             styleOverride: line.badgeStyleId, lineId: line.id)
-                            Text(line.name)
-                                .font(LCDFont.gothic(size: 7, weight: .bold))
+                            Text(language.lineName(line))
+                                .font(language.isLatin ? LCDFont.latin(size: 6.8, weight: .bold)
+                                              : LCDFont.gothic(size: 7, weight: .bold))
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.7)
+                                .minimumScaleFactor(0.65)
                         }
                     }
                 }
                 .foregroundColor(.black)
-                .frame(width: 92, alignment: .trailing)
+                .frame(width: 96, alignment: orientation == .right ? .leading : .trailing)
             }
+        }
+    }
+
+    private func transferStationTitle(_ station: Station, language: TrainLCDLanguage) -> String {
+        switch language {
+        case .ja: return "\(station.name)駅"
+        case .en: return station.nameEn.isEmpty ? station.name : station.nameEn
+        case .zh: return "\(language.name(station))站"
+        case .ko: return "\(language.name(station))역"
+        }
+    }
+
+    private func transferGuideLabel(language: TrainLCDLanguage) -> String {
+        switch language {
+        case .ja: return "乗換えのご案内"
+        case .en: return "Transfer Guide"
+        case .zh: return "换乘指南"
+        case .ko: return "환승 안내"
         }
     }
 
