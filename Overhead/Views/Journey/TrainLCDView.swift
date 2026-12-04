@@ -39,10 +39,11 @@ struct TrainLCDView: View {
                 let scale = geo.size.width / Self.designWidth
                 let language = context.language
                 let phase = LCDPhase.of(journey: journey, state: state, now: context.date)
+                let markerLit = context.isLit(period: 0.5)
                 VStack(spacing: 0) {
                     header(now: context.date, language: language, phase: phase)
                         .frame(height: Self.headerHeight)
-                    progression(now: context.date, language: language)
+                    progression(now: context.date, language: language, markerLit: markerLit)
                         .frame(maxHeight: .infinity)
                 }
                 .frame(width: Self.designWidth, height: Self.designHeight)
@@ -71,10 +72,20 @@ struct TrainLCDView: View {
                                       : LCDFont.gothic(size: 8, weight: .medium))
                         .opacity(0.85)
                     Text(Self.clockFormatter.string(from: now))
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.system(size: 13, weight: .bold).monospacedDigit())
                         .foregroundColor(.black)
-                        .padding(.horizontal, 3)
-                        .background(Color.white, in: RoundedRectangle(cornerRadius: 2))
+                        .padding(.horizontal, 3.5)
+                        .background(
+                            LinearGradient(
+                                colors: [.white, Color(hex: "#E6E8EC")],
+                                startPoint: .top, endPoint: .bottom
+                            ),
+                            in: RoundedRectangle(cornerRadius: 2)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 2)
+                                .strokeBorder(Color.black.opacity(0.2), lineWidth: 0.5)
+                        )
                 }
                 .foregroundColor(.white)
 
@@ -131,7 +142,21 @@ struct TrainLCDView: View {
         }
         .padding(.trailing, 2)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(hue: 0.0, saturation: 0.0, brightness: 0.1))
+        .background(
+            LinearGradient(
+                stops: [
+                    .init(color: Color(hex: "#23252A"), location: 0.0),
+                    .init(color: Color(hex: "#151619"), location: 0.48),
+                    .init(color: Color(hex: "#0D0E10"), location: 1.0),
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+        )
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(Color(hex: "#A8ACB2"))
+                .frame(height: 1)
+        }
     }
 
     private func destinationPlate(language: TrainLCDLanguage) -> some View {
@@ -147,7 +172,17 @@ struct TrainLCDView: View {
                 .modifier(ItalicSkew())
                 .frame(maxWidth: .infinity)
                 .frame(height: 18)
-                .background(Color.white, in: RoundedRectangle(cornerRadius: 3))
+                .background(
+                    LinearGradient(
+                        colors: [.white, Color(hex: "#EAECF0")],
+                        startPoint: .top, endPoint: .bottom
+                    ),
+                    in: RoundedRectangle(cornerRadius: 3)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 3)
+                        .strokeBorder(Color.black.opacity(0.18), lineWidth: 0.5)
+                )
 
             Spacer(minLength: 0)
 
@@ -192,7 +227,22 @@ struct TrainLCDView: View {
         .padding(EdgeInsets(top: 4, leading: 5, bottom: 3, trailing: 16))
         .frame(width: 102)
         .frame(maxHeight: .infinity)
-        .background(PlateShape().fill(plateColor))
+        .background(
+            ZStack {
+                PlateShape().fill(plateColor)
+                PlateShape().fill(
+                    LinearGradient(
+                        stops: [
+                            .init(color: .white.opacity(0.22), location: 0.0),
+                            .init(color: .white.opacity(0.04), location: 0.45),
+                            .init(color: .black.opacity(0.08), location: 0.52),
+                            .init(color: .black.opacity(0.20), location: 1.0),
+                        ],
+                        startPoint: .top, endPoint: .bottom
+                    )
+                )
+            }
+        )
     }
 
     /// 急行 runs are plated in red on the real board, whatever the line color is.
@@ -233,7 +283,7 @@ struct TrainLCDView: View {
 
     // MARK: - Progression (white area)
 
-    private func progression(now: Date, language: TrainLCDLanguage) -> some View {
+    private func progression(now: Date, language: TrainLCDLanguage, markerLit: Bool) -> some View {
         let (columns, markerSlot) = stops(now: now)
         let colWidth = (Self.designWidth - 20) / CGFloat(max(columns.count, 1))
         let markerCenter = markerSlot * colWidth
@@ -251,29 +301,45 @@ struct TrainLCDView: View {
             ZStack(alignment: .leading) {
                 let tailPad = max(0, colWidth / 2 - 6)
                 let totalWidth = colWidth * CGFloat(max(columns.count, 1))
-                SegmentedBand(
-                    segments: LCDBandSegments.of(columns.map(\.station), fallback: lineColor,
-                                                 columnWidth: colWidth,
-                                                 travelsForward: orientation == .right),
-                    fallback: lineColor
-                ) { color in
-                    ArrowBandShape(tipOnTrailing: orientation == .right)
-                        .fill(color)
-                        .frame(height: 17)
-                        .padding(orientation == .right ? .leading : .trailing, tailPad)
+                let bandSheen = LinearGradient(
+                    stops: [
+                        .init(color: .white.opacity(0.24), location: 0.0),
+                        .init(color: .white.opacity(0.05), location: 0.45),
+                        .init(color: .black.opacity(0.08), location: 0.52),
+                        .init(color: .black.opacity(0.18), location: 1.0),
+                    ],
+                    startPoint: .top, endPoint: .bottom
+                )
+                ZStack(alignment: .leading) {
+                    SegmentedBand(
+                        segments: LCDBandSegments.of(columns.map(\.station), fallback: lineColor,
+                                                     columnWidth: colWidth,
+                                                     travelsForward: orientation == .right),
+                        fallback: lineColor
+                    ) { color in
+                        ArrowBandShape(tipOnTrailing: orientation == .right)
+                            .fill(color)
+                            .overlay(ArrowBandShape(tipOnTrailing: orientation == .right).fill(bandSheen))
+                            .frame(height: 17)
+                            .padding(orientation == .right ? .leading : .trailing, tailPad)
+                    }
+                    // The stretch behind the train turns metallic gray, marker to tail edge.
+                    if orientation == .right {
+                        Rectangle()
+                            .fill(Self.passedBandGray)
+                            .overlay(bandSheen)
+                            .frame(width: max(0, markerCenter - tailPad), height: 17)
+                            .offset(x: tailPad)
+                    } else {
+                        Rectangle()
+                            .fill(Self.passedBandGray)
+                            .overlay(bandSheen)
+                            .frame(width: max(0, totalWidth - tailPad - markerCenter), height: 17)
+                            .offset(x: markerCenter)
+                    }
                 }
-                // The stretch behind the train turns gray, marker to tail edge.
-                if orientation == .right {
-                    Rectangle()
-                        .fill(Self.passedBandGray)
-                        .frame(width: max(0, markerCenter - tailPad), height: 17)
-                        .offset(x: tailPad)
-                } else {
-                    Rectangle()
-                        .fill(Self.passedBandGray)
-                        .frame(width: max(0, totalWidth - tailPad - markerCenter), height: 17)
-                        .offset(x: markerCenter)
-                }
+                .compositingGroup()
+                .shadow(color: .black.opacity(0.22), radius: 1, x: 0, y: 1)
                 HStack(spacing: 0) {
                     ForEach(columns) { col in
                         Group {
@@ -295,7 +361,7 @@ struct TrainLCDView: View {
                         currentMarker()
                             .offset(x: markerCenter - 27 / 2)
                     } else {
-                        movingMarker()
+                        movingMarker(lit: markerLit)
                             .offset(x: markerCenter - Self.movingMarkerWidth / 2)
                     }
                 }
@@ -347,10 +413,11 @@ struct TrainLCDView: View {
         ZStack {
             Circle()
                 .fill(Color.white)
+                .overlay(Circle().strokeBorder(Color.black.opacity(0.18), lineWidth: 0.5))
                 .frame(width: 14, height: 14)
             if let minutes = col.minutes {
                 Text(verbatim: "\(minutes)")
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.system(size: 9, weight: .bold).monospacedDigit())
                     .foregroundColor(.black)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -369,7 +436,12 @@ struct TrainLCDView: View {
         let flipped = orientation == .right
         return ZStack {
             ArrowBandShape(tipOnTrailing: flipped)
-                .fill(Self.lcdRed)
+                .fill(
+                    LinearGradient(
+                        colors: [Color(hex: "#F01420"), Self.lcdRed, Color(hex: "#9E000A")],
+                        startPoint: .top, endPoint: .bottom
+                    )
+                )
                 .overlay(ArrowBandShape(tipOnTrailing: flipped).stroke(Color.white, lineWidth: 1.5))
                 .frame(width: 27, height: 21)
             Circle()
@@ -379,11 +451,13 @@ struct TrainLCDView: View {
         }
     }
 
-    /// The in-transit marker: a solid chevron pointing the direction of travel.
-    private func movingMarker() -> some View {
+    /// The in-transit marker: a blinking chevron pointing the direction of travel.
+    private func movingMarker(lit: Bool) -> some View {
         let flipped = orientation == .right
+        let topColor = lit ? Color(hex: "#F51C24") : Color(hex: "#9B1018")
+        let bottomColor = lit ? Self.lcdRed : Color(hex: "#6A080E")
         return TravelChevronShape(pointsTrailing: flipped)
-            .fill(Self.lcdRed)
+            .fill(LinearGradient(colors: [topColor, bottomColor], startPoint: .top, endPoint: .bottom))
             .overlay(TravelChevronShape(pointsTrailing: flipped).stroke(Color.white, lineWidth: 1.5))
             .frame(width: Self.movingMarkerWidth, height: 20)
     }

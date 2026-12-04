@@ -18,7 +18,9 @@ struct TubeLCDView: View {
     private static let designHeight: CGFloat = CGFloat(gridRows) * dotPitch + bezelY * 2
     private static let staticPageSeconds: Double = 3.6
     private static let scrollDotsPerSecond: Double = 42
-    private static let amber = Color(hex: "#FF9200")
+    private static let amber = Color(hex: "#FF8E00")
+    private static let amberCore = Color(hex: "#FFE099")
+    private static let offAmber = Color(hex: "#211709")
 
     @MainActor private static var pageCache: [String: [TubePage]] = [:]
 
@@ -27,9 +29,23 @@ struct TubeLCDView: View {
         GeometryReader { geo in
             let scale = geo.size.width / Self.designWidth
             ZStack {
-                Color(hue: 0.08, saturation: 0.3, brightness: 0.04)
+                LinearGradient(
+                    colors: [Color(hex: "#120D07"), Color(hex: "#090603")],
+                    startPoint: .top, endPoint: .bottom
+                )
                 offDots
                 onDots(pages)
+                LinearGradient(
+                    stops: [
+                        .init(color: .white.opacity(0.055), location: 0.0),
+                        .init(color: .white.opacity(0.015), location: 0.35),
+                        .init(color: .clear, location: 0.44),
+                    ],
+                    startPoint: .top, endPoint: .bottom
+                )
+                RoundedRectangle(cornerRadius: 2)
+                    .strokeBorder(Color.white.opacity(0.07), lineWidth: 0.8)
+                    .padding(3)
             }
             .frame(width: Self.designWidth, height: Self.designHeight)
             .scaleEffect(scale, anchor: .topLeading)
@@ -45,7 +61,7 @@ struct TubeLCDView: View {
                 for col in 0..<Self.gridColumns {
                     ctx.fill(
                         Path(ellipseIn: Self.dotRect(col: col, row: row)),
-                        with: .color(Self.amber.opacity(0.07))
+                        with: .color(Self.offAmber)
                     )
                 }
             }
@@ -62,9 +78,18 @@ struct TubeLCDView: View {
                     let sourceColumn = col + columnOffset
                     guard shown.contains(sourceColumn) else { continue }
                     for row in 0..<Self.gridRows where page.raster.isOn(column: sourceColumn, row: row) {
+                        let rect = Self.dotRect(col: col, row: row)
                         ctx.fill(
-                            Path(ellipseIn: Self.dotRect(col: col, row: row)),
+                            Path(ellipseIn: rect.insetBy(dx: -Self.dotPitch * 0.45, dy: -Self.dotPitch * 0.45)),
+                            with: .color(Self.amber.opacity(0.24))
+                        )
+                        ctx.fill(
+                            Path(ellipseIn: rect),
                             with: .color(Self.amber)
+                        )
+                        ctx.fill(
+                            Path(ellipseIn: rect.insetBy(dx: rect.width * 0.28, dy: rect.height * 0.28)),
+                            with: .color(Self.amberCore.opacity(0.65))
                         )
                     }
                 }

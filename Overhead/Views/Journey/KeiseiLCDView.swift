@@ -62,6 +62,7 @@ struct KeiseiLCDView: View {
                 let scale = geo.size.width / Self.designWidth
                 let language = context.language
                 let phase = LCDPhase.of(journey: journey, state: state, now: context.date)
+                let markerLit = state.currentStationIndex != nil || context.isLit(period: 0.5)
                 VStack(spacing: 0) {
                     destinationRow(language: language)
                         .frame(height: Self.destRowHeight)
@@ -70,7 +71,7 @@ struct KeiseiLCDView: View {
                         .frame(height: Self.ruleHeight)
                     headline(phase: phase, language: language)
                         .frame(height: Self.headlineHeight)
-                    board(now: context.date, language: language)
+                    board(now: context.date, language: language, markerLit: markerLit)
                         .frame(maxHeight: .infinity)
                     Rectangle()
                         .fill(Self.boardInk)
@@ -233,7 +234,7 @@ struct KeiseiLCDView: View {
 
     // MARK: - Board
 
-    private func board(now: Date, language: TrainLCDLanguage) -> some View {
+    private func board(now: Date, language: TrainLCDLanguage, markerLit: Bool) -> some View {
         let (columns, markerSlot) = stops(now: now)
         let colWidth = (Self.designWidth - 8) / CGFloat(max(columns.count, 1))
 
@@ -262,7 +263,7 @@ struct KeiseiLCDView: View {
             .frame(maxWidth: .infinity, alignment: rowAlignment)
             .padding(.bottom, 1)
 
-            band(columns: columns, colWidth: colWidth, markerSlot: markerSlot)
+            band(columns: columns, colWidth: colWidth, markerSlot: markerSlot, markerLit: markerLit)
                 .padding(.horizontal, -4)
 
             HStack(alignment: .top, spacing: 0) {
@@ -286,23 +287,50 @@ struct KeiseiLCDView: View {
     /// Travel runs toward the leading edge, as the real board reads.
     private var rowAlignment: Alignment { orientation == .right ? .leading : .trailing }
 
-    private func band(columns: [LCDStop], colWidth: CGFloat, markerSlot: Int?) -> some View {
-        ZStack {
-            SegmentedBand(
-                segments: LCDBandSegments.of(columns.map(\.station), fallback: lineColor,
-                                             columnWidth: colWidth,
-                                             // The bar runs full-bleed past the board's inset.
-                                             origin: 4,
-                                             travelsForward: orientation == .right),
-                fallback: lineColor
-            ) { color in
-                Rectangle()
-                    .fill(bandGradient(color))
-                    .frame(height: Self.bandHeight)
+    private func band(columns: [LCDStop], colWidth: CGFloat, markerSlot: Int?,
+                      markerLit: Bool) -> some View {
+        let passedGradient = LinearGradient(
+            colors: [Color(hex: "#9AA2B0"), Color(hex: "#737B8A")],
+            startPoint: .top, endPoint: .bottom
+        )
+        return ZStack {
+            ZStack(alignment: .leading) {
+                SegmentedBand(
+                    segments: LCDBandSegments.of(columns.map(\.station), fallback: lineColor,
+                                                 columnWidth: colWidth,
+                                                 // The bar runs full-bleed past the board's inset.
+                                                 origin: 4,
+                                                 travelsForward: orientation == .right),
+                    fallback: lineColor
+                ) { color in
+                    Rectangle()
+                        .fill(bandGradient(color))
+                        .frame(height: Self.bandHeight)
+                }
+                if let slot = markerSlot {
+                    let markerX = 4 + (CGFloat(slot) + 0.5) * colWidth
+                    if orientation == .right {
+                        Rectangle()
+                            .fill(passedGradient)
+                            .frame(width: max(0, markerX), height: Self.bandHeight)
+                    } else {
+                        Rectangle()
+                            .fill(passedGradient)
+                            .frame(width: max(0, Self.designWidth - markerX), height: Self.bandHeight)
+                            .offset(x: markerX)
+                    }
+                }
+                // Subtle upper sheen along the run bar.
+                VStack(spacing: 0) {
+                    Rectangle().fill(Color.white.opacity(0.22)).frame(height: 1)
+                    Spacer(minLength: 0)
+                }
             }
+            .shadow(color: .black.opacity(0.2), radius: 0.8, x: 0, y: 0.8)
+
             HStack(spacing: 0) {
                 ForEach(Array(columns.enumerated()), id: \.element.id) { index, col in
-                    stopBox(col, isMarker: index == markerSlot)
+                    stopBox(col, isMarker: index == markerSlot, markerLit: markerLit)
                         .frame(width: colWidth, height: Self.bandHeight)
                 }
             }
@@ -316,19 +344,26 @@ struct KeiseiLCDView: View {
     }
 
     @ViewBuilder
-    private func stopBox(_ col: LCDStop, isMarker: Bool) -> some View {
+    private func stopBox(_ col: LCDStop, isMarker: Bool, markerLit: Bool) -> some View {
         if col.isStop || isMarker {
+            let markerFill = markerLit ? Self.markerRed : Color(hex: "#8A1424")
             Rectangle()
-                .fill(isMarker ? Self.markerRed : Color.white)
+                .fill(isMarker ? markerFill : Color.white)
                 .frame(width: Self.minuteBox.width, height: Self.minuteBox.height)
                 // The red mark needs its own edge against the bar.
                 .overlay {
                     if isMarker {
                         Rectangle().strokeBorder(Color.white, lineWidth: 1)
+                    } else {
+                        Rectangle().strokeBorder(Self.boardInk.opacity(0.22), lineWidth: 0.5)
                     }
                 }
                 .overlay {
-                    if let minutes = col.minutes, !isMarker {
+                    if isMarker && state.currentStationIndex == nil {
+                        Image(systemName: orientation == .right ? "chevron.right" : "chevron.left")
+                            .font(.system(size: 6.5, weight: .black))
+                            .foregroundColor(.white)
+                    } else if let minutes = col.minutes, !isMarker {
                         Text(verbatim: "\(minutes)")
                             .font(LCDFont.latin(size: 8.5, weight: .bold))
                             .foregroundColor(Self.boardInk)

@@ -49,10 +49,11 @@ struct RinkaiLCDView: View {
             GeometryReader { geo in
                 let scale = geo.size.width / Self.designWidth
                 let language = context.language
+                let markerLit = state.currentStationIndex != nil || context.isLit(period: 0.5)
                 VStack(spacing: 0) {
                     header(language: language)
                         .frame(height: Self.headerHeight)
-                    board(now: context.date, language: language)
+                    board(now: context.date, language: language, markerLit: markerLit)
                         .frame(maxHeight: .infinity)
                 }
                 .frame(width: Self.designWidth, height: Self.designHeight)
@@ -197,7 +198,7 @@ struct RinkaiLCDView: View {
 
     // MARK: - Board
 
-    private func board(now: Date, language: TrainLCDLanguage) -> some View {
+    private func board(now: Date, language: TrainLCDLanguage, markerLit: Bool) -> some View {
         let (columns, markerSlot) = stops(now: now)
         let colWidth = (Self.designWidth - 16 - Self.bandTail) / CGFloat(max(columns.count, 1))
         let markerCenter = markerSlot * colWidth
@@ -225,7 +226,7 @@ struct RinkaiLCDView: View {
             }
             .frame(maxWidth: .infinity, alignment: rowAlignment)
 
-            band(columns: columns, colWidth: colWidth, markerCenter: markerCenter)
+            band(columns: columns, colWidth: colWidth, markerCenter: markerCenter, markerLit: markerLit)
 
             HStack(alignment: .top, spacing: 0) {
                 ForEach(columns) { col in
@@ -254,25 +255,46 @@ struct RinkaiLCDView: View {
     /// Travel runs toward the trailing edge unless the rider flipped it.
     private var rowAlignment: Alignment { orientation == .right ? .trailing : .leading }
 
-    private func band(columns: [LCDStop], colWidth: CGFloat, markerCenter: CGFloat) -> some View {
+    private func band(columns: [LCDStop], colWidth: CGFloat, markerCenter: CGFloat,
+                      markerLit: Bool) -> some View {
         let flipped = orientation == .right
         let runWidth = colWidth * CGFloat(max(columns.count, 1))
+        let passedGradient = LinearGradient(
+            colors: [Color(hex: "#A5AAB4"), Color(hex: "#7A7F8A")],
+            startPoint: .top, endPoint: .bottom
+        )
 
         return ZStack(alignment: flipped ? .trailing : .leading) {
             // Centred in the board, clear of both edges.
-            SegmentedBand(
-                segments: LCDBandSegments.of(columns.map(\.station), fallback: lineColor,
-                                             columnWidth: colWidth,
-                                             // The run is tail-padded on its far end.
-                                             origin: flipped ? Self.bandTail : 0,
-                                             travelsForward: !flipped),
-                fallback: lineColor
-            ) { color in
-                RoundedRectangle(cornerRadius: 4)
-                    .fill(bandGradient(color))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: Self.bandHeight)
+            ZStack(alignment: .leading) {
+                SegmentedBand(
+                    segments: LCDBandSegments.of(columns.map(\.station), fallback: lineColor,
+                                                 columnWidth: colWidth,
+                                                 // The run is tail-padded on its far end.
+                                                 origin: flipped ? Self.bandTail : 0,
+                                                 travelsForward: !flipped),
+                    fallback: lineColor
+                ) { color in
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(bandGradient(color))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: Self.bandHeight)
+                }
+                // Passed section behind the train turns metallic gray.
+                if flipped {
+                    Rectangle()
+                        .fill(passedGradient)
+                        .frame(width: max(0, runWidth - markerCenter), height: Self.bandHeight)
+                        .offset(x: Self.bandTail + markerCenter)
+                } else {
+                    Rectangle()
+                        .fill(passedGradient)
+                        .frame(width: max(0, markerCenter), height: Self.bandHeight)
+                }
             }
+            .clipShape(RoundedRectangle(cornerRadius: 4))
+            .shadow(color: .black.opacity(0.24), radius: 1, x: 0, y: 1)
+
             HStack(spacing: 0) {
                 ForEach(columns) { col in
                     Group {
@@ -291,7 +313,7 @@ struct RinkaiLCDView: View {
             .frame(width: runWidth, alignment: flipped ? .trailing : .leading)
 
             // markerCenter runs from the leading end; flipped anchors trailing.
-            marker()
+            marker(lit: markerLit)
                 .offset(x: flipped ? markerCenter - runWidth + 8 : markerCenter - 8)
         }
         .frame(maxWidth: .infinity)
@@ -306,6 +328,7 @@ struct RinkaiLCDView: View {
                         colors: [Self.boxGrayTop, Self.boxGrayBottom],
                         startPoint: .top, endPoint: .bottom
                     ))
+                    .overlay(Rectangle().strokeBorder(Self.codeInk.opacity(0.28), lineWidth: 0.5))
                     .frame(width: Self.minuteBox.width, height: Self.minuteBox.height)
                 if let minutes = col.minutes {
                     Text(verbatim: "\(minutes)")
@@ -327,11 +350,13 @@ struct RinkaiLCDView: View {
         .offset(x: showsUnit ? (orientation == .right ? -6.5 : 6.5) : 0)
     }
 
-    /// A red chevron, white-outlined, standing just proud of the band.
-    private func marker() -> some View {
+    /// A red chevron, white-outlined, blinking while in transit.
+    private func marker(lit: Bool) -> some View {
         let pointsTrailing = orientation != .right
+        let top = lit ? Color(hex: "#F21B24") : Color(hex: "#9B1018")
+        let bottom = lit ? Self.markerRed : Color(hex: "#6B090F")
         return TravelChevron(pointsTrailing: pointsTrailing)
-            .fill(Self.markerRed)
+            .fill(LinearGradient(colors: [top, bottom], startPoint: .top, endPoint: .bottom))
             .overlay(TravelChevron(pointsTrailing: pointsTrailing)
                 .stroke(Color.white, lineWidth: 1.2))
             .frame(width: 16, height: Self.bandHeight + 2)

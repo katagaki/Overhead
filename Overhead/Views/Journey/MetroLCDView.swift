@@ -101,12 +101,19 @@ struct MetroLCDView: View {
     private func carBox(language: TrainLCDLanguage) -> some View {
         HStack(spacing: 3) {
             Text(verbatim: "\(carNumber)")
-                .font(.system(size: 13, weight: .heavy))
+                .font(.system(size: 13, weight: .heavy).monospacedDigit())
                 .foregroundColor(.white)
                 .frame(width: 17, height: 17)
                 .background(
-                    Color(hue: 0, saturation: 0, brightness: 0.12),
+                    LinearGradient(
+                        colors: [Color(hex: "#32353B"), Color(hex: "#14161A")],
+                        startPoint: .top, endPoint: .bottom
+                    ),
                     in: RoundedRectangle(cornerRadius: 3)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 3)
+                        .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5)
                 )
             Text(verbatim: language.carLabel)
                 .font(language.isLatin ? LCDFont.latin(size: 8, weight: .bold)
@@ -175,9 +182,14 @@ struct MetroLCDView: View {
             )
         )
         .clipped()
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(Color.black.opacity(0.14))
+                .frame(height: 0.6)
+        }
         .overlay(alignment: .bottom) {
             Rectangle()
-                .fill(lineColor)
+                .fill(MetalBandGradient.gradient(lineColor))
                 .frame(height: 2.5)
         }
     }
@@ -232,23 +244,37 @@ struct MetroLCDView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: Self.bandHeight)
             .background {
-                SegmentedBand(
-                    segments: LCDBandSegments.of(cols.map(\.station), fallback: lineColor,
-                                                 columnWidth: colWidth, origin: leadInset,
-                                                 travelsForward: !mirrored),
-                    fallback: lineColor
-                ) { color in
-                    Rectangle().fill(MetalBandGradient.gradient(color))
+                ZStack(alignment: .leading) {
+                    SegmentedBand(
+                        segments: LCDBandSegments.of(cols.map(\.station), fallback: lineColor,
+                                                     columnWidth: colWidth, origin: leadInset,
+                                                     travelsForward: !mirrored),
+                        fallback: lineColor
+                    ) { color in
+                        Rectangle().fill(MetalBandGradient.gradient(color))
+                    }
+                    // The passed stretch behind the train turns metallic gray.
+                    if mirrored {
+                        Rectangle()
+                            .fill(MetalBandGradient.gradient(Color(hex: "#9DA1A8")))
+                            .frame(width: max(0, Self.designWidth - markerCenter))
+                            .offset(x: markerCenter)
+                    } else {
+                        Rectangle()
+                            .fill(MetalBandGradient.gradient(Color(hex: "#9DA1A8")))
+                            .frame(width: max(0, markerCenter))
+                    }
                 }
             }
             .compositingGroup()
             .shadow(color: .black.opacity(0.4), radius: 0.8, x: 0, y: 1)
             .overlay(alignment: mirrored ? .bottomLeading : .bottomTrailing) {
-                Text(verbatim: "分")
-                    .font(LCDFont.gothic(size: 8, weight: .bold))
+                Text(verbatim: language.isLatin ? "min." : language.minuteLabel)
+                    .font(language.isLatin ? LCDFont.latin(size: 7.5, weight: .bold)
+                                  : LCDFont.gothic(size: 8, weight: .bold))
                     .foregroundColor(.white)
                     .shadow(color: .black.opacity(0.6), radius: 0.5, x: 0, y: 0.8)
-                    .padding(mirrored ? .leading : .trailing, 9)
+                    .padding(mirrored ? .leading : .trailing, language.isLatin ? 6 : 9)
                     .padding(.bottom, 2)
             }
 
@@ -295,12 +321,13 @@ struct MetroLCDView: View {
 
     private func minuteBox(_ minutes: Int?) -> some View {
         Text(verbatim: minutes.map(String.init) ?? "")
-            .font(.system(size: 10, weight: .heavy))
+            .font(.system(size: 10, weight: .heavy).monospacedDigit())
             .foregroundColor(.black)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
             .frame(width: 15, height: Self.bandHeight - 2)
             .metalBandGradient(Color(hex: "#EFEFF1"))
+            .overlay(Rectangle().strokeBorder(Color.black.opacity(0.22), lineWidth: 0.5))
     }
 
     private var passedBox: some View {

@@ -17,6 +17,7 @@ struct KeihinTohokuLineLCDView: View {
     private static let headerHeight: CGFloat = designHeight * 0.3
     private static let maxUpcomingStops = 7
     private static let barGray = Color(hex: "#B3B6BB")
+    private static let passedBandGray = Color(hex: "#8E9196")
     private static let passedOpacity: CGFloat = 0.4
     private static let markerGreenLight = Color(hex: "#58CB42")
     private static let markerGreenDark = Color(hex: "#1D981A")
@@ -26,10 +27,11 @@ struct KeihinTohokuLineLCDView: View {
             GeometryReader { geo in
                 let scale = geo.size.width / Self.designWidth
                 let language = context.language
+                let markerLit = state.currentStationIndex != nil || context.isLit(period: 0.5)
                 VStack(spacing: 0) {
                     header(language: language)
                         .frame(height: Self.headerHeight)
-                    progression(now: context.date, language: language)
+                    progression(now: context.date, language: language, markerLit: markerLit)
                         .frame(maxHeight: .infinity)
                 }
                 .frame(width: Self.designWidth, height: Self.designHeight)
@@ -57,7 +59,7 @@ struct KeihinTohokuLineLCDView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .padding(.bottom, 2)
         .overlay(alignment: .topLeading) {
-            outlinedType
+            outlinedType(language: language)
                 .padding(.top, 4)
                 .padding(.leading, 7)
         }
@@ -66,30 +68,59 @@ struct KeihinTohokuLineLCDView: View {
                 .padding(.top, 4)
                 .padding(.trailing, 7)
         }
-        .background(Self.barGray)
+        .background(
+            LinearGradient(
+                stops: [
+                    .init(color: Color(hex: "#C8CCD2"), location: 0.0),
+                    .init(color: Self.barGray, location: 0.55),
+                    .init(color: Color(hex: "#9DA1A8"), location: 1.0),
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+        )
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(Color(hex: "#7A7E85"))
+                .frame(height: 0.8)
+        }
     }
 
-    /// Train type in line color with white outline, wrapped every 2 kanji.
-    private var outlinedType: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(typeLines.enumerated()), id: \.offset) { _, line in
-                outlinedText(line, size: 15)
+    /// Train type in line color with white outline, wrapped every 2 kanji in CJK.
+    @ViewBuilder
+    private func outlinedType(language: TrainLCDLanguage) -> some View {
+        if language.isLatin {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(typeNameEn.split(separator: " ").map(String.init).enumerated()), id: \.offset) { _, word in
+                    outlinedText(word, size: 12, isLatin: true)
+                }
+            }
+        } else {
+            let localized = language.typeName(ja: typeName, en: typeNameEn)
+            let chars = Array(localized)
+            let lines = stride(from: 0, to: chars.count, by: 2).map {
+                String(chars[$0..<min($0 + 2, chars.count)])
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                    outlinedText(line, size: 15, isLatin: false)
+                }
             }
         }
     }
 
-    private func outlinedText(_ text: String, size: CGFloat) -> some View {
+    private func outlinedText(_ text: String, size: CGFloat, isLatin: Bool = false) -> some View {
+        let font = isLatin ? LCDFont.latin(size: size, weight: .bold) : LCDFont.gothic(size: size, weight: .heavy)
         // SwiftUI has no glyph stroke; stack offset white copies behind.
-        ZStack {
+        return ZStack {
             ForEach(0..<8, id: \.self) { i in
                 let angle = CGFloat(i) * .pi / 4
                 Text(text)
-                    .font(LCDFont.gothic(size: size, weight: .heavy))
+                    .font(font)
                     .foregroundColor(.white)
                     .offset(x: cos(angle) * 1.1, y: sin(angle) * 1.1)
             }
             Text(text)
-                .font(LCDFont.gothic(size: size, weight: .heavy))
+                .font(font)
                 .foregroundColor(lineColor)
         }
     }
@@ -160,10 +191,20 @@ struct KeihinTohokuLineLCDView: View {
 
     // MARK: - Progression (white area, Joban-style)
 
-    private func progression(now: Date, language: TrainLCDLanguage) -> some View {
+    private func progression(now: Date, language: TrainLCDLanguage, markerLit: Bool) -> some View {
         let (columns, markerSlot) = stops(now: now)
         let colWidth = (Self.designWidth - 20) / CGFloat(max(columns.count, 1))
+        let totalWidth = colWidth * CGFloat(max(columns.count, 1))
         let markerCenter = markerSlot * colWidth
+        let bandSheen = LinearGradient(
+            stops: [
+                .init(color: .white.opacity(0.24), location: 0.0),
+                .init(color: .white.opacity(0.05), location: 0.45),
+                .init(color: .black.opacity(0.08), location: 0.52),
+                .init(color: .black.opacity(0.18), location: 1.0),
+            ],
+            startPoint: .top, endPoint: .bottom
+        )
 
         return VStack(spacing: 0) {
             HStack(spacing: 0) {
@@ -186,19 +227,39 @@ struct KeihinTohokuLineLCDView: View {
             }
 
             ZStack(alignment: .leading) {
-                SegmentedBand(
-                    segments: LCDBandSegments.of(columns.map(\.station), fallback: lineColor,
-                                                 columnWidth: colWidth,
-                                                 // The band overhangs its tail end by 10.
-                                                 origin: orientation == .right ? 10 : 0,
-                                                 travelsForward: orientation == .right),
-                    fallback: lineColor
-                ) { color in
-                    YamanoteArrowBandShape(tipOnTrailing: orientation == .right)
-                        .fill(color)
-                        .frame(height: 17)
+                ZStack(alignment: .leading) {
+                    SegmentedBand(
+                        segments: LCDBandSegments.of(columns.map(\.station), fallback: lineColor,
+                                                     columnWidth: colWidth,
+                                                     // The band overhangs its tail end by 10.
+                                                     origin: orientation == .right ? 10 : 0,
+                                                     travelsForward: orientation == .right),
+                        fallback: lineColor
+                    ) { color in
+                        YamanoteArrowBandShape(tipOnTrailing: orientation == .right)
+                            .fill(color)
+                            .overlay(YamanoteArrowBandShape(tipOnTrailing: orientation == .right).fill(bandSheen))
+                            .frame(height: 17)
+                    }
+                    .padding(orientation == .right ? .leading : .trailing, -10)
+
+                    // Passed section behind the train turns metallic gray.
+                    if orientation == .right {
+                        Rectangle()
+                            .fill(Self.passedBandGray)
+                            .overlay(bandSheen)
+                            .frame(width: max(0, markerCenter + 10), height: 17)
+                            .offset(x: -10)
+                    } else {
+                        Rectangle()
+                            .fill(Self.passedBandGray)
+                            .overlay(bandSheen)
+                            .frame(width: max(0, totalWidth + 10 - markerCenter), height: 17)
+                            .offset(x: markerCenter)
+                    }
                 }
-                .padding(orientation == .right ? .leading : .trailing, -10)
+                .compositingGroup()
+                .shadow(color: .black.opacity(0.2), radius: 1, x: 0, y: 1)
                 HStack(spacing: 0) {
                     ForEach(columns) { col in
                         Group {
@@ -212,13 +273,14 @@ struct KeihinTohokuLineLCDView: View {
                         .opacity(col.isPassed ? Self.passedOpacity : 1)
                     }
                 }
-                currentMarker
+                currentMarker(lit: markerLit)
                     .offset(x: markerCenter - 27 / 2)
             }
             .frame(height: 21)
             .overlay(alignment: orientation == .right ? .leading : .trailing) {
-                Text(verbatim: "（分）")
-                    .font(LCDFont.gothic(size: 6.5, weight: .bold))
+                Text(verbatim: language.isLatin ? "(min)" : "（\(language.minuteLabel)）")
+                    .font(language.isLatin ? LCDFont.latin(size: 6, weight: .bold)
+                                  : LCDFont.gothic(size: 6.5, weight: .bold))
                     .foregroundColor(.white)
                     .offset(x: orientation == .right ? -9 : 9)
             }
@@ -266,10 +328,11 @@ struct KeihinTohokuLineLCDView: View {
         ZStack {
             Rectangle()
                 .fill(Color.white)
+                .overlay(Rectangle().strokeBorder(Color.black.opacity(0.22), lineWidth: 0.5))
                 .frame(width: 16, height: 13)
             if let minutes = col.minutes {
                 Text(verbatim: "\(minutes)")
-                    .font(.system(size: 10.5, weight: .bold))
+                    .font(.system(size: 10.5, weight: .bold).monospacedDigit())
                     .foregroundColor(.black)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -278,18 +341,20 @@ struct KeihinTohokuLineLCDView: View {
         }
     }
 
-    /// Position marker — steady green with the real display's top/bottom
-    /// gradient and a black outline; no center circle, no blink.
-    private var currentMarker: some View {
+    /// Position marker — green with the real display's top/bottom gradient and a
+    /// black outline; pulses gently while moving between stops.
+    private func currentMarker(lit: Bool) -> some View {
         let flipped = orientation == .right
+        let top = lit ? Self.markerGreenLight : Color(hex: "#369426")
+        let bottom = lit ? Self.markerGreenDark : Color(hex: "#126110")
         return YamanoteArrowBandShape(tipOnTrailing: flipped)
             .fill(
                 LinearGradient(
                     stops: [
-                        .init(color: Self.markerGreenLight, location: 0),
-                        .init(color: Self.markerGreenLight, location: 0.5),
-                        .init(color: Self.markerGreenDark, location: 0.72),
-                        .init(color: Self.markerGreenDark, location: 1)
+                        .init(color: top, location: 0),
+                        .init(color: top, location: 0.5),
+                        .init(color: bottom, location: 0.72),
+                        .init(color: bottom, location: 1)
                     ],
                     startPoint: .top, endPoint: .bottom
                 )
@@ -417,11 +482,10 @@ struct KeihinTohokuLineLCDView: View {
         journey.service.trainType == .local ? "各駅停車" : journey.service.trainType.displayNameJa
     }
 
-    /// Wrapped every 2 characters: 各駅停車 → [各駅, 停車].
-    private var typeLines: [String] {
-        let chars = Array(typeName)
-        return stride(from: 0, to: chars.count, by: 2).map {
-            String(chars[$0..<min($0 + 2, chars.count)])
+    private var typeNameEn: String {
+        journey.service.trainType.rawValue.reduce(into: "") { result, char in
+            if char.isUppercase && !result.isEmpty { result.append(" ") }
+            result.append(char)
         }
     }
 

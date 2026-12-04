@@ -25,17 +25,18 @@ struct HankyuLCDView: View {
     }
 
     var body: some View {
-        LCDTimeline(every: 1.0) { context in
+        LCDTimeline(every: 0.5) { context in
             GeometryReader { geo in
                 let scale = geo.size.width / Self.designWidth
                 let phase = LCDPhase.of(journey: journey, state: state, now: context.date)
+                let markerLit = state.currentStationIndex != nil || context.isLit(period: 0.5)
                 VStack(spacing: 0) {
                     header(phase: phase)
                         .frame(height: Self.headerHeight)
                     Rectangle()
                         .fill(Color(hex: "#8F9296"))
                         .frame(height: 1)
-                    map
+                    map(markerLit: markerLit)
                         .frame(maxHeight: .infinity)
                 }
                 .frame(width: Self.designWidth, height: Self.designHeight)
@@ -55,9 +56,9 @@ struct HankyuLCDView: View {
 
             HStack(alignment: .lastTextBaseline, spacing: 2) {
                 Text(journey.destinationNameJa)
-                    .font(.system(size: 12.5, weight: .bold))
+                    .font(LCDFont.gothic(size: 12.5, weight: .bold))
                 Text(verbatim: "ゆき")
-                    .font(.system(size: 8, weight: .medium))
+                    .font(LCDFont.gothic(size: 8, weight: .medium))
             }
             .foregroundColor(.white)
             .lineLimit(1)
@@ -66,12 +67,12 @@ struct HankyuLCDView: View {
 
             HStack(alignment: .center, spacing: 4) {
                 Text(headlineLabel(phase: phase))
-                    .font(.system(size: 8, weight: .medium))
+                    .font(LCDFont.gothic(size: 8, weight: .medium))
                     .foregroundColor(.white)
                 HStack(spacing: 3) {
                     HorizontallySquashed(maxWidth: 120) {
                         Text(headlineStation?.name ?? "")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(LCDFont.gothic(size: 11, weight: .bold))
                             .foregroundColor(Self.inkBlack)
                             .lineLimit(1)
                     }
@@ -83,7 +84,7 @@ struct HankyuLCDView: View {
                 .padding(.vertical, 1)
                 .background(RoundedRectangle(cornerRadius: 1.5).fill(Color.white))
                 Text(verbatim: "です")
-                    .font(.system(size: 8, weight: .medium))
+                    .font(LCDFont.gothic(size: 8, weight: .medium))
                     .foregroundColor(.white)
             }
             .padding(.trailing, 6)
@@ -101,7 +102,7 @@ struct HankyuLCDView: View {
             topTrailingRadius: radius
         )
         return Text(typeName)
-            .font(.system(size: 10, weight: .heavy))
+            .font(LCDFont.gothic(size: 10, weight: .bold))
             .kerning(typeName.count <= 2 ? 8 : 1)
             .foregroundColor(.white)
             .padding(.leading, typeName.count <= 2 ? 18 : 10)
@@ -160,27 +161,28 @@ struct HankyuLCDView: View {
         )
     }
 
-    private var map: some View {
+    private func map(markerLit: Bool) -> some View {
         let model = mapModel
 
         return ZStack(alignment: .bottom) {
             routeLine(model: model)
+                .shadow(color: .black.opacity(0.22), radius: 0.8, x: 0, y: 0.8)
 
-            columns(model: model)
+            columns(model: model, markerLit: markerLit)
 
-            trainMarker(model: model)
+            trainMarker(model: model, markerLit: markerLit)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(mapBackground)
     }
 
-    private func columns(model: MapModel) -> some View {
+    private func columns(model: MapModel, markerLit: Bool) -> some View {
         HStack(alignment: .bottom, spacing: 0) {
                 ForEach(model.stops) { col in
                     VStack(spacing: 2) {
                         verticalName(col.station.name, passed: col.isPassed, current: col.isNext)
                             .frame(height: 44, alignment: .bottom)
-                        stationCircle(col)
+                        stationCircle(col, markerLit: markerLit)
                             .frame(height: Self.circleRowHeight)
                         transferCaption(for: col.station)
                             .frame(height: Self.captionHeight, alignment: .top)
@@ -230,14 +232,14 @@ struct HankyuLCDView: View {
         }
     }
 
-    private func trainMarker(model: MapModel) -> some View {
+    private func trainMarker(model: MapModel, markerLit: Bool) -> some View {
         GeometryReader { geo in
             let count = model.stops.count
             if count > 1, let trainPos = model.trainPos {
                 let colWidth = (geo.size.width - 16) / CGFloat(count)
                 ZStack {
                     TrainChevronShape()
-                        .fill(Self.markerRed)
+                        .fill(markerLit ? Self.markerRed : Color(hex: "#9B0A14"))
                     TrainChevronShape()
                         .stroke(Color.white, lineWidth: 1.2)
                 }
@@ -251,13 +253,14 @@ struct HankyuLCDView: View {
         }
     }
 
-    private func stationCircle(_ col: MapStop) -> some View {
-        Circle()
-            .fill(col.isNext ? Self.nextYellow : Color.white)
+    private func stationCircle(_ col: MapStop, markerLit: Bool) -> some View {
+        let nextFill = markerLit ? Self.nextYellow : Color(hex: "#F5BA00")
+        return Circle()
+            .fill(col.isNext ? nextFill : Color.white)
             .overlay(
                 Circle().stroke(
                     col.isPassed ? Self.passedGray : stationColor(col.station),
-                    lineWidth: 1
+                    lineWidth: col.isNext ? 1.4 : 1
                 )
             )
             .frame(width: 9.5, height: 9.5)
@@ -267,7 +270,7 @@ struct HankyuLCDView: View {
         VerticalStationName(name: name, fontSize: 7.5, weight: current ? .heavy : .bold,
                             charBox: 8.5, availableHeight: 44,
                             color: passed ? Self.passedGray : Self.inkBlack,
-                            columnAnchor: .bottom)
+                            columnAnchor: .bottom, gothic: true)
     }
 
     @ViewBuilder
