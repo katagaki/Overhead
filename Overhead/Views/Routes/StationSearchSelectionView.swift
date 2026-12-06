@@ -186,6 +186,12 @@ struct StationSearchSelectionView: View {
         if places.isEmpty && stationResults.isEmpty {
             noResultsRow
         } else {
+            if !stationResults.isEmpty {
+                Section("StationSearch.Stations") {
+                    stationResultsContent(stationResults)
+                }
+            }
+
             if !places.isEmpty {
                 Section("StationSearch.Places") {
                     ForEach(places, id: \.id) { place in
@@ -200,12 +206,6 @@ struct StationSearchSelectionView: View {
                     ForEach(stationsNearPlaces) { nearby in
                         nearbyRow(nearby, allHits: allHits)
                     }
-                }
-            }
-
-            if !stationResults.isEmpty {
-                Section("StationSearch.Stations") {
-                    stationResultsContent(stationResults)
                 }
             }
         }
