@@ -755,6 +755,8 @@ private struct BoardMarquee: View {
     @State private var textWidth: CGFloat = 0
     @State private var startDate: Date?
     @Environment(\.motionReduced) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.lcdClockPaused) private var clockPaused
 
     private let speed: CGFloat = 60
 
@@ -773,7 +775,7 @@ private struct BoardMarquee: View {
 
     private var marquee: some View {
         GeometryReader { geo in
-            TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { context in
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: clockPaused || scenePhase != .active)) { context in
                 marqueeText
                     .offset(x: offsetX(at: context.date, containerWidth: geo.size.width))
                     .opacity(textWidth > 0 ? 1 : 0)
