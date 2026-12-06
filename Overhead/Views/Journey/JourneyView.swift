@@ -10,6 +10,7 @@ struct JourneyView: View {
     @AppStorage(TrainLCDOrientation.storageKey) private var lcdOrientationRaw = TrainLCDOrientation.left.rawValue
     @AppStorage(JourneyMode.storageKey) private var journeyMode = JourneyMode.hybrid
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.lcdClockPaused) private var parentClockPaused
 
     /// Carried with the presentation; `isPresented` would read a stale index.
     @State private var replanTarget: ReplanTarget?
@@ -83,7 +84,7 @@ struct JourneyView: View {
                             lineColor: lineColor,
                             orientation: TrainLCDOrientation(rawValue: lcdOrientationRaw) ?? .left
                         )
-                        .environment(\.lcdClockPaused, scenePhase == .background)
+                        .environment(\.lcdClockPaused, parentClockPaused || scenePhase != .active)
                         // PiP docks here so restoring animates into the LCD.
                         .overlay {
                             if viewModel.pipSession?.id == session.id {

@@ -129,9 +129,11 @@ public struct StationLinks: Sendable {
     }
 
     /// Seconds to walk between linked stations when no change of train is
-    /// involved, as at the start or end of a trip.
+    /// involved, as at the start or end of a trip. Unlike `transferSeconds`,
+    /// there is no transfer buffer absorbing the first `freeWalkMeters`.
     public static func walkSeconds(meters: Double, walkPace: Double) -> Int {
-        Int((max(0, meters - freeWalkMeters) * detourFactor / 80 * walkPace * 60).rounded())
+        guard meters > 0, walkPace > 0 else { return 0 }
+        return Int((meters * detourFactor / 80 * walkPace * 60).rounded())
     }
 
     // MARK: Geometry

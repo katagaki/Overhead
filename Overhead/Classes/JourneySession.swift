@@ -86,10 +86,27 @@ final class JourneySession: ObservableObject, Identifiable {
             .sink { [weak self] state in
                 guard let self, let state else { return }
                 self.positionState = state
+                LCDPiPManager.shared.refreshArmedFrameIfNeeded()
                 // Manual stepping can overshoot and step back, so it never auto-finishes.
                 if state.status == .arrived, state.trackingModeRaw != TrackingMode.manual.rawValue {
                     self.finishOnArrival()
                 }
+            }
+            .store(in: &cancellables)
+
+        NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self, !self.isStarted else { return }
+                self.stopPreview()
+            }
+            .store(in: &cancellables)
+
+        NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self, !self.isStarted else { return }
+                self.startPreview()
             }
             .store(in: &cancellables)
 
@@ -217,15 +234,17 @@ final class JourneySession: ObservableObject, Identifiable {
         JourneyNotificationManager.shared.schedule(id: id, journey: journey, transferLines: transferLines)
     }
 
-    /// The timetable alone moves the preview, on the tracker's 10s beat.
+    /// The timetable alone moves the preview, paused while backgrounded.
     private func startPreview() {
         refreshPreview()
-        guard previewTimer == nil, journey.hasSchedule else { return }
+        guard previewTimer == nil, journey.hasSchedule,
+              UIApplication.shared.applicationState != .background
+        else { return }
         // Scheduled on the main run loop, so the tick is already on the main actor.
-        previewTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
+        previewTimer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refreshPreview() }
         }
-        previewTimer?.tolerance = 2
+        previewTimer?.tolerance = 3
     }
 
     private func refreshPreview() {

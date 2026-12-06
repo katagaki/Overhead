@@ -435,9 +435,11 @@ final class JourneyViewModel: ObservableObject {
         for candidate in direct + routed {
             // One train leaving one platform at one minute is the same ride,
             // even when a 直通 composite times its arrival a minute apart.
+            // Multi-leg itineraries include their line sequence so distinct
+            // transfer paths with identical times stay available.
             let key = candidate.transferCount == 0
                 ? "\(candidate.departureSeconds)|\(candidate.legs[0].line.id)|\(candidate.fromStation.id)"
-                : "\(candidate.departureSeconds)|\(candidate.arrivalSeconds)|\(candidate.transferCount)"
+                : "\(candidate.departureSeconds)|\(candidate.arrivalSeconds)|\(candidate.legs.map(\.line.id).joined(separator: "+"))"
             if seen.insert(key).inserted { merged.append(candidate) }
         }
         let kept = merged.filter { candidate in
@@ -549,17 +551,21 @@ final class JourneyViewModel: ObservableObject {
         switch anchor {
         case .departAtOrAfter where soonestArrival:
             byTime = {
-                $0.reachSeconds == $1.reachSeconds
-                    ? $0.leaveSeconds > $1.leaveSeconds
-                    : $0.reachSeconds < $1.reachSeconds
+                if $0.reachSeconds != $1.reachSeconds { return $0.reachSeconds < $1.reachSeconds }
+                if $0.leaveSeconds != $1.leaveSeconds { return $0.leaveSeconds > $1.leaveSeconds }
+                return $0.transferCount < $1.transferCount
             }
         case .departAtOrAfter:
-            byTime = { $0.leaveSeconds < $1.leaveSeconds }
+            byTime = {
+                if $0.leaveSeconds != $1.leaveSeconds { return $0.leaveSeconds < $1.leaveSeconds }
+                if $0.reachSeconds != $1.reachSeconds { return $0.reachSeconds < $1.reachSeconds }
+                return $0.transferCount < $1.transferCount
+            }
         case .arriveAtOrBefore:
             byTime = {
-                $0.reachSeconds == $1.reachSeconds
-                    ? $0.leaveSeconds > $1.leaveSeconds
-                    : $0.reachSeconds > $1.reachSeconds
+                if $0.reachSeconds != $1.reachSeconds { return $0.reachSeconds > $1.reachSeconds }
+                if $0.leaveSeconds != $1.leaveSeconds { return $0.leaveSeconds > $1.leaveSeconds }
+                return $0.transferCount < $1.transferCount
             }
         }
         guard preferringOriginating else { return candidates.sorted(by: byTime) }

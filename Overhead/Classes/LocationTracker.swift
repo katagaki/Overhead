@@ -47,18 +47,26 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
     private var delay: DelayInfo?
     private var stationCoordinates: [(station: Station, coordinate: CLLocationCoordinate2D)] = []
 
-    // Meters moved before recalculating
-    private let distanceFilter: CLLocationDistance = 20
+    // Adaptive distance filters (meters moved before recalculating):
+    // tighter near stations/destination for crisp dwell & arrival detection,
+    // wider mid-segment to cut GPS wakeups and CPU work.
+    private let nearStationDistanceFilter: CLLocationDistance = 40
+    private let midSegmentDistanceFilter: CLLocationDistance = 100
+    private let foregroundAccuracy = kCLLocationAccuracyNearestTenMeters
 
-    // Timetable mode: coarse keep-alive only, not a position source.
+    // Timetable mode / degraded background: coarse keep-alive only, not a position source.
     private let keepAliveAccuracy = kCLLocationAccuracyThreeKilometers
     private let keepAliveDistanceFilter: CLLocationDistance = 1000
 
-    // Backgrounded without PiP, only the Live Activity is visible and it moves
-    // per station, so Wi-Fi/cell-grade fixes do instead of GPS.
+    // Backgrounded without PiP (or underground/pre-departure probe): Wi-Fi/cell-grade
+    // fixes instead of continuous GNSS satellite hunting.
     private let stationGradeAccuracy = kCLLocationAccuracyHundredMeters
-    private let stationGradeDistanceFilter: CLLocationDistance = 100
+    private let stationGradeDistanceFilter: CLLocationDistance = 150
+    private let probeDistanceFilter: CLLocationDistance = 100
     private var isBackgrounded = false
+    private var isNearStation = true
+    private var appliedAccuracy: CLLocationAccuracy?
+    private var appliedDistanceFilter: CLLocationDistance?
     private var cancellables = Set<AnyCancellable>()
 
     // GPS accuracy thresholds (meters)
@@ -101,8 +109,8 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         self.liveActivity = liveActivity
         super.init()
         locationManager.delegate = self
-        locationManager.desiredAccuracy = kCLLocationAccuracyBest
-        locationManager.distanceFilter = distanceFilter
+        locationManager.desiredAccuracy = foregroundAccuracy
+        locationManager.distanceFilter = nearStationDistanceFilter
         locationManager.allowsBackgroundLocationUpdates = true
         locationManager.showsBackgroundLocationIndicator = true
         locationManager.pausesLocationUpdatesAutomatically = false
@@ -120,14 +128,16 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
             .sink { [weak self] _ in
                 guard let self, self.gpsStarted else { return }
                 self.applyAccuracyProfile()
+                self.scheduleNextTimetableTick()
             }
             .store(in: &cancellables)
     }
 
     private func setBackgrounded(_ backgrounded: Bool) {
         isBackgrounded = backgrounded
-        guard gpsStarted else { return }
-        applyAccuracyProfile()
+        guard isTracking else { return }
+        if gpsStarted { applyAccuracyProfile() }
+        scheduleNextTimetableTick()
     }
 
     // MARK: - Start / Stop
@@ -138,12 +148,12 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         self.recentAccuracies = []
         self.lastGoodGPSTime = nil
         self.manualStationIndex = 0
+        self.isNearStation = true
+        self.appliedAccuracy = nil
+        self.appliedDistanceFilter = nil
         resetArrivalConfirmation()
 
         stationCoordinates = buildStationCoordinates(for: journey)
-
-        // Always start the timetable tick — it's the baseline
-        startTimetableTick()
 
         if journeyMode == .timetable {
             trackingMode = .timetable
@@ -160,6 +170,8 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
     func stopTracking() {
         locationManager.stopUpdatingLocation()
         gpsStarted = false
+        appliedAccuracy = nil
+        appliedDistanceFilter = nil
         currentLocation = nil
         timetableTimer?.invalidate()
         timetableTimer = nil
@@ -216,52 +228,116 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
 
     // MARK: - Timetable Tick
 
-    // Runs every 10 seconds regardless of GPS state — this is the heartbeat
-    private func startTimetableTick() {
+    /// Schedules the next timetable tick adaptively:
+    /// - Background without PiP: wakes at the next station transition (10–60s)
+    ///   since the Live Activity progress bar is timer-driven.
+    /// - Active GPS in foreground: wakes only when GPS would go stale, avoiding
+    ///   redundant timetable recomputations while GPS drives.
+    /// - Foreground timetable / PiP: wakes every 15s (or sooner for an imminent
+    ///   station transition).
+    private func scheduleNextTimetableTick() {
         timetableTimer?.invalidate()
-        timetableTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
+        timetableTimer = nil
+        guard isTracking, let journey else { return }
+
+        let interval = nextTickInterval(for: journey)
+        let timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { [weak self] _ in
             self?.tickTimetable()
         }
-        timetableTimer?.tolerance = 2
+        timer.tolerance = min(max(interval * 0.2, 1), 10)
+        timetableTimer = timer
+    }
+
+    private func nextTickInterval(for journey: Journey) -> TimeInterval {
+        let gpsActivelyDriving = journeyMode != .timetable
+            && trackingMode != .timetable
+            && trackingMode != .manual
+            && isGPSFresh()
+
+        if gpsActivelyDriving, let lastGood = lastGoodGPSTime {
+            let remaining = gpsStalenessThreshold - Date().timeIntervalSince(lastGood)
+            return max(15, remaining + 1)
+        }
+
+        let nextEvent = nextTimetableEventSeconds(for: journey)
+        if isBackgrounded && !LCDPiPManager.shared.isActive {
+            // Live Activity self-advances its progress bar; wake for station transitions.
+            if let nextEvent {
+                return min(max(nextEvent, 10), 60)
+            }
+            return 60
+        }
+
+        // Foreground timetable / PiP: 15s cadence, or earlier for a station boundary.
+        if let nextEvent {
+            return min(max(nextEvent, 5), 15)
+        }
+        return 15
+    }
+
+    /// Seconds until the next scheduled station arrival, dwell-end (+30s), or departure.
+    private func nextTimetableEventSeconds(for journey: Journey) -> TimeInterval? {
+        guard journey.hasSchedule else { return nil }
+        let timetable = journey.journeyTimetable
+        guard !timetable.isEmpty else { return nil }
+        let delaySec = (delay?.delayMinutes ?? 0) * 60
+        let nowSec = journey.railSeconds(at: RailClock.now)
+
+        var best: Int?
+        for entry in timetable {
+            guard let base = entry.arrivalSeconds() ?? entry.departureSeconds() else { continue }
+            let event = base + delaySec
+            for candidate in [event, event + 30] where candidate > nowSec {
+                best = best.map { min($0, candidate) } ?? candidate
+            }
+        }
+        return best.map { TimeInterval($0 - nowSec) }
     }
 
     private func tickTimetable() {
         guard let journey else { return }
 
-        syncGPSToJourneyMode()
-
         guard journey.hasSchedule else {
+            syncGPSToJourneyMode()
             tickScheduleless(journey)
+            scheduleNextTimetableTick()
             return
         }
 
-        let timetableState = TrainPositionEngine.computePosition(
-            journey: journey, delay: delay
-        )
-
         switch journeyMode {
         case .timetable:
+            let timetableState = TrainPositionEngine.computePosition(
+                journey: journey, delay: delay
+            )
             if trackingMode != .timetable {
                 trackingMode = .timetable
             }
             positionState = timetableState
+            syncGPSToJourneyMode()
             updateLiveActivity()
 
         case .gps, .hybrid, .manual:
             // Fresh GPS (or a blend of it) drives via the location delegate path
             let gpsFresh = isGPSFresh()
             if !gpsFresh || trackingMode == .timetable {
+                let timetableState = TrainPositionEngine.computePosition(
+                    journey: journey, delay: delay
+                )
                 if !gpsFresh, trackingMode != .timetable {
                     trackingMode = .timetable
                     resetArrivalConfirmation()
                     trackingLog("tick: GPS stale, timetable takes over")
                 }
                 positionState = timetableState
+                syncGPSToJourneyMode()
                 updateLiveActivity()
             } else {
+                syncGPSToJourneyMode()
                 trackingLog("tick: GPS fresh, keeping \(trackingMode.rawValue)")
             }
         }
+
+        scheduleNextTimetableTick()
     }
 
     // MARK: - Schedule-less Journeys (時刻表無視)
@@ -378,6 +454,8 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         }
 
         let snapResult = snapToLine(location: location.coordinate)
+        let nearestStationDist = nearestStationDistance(location: location.coordinate, stations: stationCoordinates)
+        isNearStation = nearestStationDist <= 300 || snapResult.segmentTo >= stations.count - 1
 
         // Schedule-less journey: GPS drives when trustworthy, manual otherwise
         if !journey.hasSchedule {
@@ -405,6 +483,8 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
                 resetArrivalConfirmation()
                 positionState = manualPositionState(journey: journey)
             }
+            applyAccuracyProfile()
+            scheduleNextTimetableTick()
             updateLiveActivity()
             return
         }
@@ -429,6 +509,8 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
             ), fix: location)
             trackingLog(String(format: "fix used (acc %.0f m, %.0f m off line), mode GPS",
                                location.horizontalAccuracy, snapResult.distance))
+            applyAccuracyProfile()
+            scheduleNextTimetableTick()
             updateLiveActivity()
             return
         }
@@ -461,6 +543,8 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
                 stations: stations
             ), fix: location)
             positionState = gpsState
+            applyAccuracyProfile()
+            scheduleNextTimetableTick()
             updateLiveActivity()
 
         } else if gpsConfidence >= 0.3 {
@@ -497,6 +581,8 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
                 status: timetableState.status,
                 trackingModeRaw: TrackingMode.blended.rawValue
             )
+            applyAccuracyProfile()
+            scheduleNextTimetableTick()
             updateLiveActivity()
 
         } else {
@@ -509,6 +595,8 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         lastGoodGPSTime = nil
         resetArrivalConfirmation()
         positionState = timetableState
+        applyAccuracyProfile()
+        scheduleNextTimetableTick()
         updateLiveActivity()
     }
 
@@ -725,39 +813,51 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         )
     }
 
+    /// Equirectangular projection in meters, scaling longitude by cos(lat) so
+    /// diagonal segments project accurately without allocating CLLocation objects.
     private func perpendicularDistance(
         point: CLLocationCoordinate2D,
         lineStart: CLLocationCoordinate2D,
         lineEnd: CLLocationCoordinate2D
     ) -> (distance: Double, t: Double) {
-        let pLoc = CLLocation(latitude: point.latitude, longitude: point.longitude)
-        let aLoc = CLLocation(latitude: lineStart.latitude, longitude: lineStart.longitude)
+        let metersPerDegLat = 111_194.92664455873
+        let cosLat = cos((lineStart.latitude + lineEnd.latitude) * 0.5 * .pi / 180)
+        let metersPerDegLon = metersPerDegLat * cosLat
 
-        let ab = segmentLength(a: lineStart, b: lineEnd)
-        if ab < 1.0 {
-            return (pLoc.distance(from: aLoc), 0)
+        let dx = (lineEnd.longitude - lineStart.longitude) * metersPerDegLon
+        let dy = (lineEnd.latitude - lineStart.latitude) * metersPerDegLat
+        let px = (point.longitude - lineStart.longitude) * metersPerDegLon
+        let py = (point.latitude - lineStart.latitude) * metersPerDegLat
+
+        let lenSq = dx * dx + dy * dy
+        if lenSq < 1.0 {
+            return ((px * px + py * py).squareRoot(), 0)
         }
 
-        let dx = lineEnd.longitude - lineStart.longitude
-        let dy = lineEnd.latitude - lineStart.latitude
-        let px = point.longitude - lineStart.longitude
-        let py = point.latitude - lineStart.latitude
-
-        let dot = px * dx + py * dy
-        let lenSq = dx * dx + dy * dy
-        var t = dot / lenSq
-        t = max(0, min(1, t))
-
-        let closestLat = lineStart.latitude + t * dy
-        let closestLon = lineStart.longitude + t * dx
-        let closestLoc = CLLocation(latitude: closestLat, longitude: closestLon)
-
-        return (pLoc.distance(from: closestLoc), t)
+        let t = max(0, min(1, (px * dx + py * dy) / lenSq))
+        let rx = px - t * dx
+        let ry = py - t * dy
+        return ((rx * rx + ry * ry).squareRoot(), t)
     }
 
-    private func segmentLength(a: CLLocationCoordinate2D, b: CLLocationCoordinate2D) -> Double {
-        CLLocation(latitude: a.latitude, longitude: a.longitude)
-            .distance(from: CLLocation(latitude: b.latitude, longitude: b.longitude))
+    private func fastDistanceMeters(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D) -> Double {
+        let metersPerDegLat = 111_194.92664455873
+        let cosLat = cos((a.latitude + b.latitude) * 0.5 * .pi / 180)
+        let dx = (b.longitude - a.longitude) * metersPerDegLat * cosLat
+        let dy = (b.latitude - a.latitude) * metersPerDegLat
+        return (dx * dx + dy * dy).squareRoot()
+    }
+
+    private func nearestStationDistance(
+        location: CLLocationCoordinate2D,
+        stations: [(station: Station, coordinate: CLLocationCoordinate2D)]
+    ) -> Double {
+        var best = Double.infinity
+        for entry in stations {
+            let d = fastDistanceMeters(location, entry.coordinate)
+            if d < best { best = d }
+        }
+        return best
     }
 
     // MARK: - Station Dwelling Detection
@@ -767,12 +867,9 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         stations: [(station: Station, coordinate: CLLocationCoordinate2D)],
         threshold: Double
     ) -> Int? {
-        let userLoc = CLLocation(latitude: location.latitude, longitude: location.longitude)
         var best: (index: Int, distance: Double)?
         for (i, entry) in stations.enumerated() {
-            let stationLoc = CLLocation(latitude: entry.coordinate.latitude,
-                                        longitude: entry.coordinate.longitude)
-            let distance = userLoc.distance(from: stationLoc)
+            let distance = fastDistanceMeters(location, entry.coordinate)
             if distance < threshold, distance < (best?.distance ?? .infinity) {
                 best = (i, distance)
             }
@@ -865,18 +962,56 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         }
     }
 
-    /// Precise fixes when GPS drives and something on screen shows it; coarse
-    /// fixes in timetable (keep-alive) mode.
+    /// Adaptive CoreLocation power profile:
+    /// - Timetable mode: coarse 3km keep-alive only.
+    /// - Background without PiP: 100m/150m station-grade (or 3km keep-alive when underground/stale).
+    /// - Pre-departure (>2 min before train leaves) or underground/GPS-degraded: 100m probe
+    ///   so GNSS doesn't burn power hunting satellites in tunnels or while waiting.
+    /// - Active surface GPS: 10m accuracy with 40m filter near stations, 100m mid-segment.
     private func applyAccuracyProfile() {
+        let targetAccuracy: CLLocationAccuracy
+        let targetFilter: CLLocationDistance
+
+        let isPreDeparture: Bool = {
+            guard let journey, journey.hasSchedule,
+                  positionState?.status == .notStarted,
+                  let dep = journey.scheduledTimes.departure
+            else { return false }
+            let delaySec = TimeInterval((delay?.delayMinutes ?? 0) * 60)
+            return dep.addingTimeInterval(delaySec).timeIntervalSince(RailClock.now) > 120
+        }()
+
+        let isGPSDegraded = journeyMode != .timetable
+            && trackingMode == .timetable
+            && !isGPSFresh()
+            && !recentAccuracies.isEmpty
+
         if journeyMode == .timetable {
-            locationManager.desiredAccuracy = keepAliveAccuracy
-            locationManager.distanceFilter = keepAliveDistanceFilter
+            targetAccuracy = keepAliveAccuracy
+            targetFilter = keepAliveDistanceFilter
         } else if isBackgrounded, !LCDPiPManager.shared.isActive {
-            locationManager.desiredAccuracy = stationGradeAccuracy
-            locationManager.distanceFilter = stationGradeDistanceFilter
+            if isGPSDegraded || isPreDeparture {
+                targetAccuracy = keepAliveAccuracy
+                targetFilter = keepAliveDistanceFilter
+            } else {
+                targetAccuracy = stationGradeAccuracy
+                targetFilter = stationGradeDistanceFilter
+            }
+        } else if isPreDeparture || isGPSDegraded {
+            targetAccuracy = stationGradeAccuracy
+            targetFilter = probeDistanceFilter
         } else {
-            locationManager.desiredAccuracy = kCLLocationAccuracyBest
-            locationManager.distanceFilter = distanceFilter
+            targetAccuracy = foregroundAccuracy
+            targetFilter = isNearStation ? nearStationDistanceFilter : midSegmentDistanceFilter
+        }
+
+        if appliedAccuracy != targetAccuracy {
+            locationManager.desiredAccuracy = targetAccuracy
+            appliedAccuracy = targetAccuracy
+        }
+        if appliedDistanceFilter != targetFilter {
+            locationManager.distanceFilter = targetFilter
+            appliedDistanceFilter = targetFilter
         }
     }
 

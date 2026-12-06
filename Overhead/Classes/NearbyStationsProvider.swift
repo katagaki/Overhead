@@ -130,11 +130,18 @@ final class NearbyStationsProvider: NSObject, ObservableObject, CLLocationManage
     /// The closest entry per station name, nearest first.
     static func nearest(to location: CLLocation, lines: [TrainLine], limit: Int,
                         radiusMeters: Double = .infinity) -> [NearbyStation] {
+        let userLat = location.coordinate.latitude
+        let userLon = location.coordinate.longitude
+        let metersPerDegLat = 111_194.92664455873
+        let cosLat = cos(userLat * .pi / 180)
+        let metersPerDegLon = metersPerDegLat * cosLat
         var bestByName: [String: NearbyStation] = [:]
         for line in lines {
             for station in line.stations {
                 guard let lat = station.latitude, let lon = station.longitude else { continue }
-                let distance = location.distance(from: CLLocation(latitude: lat, longitude: lon))
+                let dx = (lon - userLon) * metersPerDegLon
+                let dy = (lat - userLat) * metersPerDegLat
+                let distance = (dx * dx + dy * dy).squareRoot()
                 guard distance <= radiusMeters else { continue }
                 if let existing = bestByName[station.name], existing.distanceMeters <= distance {
                     continue

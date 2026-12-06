@@ -21,6 +21,9 @@ final class LCDPiPManager: NSObject, ObservableObject {
     private let displayLayer = AVSampleBufferDisplayLayer()
     private var controller: AVPictureInPictureController?
     private var frameTimer: Timer?
+    private var pixelBufferPool: CVPixelBufferPool?
+    private var poolDimensions: (width: Int, height: Int) = (0, 0)
+    private var cachedFormatDescription: CMVideoFormatDescription?
 
     var isSupported: Bool { AVPictureInPictureController.isPictureInPictureSupported() }
 
@@ -32,8 +35,19 @@ final class LCDPiPManager: NSObject, ObservableObject {
         hostView.clipsToBounds = true
         hostView.layer.addSublayer(displayLayer)
 
-        // Backgrounded with no PiP window, nobody sees the frames.
         let center = NotificationCenter.default
+        // Refresh the armed layer once right before backgrounding so the
+        // auto-start PiP transition opens with an up-to-date frame without
+        // burning CPU/GPU at 1fps in the foreground.
+        center.addObserver(
+            forName: UIApplication.willResignActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, !self.isActive, self.frameProvider != nil else { return }
+                self.enqueueFrame()
+            }
+        }
+        // Backgrounded with no PiP window, nobody sees the frames.
         center.addObserver(
             forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -45,12 +59,15 @@ final class LCDPiPManager: NSObject, ObservableObject {
         center.addObserver(
             forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            Task { @MainActor in self?.resumeFrames() }
+            Task { @MainActor in
+                guard let self, self.isActive else { return }
+                self.resumeFrames()
+            }
         }
     }
 
-    /// Arms PiP: frames start flowing so the system can auto-start PiP on
-    /// backgrounding.
+    /// Arms PiP: enqueues an initial frame so the system can auto-start PiP on
+    /// backgrounding, without running a foreground render loop while hidden.
     func prepare(frameProvider: @escaping @MainActor () -> UIImage?) {
         guard isSupported else { return }
         self.frameProvider = frameProvider
@@ -72,7 +89,21 @@ final class LCDPiPManager: NSObject, ObservableObject {
         }
         controller?.canStartPictureInPictureAutomaticallyFromInline = true
         enqueueFrame()
-        scheduleNextFrame()
+        if isActive {
+            scheduleNextFrame()
+        } else {
+            stopTimer()
+        }
+    }
+
+    /// Pushes a single updated frame while armed in the foreground when journey
+    /// state actually changes (no periodic polling).
+    @MainActor
+    func refreshArmedFrameIfNeeded() {
+        guard !isActive, frameProvider != nil,
+              UIApplication.shared.applicationState == .active
+        else { return }
+        enqueueFrame()
     }
 
     /// Disarms PiP (journey ended). The controller must be disarmed AND
@@ -85,6 +116,9 @@ final class LCDPiPManager: NSObject, ObservableObject {
         isActive = false
         stopTimer()
         frameProvider = nil
+        pixelBufferPool = nil
+        poolDimensions = (0, 0)
+        cachedFormatDescription = nil
         displayLayer.sampleBufferRenderer.flush(removingDisplayedImage: true, completionHandler: nil)
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
@@ -127,7 +161,7 @@ final class LCDPiPManager: NSObject, ObservableObject {
             if isActive { controller?.stopPictureInPicture() }
             return
         }
-        guard let buffer = Self.sampleBuffer(from: image) else { return }
+        guard let buffer = sampleBuffer(from: image) else { return }
         let renderer = displayLayer.sampleBufferRenderer
         if renderer.status == .failed { renderer.flush() }
         renderer.enqueue(buffer)
@@ -139,22 +173,39 @@ final class LCDPiPManager: NSObject, ObservableObject {
         )
     }
 
-    private static func sampleBuffer(from image: UIImage) -> CMSampleBuffer? {
-        guard let cgImage = image.cgImage else { return nil }
-        let width = cgImage.width
-        let height = cgImage.height
-
-        var pixelBuffer: CVPixelBuffer?
+    private func ensurePixelBufferPool(width: Int, height: Int) -> CVPixelBufferPool? {
+        if let pool = pixelBufferPool, poolDimensions == (width, height) {
+            return pool
+        }
         // BGRA + IOSurface: the device's video compositor renders anything
         // else as black.
-        let attrs: [CFString: Any] = [
+        let bufferAttrs: [CFString: Any] = [
+            kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA,
+            kCVPixelBufferWidthKey: width,
+            kCVPixelBufferHeightKey: height,
             kCVPixelBufferCGImageCompatibilityKey: true,
             kCVPixelBufferCGBitmapContextCompatibilityKey: true,
             kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary
         ]
-        guard CVPixelBufferCreate(
-            kCFAllocatorDefault, width, height,
-            kCVPixelFormatType_32BGRA, attrs as CFDictionary, &pixelBuffer
+        var pool: CVPixelBufferPool?
+        guard CVPixelBufferPoolCreate(
+            kCFAllocatorDefault, nil, bufferAttrs as CFDictionary, &pool
+        ) == kCVReturnSuccess, let pool else { return nil }
+        pixelBufferPool = pool
+        poolDimensions = (width, height)
+        cachedFormatDescription = nil
+        return pool
+    }
+
+    private func sampleBuffer(from image: UIImage) -> CMSampleBuffer? {
+        guard let cgImage = image.cgImage else { return nil }
+        let width = cgImage.width
+        let height = cgImage.height
+
+        guard let pool = ensurePixelBufferPool(width: width, height: height) else { return nil }
+        var pixelBuffer: CVPixelBuffer?
+        guard CVPixelBufferPoolCreatePixelBuffer(
+            kCFAllocatorDefault, pool, &pixelBuffer
         ) == kCVReturnSuccess, let pixelBuffer else { return nil }
 
         CVPixelBufferLockBaseAddress(pixelBuffer, [])
@@ -172,12 +223,19 @@ final class LCDPiPManager: NSObject, ObservableObject {
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
 
-        var format: CMVideoFormatDescription?
-        guard CMVideoFormatDescriptionCreateForImageBuffer(
-            allocator: kCFAllocatorDefault,
-            imageBuffer: pixelBuffer,
-            formatDescriptionOut: &format
-        ) == noErr, let format else { return nil }
+        let format: CMVideoFormatDescription
+        if let cached = cachedFormatDescription {
+            format = cached
+        } else {
+            var created: CMVideoFormatDescription?
+            guard CMVideoFormatDescriptionCreateForImageBuffer(
+                allocator: kCFAllocatorDefault,
+                imageBuffer: pixelBuffer,
+                formatDescriptionOut: &created
+            ) == noErr, let created else { return nil }
+            cachedFormatDescription = created
+            format = created
+        }
 
         var timing = CMSampleTimingInfo(
             duration: .invalid,
@@ -221,14 +279,14 @@ extension LCDPiPManager: AVPictureInPictureControllerDelegate {
         }
     }
 
-    // Frames keep flowing after PiP ends so it can auto-start again on the
-    // next backgrounding; teardown() is what stops them.
+    // Once PiP closes, stop the render loop; the retained frame keeps
+    // auto-start armed for the next backgrounding.
     nonisolated func pictureInPictureControllerDidStopPictureInPicture(
         _ pictureInPictureController: AVPictureInPictureController
     ) {
         Task { @MainActor in
             self.isActive = false
-            if UIApplication.shared.applicationState == .background { self.stopTimer() }
+            self.stopTimer()
         }
     }
 

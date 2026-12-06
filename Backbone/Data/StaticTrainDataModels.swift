@@ -1047,16 +1047,19 @@ public enum StaticTrainData {
               fromIdx != toIdx
         else { return nil }
 
-        let hops = line.hopTimesMinutes
+        let downHops = line.hopTimesMinutes
+        let upHops = line.upHopTimesMinutes ?? downHops
         let range = min(fromIdx, toIdx)..<max(fromIdx, toIdx)
-        let directMinutes = hops[range].reduce(0, +)
+        let directHops = fromIdx < toIdx ? downHops : upHops
+        let directMinutes = directHops[range].reduce(0, +)
         let directPath: [Station] = fromIdx < toIdx
             ? Array(stations[fromIdx...toIdx])
             : Array(stations[toIdx...fromIdx].reversed())
 
         guard let seamHop = loopSeamMinutes(line) else { return (directPath, directMinutes) }
 
-        let wrapMinutes = hops.reduce(0, +) + seamHop - directMinutes
+        let wrapHops = fromIdx < toIdx ? upHops : downHops
+        let wrapMinutes = wrapHops.reduce(0, +) + seamHop - wrapHops[range].reduce(0, +)
         guard wrapMinutes < directMinutes else { return (directPath, directMinutes) }
 
         let count = stations.count
@@ -1143,9 +1146,12 @@ public enum StaticTrainData {
         // Expected wait plus the standing dislike of changing trains; the walk
         // itself depends on how far apart the platforms are.
         let changeMinutes = 3 + transferAversionMinutes
-        func walkMinutes(_ meters: Double) -> Double {
+        func transferWalkMinutes(_ meters: Double) -> Double {
             Double(StationLinks.transferSeconds(meters: meters, transferMinutes: transferMinutes,
                                                 walkPace: walkPace)) / 60
+        }
+        func endpointWalkMinutes(_ meters: Double) -> Double {
+            Double(StationLinks.walkSeconds(meters: meters, walkPace: walkPace)) / 60
         }
 
         // 直通: riding on past a junction onto the partner line is no change.
@@ -1175,17 +1181,27 @@ public enum StaticTrainData {
                 nodesById[station.id, default: []].append(RouteNode(line: li, idx: si, transfers: 0))
             }
         }
-        // Stations a short walk from the start are a walk, not a change.
+        // Stations a short walk from the start or end are a street walk, not a change.
         var startCosts: [RouteNode: Double] = [:]
         for id in startIds {
             for node in nodesById[id] ?? [] { startCosts[node] = 0 }
             for link in links.links[id] ?? [] where !startIds.contains(link.stationId) {
                 for node in nodesById[link.stationId] ?? [] {
-                    startCosts[node] = min(startCosts[node] ?? .infinity, walkMinutes(link.meters))
+                    startCosts[node] = min(startCosts[node] ?? .infinity, endpointWalkMinutes(link.meters))
                 }
             }
         }
-        guard !startCosts.isEmpty, goalIds.contains(where: { nodesById[$0] != nil }) else { return nil }
+        var goalWalkByStation: [String: Double] = [:]
+        for id in goalIds {
+            goalWalkByStation[id] = 0
+            for link in links.links[id] ?? [] where !goalIds.contains(link.stationId) {
+                goalWalkByStation[link.stationId] = min(
+                    goalWalkByStation[link.stationId] ?? .infinity,
+                    endpointWalkMinutes(link.meters)
+                )
+            }
+        }
+        guard !startCosts.isEmpty, goalWalkByStation.keys.contains(where: { nodesById[$0] != nil }) else { return nil }
 
         // Each transfer count is its own layer, so a quick path that has spent
         // its changes can't block a slower one that still has changes left.
@@ -1197,14 +1213,20 @@ public enum StaticTrainData {
         }
 
         var goal: RouteNode?
+        var bestGoalCost = Double.infinity
         while let (cost, node) = frontier.pop() {
+            if cost >= bestGoalCost { break }
             guard let entry = best[node], entry.cost == cost else { continue }
 
             let line = lines[node.line]
             let station = line.stations[node.idx]
-            if goalIds.contains(station.id) {
-                goal = node
-                break
+            if let walkToGoal = goalWalkByStation[station.id] {
+                let total = cost + walkToGoal
+                if total < bestGoalCost || (abs(total - bestGoalCost) <= 0.001 && node.transfers < (goal?.transfers ?? .max)) {
+                    bestGoalCost = total
+                    goal = node
+                }
+                if walkToGoal == 0 { break }
             }
 
             func relax(_ next: RouteNode, cost nextCost: Double) {
@@ -1217,8 +1239,9 @@ public enum StaticTrainData {
                       cost: cost + minutes)
             }
 
+            let upHops = line.upHopTimesMinutes ?? line.hopTimesMinutes
             if node.idx > 0 {
-                ride(to: node.idx - 1, minutes: line.hopTimesMinutes[node.idx - 1])
+                ride(to: node.idx - 1, minutes: upHops[node.idx - 1])
             }
             if node.idx < line.stations.count - 1 {
                 ride(to: node.idx + 1, minutes: line.hopTimesMinutes[node.idx])
@@ -1251,7 +1274,7 @@ public enum StaticTrainData {
                 for link in links.links[station.id] ?? [] {
                     for sibling in nodesById[link.stationId] ?? [] where sibling.line != node.line {
                         relax(RouteNode(line: sibling.line, idx: sibling.idx, transfers: node.transfers + 1),
-                              cost: cost + walkMinutes(link.meters) + changeMinutes)
+                              cost: cost + transferWalkMinutes(link.meters) + changeMinutes)
                     }
                 }
             }

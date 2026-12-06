@@ -25,6 +25,8 @@ struct FavoritesSection: View {
     @ScaledMetric(relativeTo: .body) private var cardHeight: CGFloat = 92
     @ScaledMetric(relativeTo: .body) private var kindIconSize: CGFloat = 22
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.lcdClockPaused) private var clockPaused
     private static let cardShape = RoundedRectangle(cornerRadius: 20, style: .continuous)
 
     /// Keeps the add tiles reading as placeholders next to the glass cards.
@@ -103,12 +105,23 @@ struct FavoritesSection: View {
 
     // MARK: - Rail
 
+    private var favoritesTickInterval: TimeInterval {
+        let now = Self.railNowSeconds(at: Date())
+        let needsSeconds = departuresByPlace.values.contains { departures in
+            guard let next = departures.first(where: { $0 >= now }) else { return false }
+            return next - now < 10 * 60
+        }
+        return needsSeconds ? 1 : 30
+    }
+
     @ViewBuilder private var rail: some View {
         if places.isEmpty {
             emptyCard
         } else {
+            let paused = clockPaused || scenePhase != .active
+            let interval = favoritesTickInterval
             ScrollView(.horizontal, showsIndicators: false) {
-                TimelineView(.periodic(from: .now, by: 1)) { context in
+                TimelineView(FavoritesTimelineSchedule(interval: interval, paused: paused)) { context in
                     HStack(alignment: .top, spacing: Self.cardSpacing) {
                         ForEach(places) { place in
                             if let resolved = resolve(place) {
@@ -546,5 +559,18 @@ struct FavoritesSection: View {
             places.append(place)
         }
         SavedPlaceStore.save(places)
+    }
+}
+
+private struct FavoritesTimelineSchedule: TimelineSchedule {
+    let interval: TimeInterval
+    let paused: Bool
+
+    func entries(from startDate: Date, mode _: TimelineScheduleMode) -> AnyIterator<Date> {
+        var next: Date? = startDate
+        return AnyIterator {
+            defer { next = paused ? nil : next?.addingTimeInterval(interval) }
+            return next
+        }
     }
 }

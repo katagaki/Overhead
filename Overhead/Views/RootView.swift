@@ -68,6 +68,10 @@ struct RootView: View {
                 workspace(for: tab)
                     .frame(width: width)
                     .background(Color(.systemGroupedBackground).ignoresSafeArea())
+                    .environment(
+                        \.lcdClockPaused,
+                        scenePhase != .active || tabStore.selectedTabID != tab.id || tabStore.isShowingTabSwitcher
+                    )
             }
             .ignoresSafeArea(.container)
         }

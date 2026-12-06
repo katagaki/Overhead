@@ -101,7 +101,20 @@ public enum TransitRouter {
         limit: Int
     ) -> [Itinerary] {
         guard endpoints.count >= 2 else { return [] }
-        let query = Query(net: network(on: date), preferences: preferences)
+        return search(in: network(on: date), through: endpoints, anchor: anchor,
+                      preferences: preferences, notDepartingBefore: floor, limit: limit)
+    }
+
+    static func search(
+        in net: Network,
+        through endpoints: [Endpoint],
+        anchor: Anchor,
+        preferences: Preferences,
+        notDepartingBefore floor: Int? = nil,
+        limit: Int
+    ) -> [Itinerary] {
+        guard endpoints.count >= 2 else { return [] }
+        let query = Query(net: net, preferences: preferences)
         guard endpoints.allSatisfy({ !query.stops(at: $0).isEmpty }) else { return [] }
 
         switch anchor {
@@ -410,11 +423,26 @@ extension TransitRouter {
                     guard let partnerId = through.connectingLineId,
                           let partner = lineIndex[partnerId],
                           let junction = line.stations.first(where: { $0.id == through.junctionStationId }),
-                          let partnerJunction = lines[partner].stations.first(where: { $0.name == junction.name }),
+                          let jIdx = lines[partner].stations.firstIndex(where: { $0.name == junction.name }),
                           let fromStop = stopIndex[junction.id],
-                          let toStop = stopIndex[partnerJunction.id],
-                          let departing = starting[toStop]?.filter({ runs[$0].line == partner })
+                          let toStop = stopIndex[lines[partner].stations[jIdx].id]
                     else { continue }
+                    let partnerLine = lines[partner]
+                    let partnerAscending: Bool
+                    if let reciprocal = partnerLine.throughServices.first(where: { ts in
+                        partnerLine.stations.first(where: { $0.id == ts.junctionStationId })?.name == junction.name
+                    }) {
+                        partnerAscending = reciprocal.end == .descending
+                    } else if jIdx == 0 {
+                        partnerAscending = true
+                    } else if jIdx == partnerLine.stations.count - 1 {
+                        partnerAscending = false
+                    } else {
+                        continue
+                    }
+                    guard let departing = starting[toStop]?.filter({
+                        runs[$0].line == partner && runs[$0].ascending == partnerAscending
+                    }), !departing.isEmpty else { continue }
                     let towardEnd = through.end == .ascending
                     let arriving = runsByLine[li].filter { r in
                         let run = runs[r]
@@ -461,7 +489,11 @@ extension TransitRouter {
                 if next[r] >= 0 {
                     var chain = [r]
                     while let last = chain.last, next[last] >= 0, chain.count < (isLoop ? 2 : 6) {
-                        chain.append(next[last])
+                        let candidate = next[last]
+                        if !isLoop && chain.contains(where: { runs[$0].line == runs[candidate].line }) {
+                            break
+                        }
+                        chain.append(candidate)
                     }
                     // Through chains start at their first run; every loop run starts one.
                     if previous[r] < 0 || isLoop { addTrip(chain) }
@@ -470,7 +502,9 @@ extension TransitRouter {
                 }
             }
 
-            // Routes: one per exact stop sequence.
+            // Routes: one per exact stop sequence, split into FIFO sub-routes
+            // when a later departure overtakes an earlier train (e.g. 待避) so
+            // RAPTOR's per-stop binary search stays exact.
             var routeIndex: [[Int32]: Int] = [:]
             var routeStops: [[Int32]] = []
             var routeLines: [[Int32]] = []
@@ -487,13 +521,13 @@ extension TransitRouter {
                     routeTrips.append([])
                 }
                 routeTrips[r].append(Int32(t))
-                trips[t] = Trip(route: Int32(r), arrivals: trips[t].arrivals,
-                                departures: trips[t].departures, segments: trips[t].segments)
             }
-            let routes = routeStops.indices.map { r in
-                Route(stops: routeStops[r], lines: routeLines[r],
-                      trips: routeTrips[r].sorted { trips[Int($0)].departures[0] < trips[Int($1)].departures[0] })
-            }
+            let routes = Self.buildFIFORoutes(
+                routeStops: routeStops,
+                routeLines: routeLines,
+                routeTrips: routeTrips,
+                trips: &trips
+            )
 
             let transfers: [[Transfer]] = stopStation.map { id in
                 (links.links[id] ?? []).compactMap { link in
@@ -538,7 +572,7 @@ extension TransitRouter {
         /// Arrivals become departures and the clock runs negative, so a
         /// forward search here is a backward search on the original.
         private convenience init(reversing net: Network) {
-            let trips = net.trips.map { trip in
+            var trips = net.trips.map { trip in
                 let last = Int32(trip.arrivals.count - 1)
                 return Trip(route: trip.route,
                             arrivals: trip.departures.reversed().map { -$0 },
@@ -547,13 +581,68 @@ extension TransitRouter {
                                 Segment(service: $0.service, start: last - $0.end, end: last - $0.start)
                             })
             }
-            let routes = net.routes.map { route in
-                Route(stops: route.stops.reversed(), lines: route.lines.reversed(),
-                      trips: route.trips.sorted { trips[Int($0)].departures[0] < trips[Int($1)].departures[0] })
-            }
+            let routes = Self.buildFIFORoutes(
+                routeStops: net.routes.map { $0.stops.reversed() },
+                routeLines: net.routes.map { $0.lines.reversed() },
+                routeTrips: net.routes.map(\.trips),
+                trips: &trips
+            )
             self.init(lineIds: net.lineIds, serviceIds: net.serviceIds, stopStation: net.stopStation,
                       stopIndex: net.stopIndex, routes: routes, trips: trips,
                       transfers: net.transfers, links: net.links, stationIndex: net.stationIndex)
+        }
+
+        /// Partitions trips sharing a stop sequence into the fewest FIFO routes
+        /// where every trip departs and arrives no earlier than the previous
+        /// trip at every stop. Guarantees RAPTOR's binary search never misses an
+        /// overtaking train.
+        private static func buildFIFORoutes(
+            routeStops: [[Int32]],
+            routeLines: [[Int32]],
+            routeTrips: [[Int32]],
+            trips: inout [Trip]
+        ) -> [Route] {
+            var result: [Route] = []
+            result.reserveCapacity(routeStops.count)
+
+            func followsFIFO(_ prev: Trip, _ next: Trip) -> Bool {
+                for p in prev.departures.indices {
+                    if next.departures[p] < prev.departures[p] || next.arrivals[p] < prev.arrivals[p] {
+                        return false
+                    }
+                }
+                return true
+            }
+
+            for r in routeStops.indices {
+                let sortedTrips = routeTrips[r].sorted { a, b in
+                    let ta = trips[Int(a)]
+                    let tb = trips[Int(b)]
+                    if ta.departures[0] != tb.departures[0] {
+                        return ta.departures[0] < tb.departures[0]
+                    }
+                    return (ta.arrivals.last ?? 0) < (tb.arrivals.last ?? 0)
+                }
+                var buckets: [[Int32]] = []
+                for t in sortedTrips {
+                    let trip = trips[Int(t)]
+                    if let idx = buckets.firstIndex(where: { followsFIFO(trips[Int($0[$0.count - 1])], trip) }) {
+                        buckets[idx].append(t)
+                    } else {
+                        buckets.append([t])
+                    }
+                }
+                for bucket in buckets {
+                    let routeId = Int32(result.count)
+                    for t in bucket {
+                        let old = trips[Int(t)]
+                        trips[Int(t)] = Trip(route: routeId, arrivals: old.arrivals,
+                                             departures: old.departures, segments: old.segments)
+                    }
+                    result.append(Route(stops: routeStops[r], lines: routeLines[r], trips: bucket))
+                }
+            }
+            return result
         }
     }
 }
@@ -596,16 +685,46 @@ extension TransitRouter {
                                                walkPace: preferences.walkPace))
         }
 
-        /// Stops that count as `stationId`, with the walk to reach each.
+        func walkSeconds(_ transfer: Network.Transfer) -> Int32 {
+            Int32(StationLinks.walkSeconds(meters: transfer.meters,
+                                           walkPace: preferences.walkPace))
+        }
+
+        /// Stops that count as `stationId`, with the street walk to reach each
+        /// (no train-to-train transfer buffer at the trip's start or end).
         func stops(at stationId: String) -> [(stop: Int32, seconds: Int32)] {
             let group = net.links.sameStation(as: stationId).compactMap { net.stopIndex[$0] }
             var result = Dictionary(group.map { ($0, Int32(0)) }, uniquingKeysWith: { a, _ in a })
             for stop in group {
                 for transfer in net.transfers[Int(stop)] where result[transfer.stop] != 0 {
-                    result[transfer.stop] = min(result[transfer.stop] ?? .max, transferSeconds(transfer))
+                    result[transfer.stop] = min(result[transfer.stop] ?? .max, walkSeconds(transfer))
                 }
             }
             return result.sorted(by: { $0.key < $1.key }).map { ($0.key, $0.value) }
+        }
+
+        /// Per-stop ready offsets at a segment boundary. When arriving at or
+        /// departing from a via station aboard a train (`aboard`), staying at
+        /// that stop costs 0; changing to another platform or nearby station
+        /// uses its actual transfer cost without double-counting the buffer.
+        func boundaryOffsets(
+            for stops: [(stop: Int32, seconds: Int32)],
+            aboard: Int32?
+        ) -> [(stop: Int32, seconds: Int32)] {
+            guard let aboard else { return stops }
+            let directTransfers = Dictionary(
+                net.transfers[Int(aboard)].map { ($0.stop, transferSeconds($0)) },
+                uniquingKeysWith: min
+            )
+            return stops.map { entry in
+                if entry.stop == aboard {
+                    return (entry.stop, 0)
+                }
+                if let direct = directTransfers[entry.stop] {
+                    return (entry.stop, direct)
+                }
+                return (entry.stop, max(entry.seconds, transferSeconds))
+            }
         }
 
         func stops(at endpoint: Endpoint) -> [(stop: Int32, seconds: Int32)] {
@@ -679,31 +798,30 @@ extension TransitRouter {
             let sources = stops(at: origin)
             let targets = stops(at: destination)
             let aboard = arrivedOn.flatMap { net.stopIndex[$0.toStationId] }
+            let effectiveSources = boundaryOffsets(for: sources, aboard: aboard)
             var results: [Itinerary] = []
             var seen = Set<String>()
             var time = Int32(start)
             for _ in 0..<(limit + 4) {
-                // A change at a via station costs the same as any other.
-                let ready = sources.map { source in
-                    (source.stop, time + source.seconds + (arrivedOn == nil || source.stop == aboard ? 0 : transferSeconds))
-                }
+                let ready = effectiveSources.map { ($0.stop, time + $0.seconds) }
                 let options = run(net, sources: ready, targets: targets, maxTrains: preferences.maxTrains)
                 guard !options.isEmpty else { break }
                 var latestDeparture = Int32.max
                 for option in preferred(options) {
-                    // Leave as late as still makes the same arrival.
+                    // Leave as late as still makes the same arrival, preserving
+                    // any via-station transfer buffers in `effectiveSources`.
                     let back = run(net.reversed, sources: targets.map { ($0.stop, -option.arrival + $0.seconds) },
-                                   targets: sources, maxTrains: option.trains)
+                                   targets: effectiveSources, maxTrains: option.trains)
                     guard let tight = back.last else { continue }
                     let itinerary = itinerary(tight.legs, reversed: true)
-                    // When you set off for it, counting the walk to the first train.
+                    // When you set off for it, counting the walk or transfer to the first train.
                     let lead = net.stopIndex[itinerary.legs[0].fromStationId]
-                        .flatMap { stop in sources.first { $0.stop == stop }?.seconds } ?? 0
+                        .flatMap { stop in effectiveSources.first { $0.stop == stop }?.seconds } ?? 0
                     latestDeparture = min(latestDeparture, Int32(itinerary.departure) - lead)
                     if seen.insert(itinerary.key).inserted { results.append(itinerary) }
                 }
                 if results.count >= limit || latestDeparture == .max { break }
-                time = latestDeparture + 60
+                time = max(time + 60, latestDeparture + 60)
             }
             return Array(results.prefix(limit))
         }
@@ -714,31 +832,31 @@ extension TransitRouter {
             let sources = stops(at: origin)
             let targets = stops(at: destination)
             let aboard = leavingOn.flatMap { net.stopIndex[$0.fromStationId] }
+            let effectiveTargets = boundaryOffsets(for: targets, aboard: aboard)
             var results: [Itinerary] = []
             var seen = Set<String>()
             var time = Int32(deadline)
             for _ in 0..<(limit + 4) {
-                let ready = targets.map { target in
-                    (target.stop, -time + target.seconds + (leavingOn == nil || target.stop == aboard ? 0 : transferSeconds))
-                }
+                let ready = effectiveTargets.map { ($0.stop, -time + $0.seconds) }
                 let options = run(net.reversed, sources: ready, targets: sources, maxTrains: preferences.maxTrains)
                 guard !options.isEmpty else { break }
                 var earliestArrival = Int32.min
                 for option in preferred(options) {
-                    // Arrive as early as the same departure allows.
+                    // Arrive as early as the same departure allows, preserving
+                    // any via-station transfer buffers in `effectiveTargets`.
                     let departure = -option.arrival
                     if let floor, departure < floor { continue }
                     let forward = run(net, sources: sources.map { ($0.stop, departure + $0.seconds) },
-                                      targets: targets, maxTrains: option.trains)
+                                      targets: effectiveTargets, maxTrains: option.trains)
                     guard let tight = forward.last else { continue }
                     let itinerary = itinerary(tight.legs, reversed: false)
                     let tail = net.stopIndex[itinerary.legs[itinerary.legs.count - 1].toStationId]
-                        .flatMap { stop in targets.first { $0.stop == stop }?.seconds } ?? 0
+                        .flatMap { stop in effectiveTargets.first { $0.stop == stop }?.seconds } ?? 0
                     earliestArrival = max(earliestArrival, Int32(itinerary.arrival) + tail)
                     if seen.insert(itinerary.key).inserted { results.append(itinerary) }
                 }
                 if results.count >= limit || earliestArrival == .min { break }
-                time = earliestArrival - 60
+                time = min(time - 60, earliestArrival - 60)
             }
             return Array(results.prefix(limit))
         }
