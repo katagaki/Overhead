@@ -76,15 +76,23 @@ struct StationSearchSelectionView: View {
 
     /// Stations within walking distance of any place result, nearest first.
     private func stations(near places: [SearchedPlace]) -> [NearbyStation] {
-        var bestByName: [String: NearbyStation] = [:]
+        var best: [NearbyStation] = []
         for place in places {
             for nearby in NearbyStationsProvider.nearest(
                 to: place.location, lines: lines, limit: 3, radiusMeters: PlaceAccess.radiusMeters
-            ) where (bestByName[nearby.hit.station.name]?.distanceMeters ?? .infinity) > nearby.distanceMeters {
-                bestByName[nearby.hit.station.name] = nearby
+            ) {
+                if let index = best.firstIndex(where: {
+                    StationLinks.isSamePlace($0.hit.station, nearby.hit.station)
+                }) {
+                    if best[index].distanceMeters > nearby.distanceMeters {
+                        best[index] = nearby
+                    }
+                } else {
+                    best.append(nearby)
+                }
             }
         }
-        return Array(bestByName.values
+        return Array(best
             .sorted { $0.distanceMeters < $1.distanceMeters }
             .prefix(PlaceSearchModel.maxResults))
     }
@@ -152,7 +160,7 @@ struct StationSearchSelectionView: View {
                     if mergesStations {
                         mergedRow(
                             primary: hit,
-                            hits: allHits[station.name] ?? [hit]
+                            hits: samePlaceHits(for: hit, in: allHits)
                         )
                     } else {
                         selectionRow(hit: hit)
@@ -231,21 +239,32 @@ struct StationSearchSelectionView: View {
         }
     }
 
+    private func samePlaceHits(
+        for hit: StationSearchHit,
+        in hitsByName: [String: [StationSearchHit]]
+    ) -> [StationSearchHit] {
+        let candidates = hitsByName[hit.station.name] ?? [hit]
+        let matched = candidates.filter { StationLinks.isSamePlace(hit.station, $0.station) }
+        return matched.isEmpty ? [hit] : matched
+    }
+
     private func mergeByStationName(
         _ results: [StationSearchHit]
     ) -> [(primary: StationSearchHit, hits: [StationSearchHit])] {
-        var order: [String] = []
-        var grouped: [String: [StationSearchHit]] = [:]
+        var groups: [(primary: StationSearchHit, hits: [StationSearchHit])] = []
+        var indicesByName: [String: [Int]] = [:]
         for hit in results {
-            if grouped[hit.station.name] == nil {
-                order.append(hit.station.name)
+            if let existingIndex = indicesByName[hit.station.name]?.first(where: {
+                groups[$0].hits.contains { StationLinks.isSamePlace($0.station, hit.station) }
+            }) {
+                groups[existingIndex].hits.append(hit)
+            } else {
+                let newIndex = groups.count
+                groups.append((primary: hit, hits: [hit]))
+                indicesByName[hit.station.name, default: []].append(newIndex)
             }
-            grouped[hit.station.name, default: []].append(hit)
         }
-        return order.compactMap { name in
-            guard let hits = grouped[name], let primary = hits.first else { return nil }
-            return (primary, hits)
-        }
+        return groups
     }
 
     // MARK: - Rows
@@ -326,7 +345,7 @@ struct StationSearchSelectionView: View {
         if mergesStations {
             mergedRow(
                 primary: nearby.hit,
-                hits: allHits[nearby.hit.station.name] ?? [nearby.hit],
+                hits: samePlaceHits(for: nearby.hit, in: allHits),
                 subtitle: nearby.formattedDistance
             )
         } else {

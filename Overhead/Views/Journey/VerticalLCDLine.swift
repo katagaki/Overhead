@@ -415,7 +415,7 @@ struct VerticalLCDLine: View {
     /// resolved via the following station's line (e.g. 北千住 JJ05 → C18).
     private func transferTarget(at station: Station, nextStation: Station) -> (station: Station, line: TrainLine)? {
         guard let nextLine = StaticTrainData.line(containingStationId: nextStation.id),
-              let target = nextLine.stations.first(where: { $0.name == station.name })
+              let target = nextLine.stations.first(where: { StationLinks.isSamePlace($0, station) })
         else { return nil }
         return (target, nextLine.trainLine)
     }

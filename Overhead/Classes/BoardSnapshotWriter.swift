@@ -46,18 +46,18 @@ nonisolated enum BoardSnapshotWriter {
         let choices = (UserDefaults.standard.dictionary(forKey: directionChoicesKey)
             as? [String: String]) ?? [:]
 
-        var stationNames: [String] = []
+        var anchorStations: [Station] = []
         for place in places {
             guard let line = lines.first(where: { $0.id == place.lineId }),
                   let station = line.stations.first(where: { $0.id == place.fromStationId })
             else { continue }
-            if !stationNames.contains(station.name) {
-                stationNames.append(station.name)
+            if !anchorStations.contains(where: { StationLinks.isSamePlace($0, station) }) {
+                anchorStations.append(station)
             }
         }
 
-        let stations = stationNames.compactMap { name in
-            boardStation(named: name, lines: lines, calendar: calendar, choices: choices)
+        let stations = anchorStations.compactMap { anchor in
+            boardStation(for: anchor, lines: lines, calendar: calendar, choices: choices)
         }
 
         // Tomorrow's board is the only one worth a second copy; later days reuse whichever matches.
@@ -84,8 +84,8 @@ nonisolated enum BoardSnapshotWriter {
         }
         let alternateStations = alternateCalendar.flatMap { alternate in
             laterDays.values.contains(.alternate)
-                ? stationNames.compactMap { name in
-                    boardStation(named: name, lines: lines, calendar: alternate, choices: choices)
+                ? anchorStations.compactMap { anchor in
+                    boardStation(for: anchor, lines: lines, calendar: alternate, choices: choices)
                 }
                 : nil
         }
@@ -100,15 +100,16 @@ nonisolated enum BoardSnapshotWriter {
     }
 
     private static func boardStation(
-        named name: String,
+        for anchor: Station,
         lines: [TrainLine],
         calendar: ScheduleCalendar,
         choices: [String: String]
     ) -> BoardStation? {
+        let name = anchor.name
         var boardLines: [BoardLine] = []
-        var displayName = name
+        var displayName = anchor.localizedName
         for line in lines {
-            guard let station = line.stations.first(where: { $0.name == name }),
+            guard let station = line.stations.first(where: { StationLinks.isSamePlace($0, anchor) }),
                   let staticLine = StaticTrainData.line(withId: line.id) else { continue }
             let timetables = StaticTimetableGenerator.stationTimetables(
                 forLineId: staticLine.id, stationId: station.id, calendar: calendar

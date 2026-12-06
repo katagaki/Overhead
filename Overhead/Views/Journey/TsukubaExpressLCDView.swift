@@ -364,7 +364,7 @@ struct TsukubaExpressLCDView: View {
         guard !journey.line.isCustom else { return [] }
         let ridden = Set(journey.line.id.split(separator: "+").map(String.init))
         return Array(
-            StaticTrainData.trainLines(atStationNamed: station.name)
+            StaticTrainData.trainLines(atStationId: station.id)
                 .filter { !ridden.contains($0.id) }
                 .prefix(1)
         )
