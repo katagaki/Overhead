@@ -622,7 +622,11 @@ public enum StaticTrainData {
         linesLock.unlock()
 
         // Derived views are cheap to rebuild and hold no file I/O.
-        displayLock.lock(); cachedTrainLines = nil; cachedLinesByStationName = nil; displayLock.unlock()
+        displayLock.lock()
+        cachedTrainLines = nil
+        cachedLinesByStationName = nil
+        cachedLinesByStationId = nil
+        displayLock.unlock()
         snapshotLock.lock(); snapshots.removeAll(); generation += 1; snapshotLock.unlock()
         BadgeStyles.invalidate()
         NotificationCenter.default.post(name: Self.didChangeNotification, object: nil)
@@ -632,7 +636,11 @@ public enum StaticTrainData {
     /// and every per-day snapshot built from them.
     public static func invalidate() {
         linesLock.lock(); cachedLines = nil; linesVersion += 1; linesLock.unlock()
-        displayLock.lock(); cachedTrainLines = nil; cachedLinesByStationName = nil; displayLock.unlock()
+        displayLock.lock()
+        cachedTrainLines = nil
+        cachedLinesByStationName = nil
+        cachedLinesByStationId = nil
+        displayLock.unlock()
         snapshotLock.lock(); snapshots.removeAll(); generation += 1; snapshotLock.unlock()
         Catalog.reload()
         BadgeStyles.invalidate()
@@ -790,6 +798,46 @@ public enum StaticTrainData {
     }
 
     private static var cachedLinesByStationName: [String: [TrainLine]]?
+    private static var cachedLinesByStationId: [String: [TrainLine]]?
+
+    /// Every line serving the same physical station as `stationId` (matched by
+    /// name and coordinate proximity via `StationLinks`), in `trainLines()` order.
+    /// Indexed: the journey LCDs look up transfers on every frame.
+    public static func trainLines(atStationId stationId: String) -> [TrainLine] {
+        displayLock.lock()
+        if let cachedLinesByStationId {
+            displayLock.unlock()
+            return cachedLinesByStationId[stationId] ?? []
+        }
+        displayLock.unlock()
+
+        let lines = trainLines()
+        var lineByStationId: [String: (index: Int, line: TrainLine)] = [:]
+        for (index, line) in lines.enumerated() {
+            for station in line.stations {
+                lineByStationId[station.id] = (index, line)
+            }
+        }
+
+        let links = stationLinks()
+        var map: [String: [TrainLine]] = [:]
+        for id in lineByStationId.keys where map[id] == nil {
+            let groupIds = links.sameStation(as: id)
+            var seenLines = Set<String>()
+            let groupLines = groupIds
+                .compactMap { lineByStationId[$0] }
+                .sorted { $0.index < $1.index }
+                .compactMap { entry -> TrainLine? in
+                    seenLines.insert(entry.line.id).inserted ? entry.line : nil
+                }
+            for memberId in groupIds {
+                map[memberId] = groupLines
+            }
+        }
+
+        displayLock.lock(); cachedLinesByStationId = map; displayLock.unlock()
+        return map[stationId] ?? []
+    }
 
     /// Every line serving a station of this name, in `trainLines()` order.
     /// Indexed: the journey LCDs look up transfers on every frame.

@@ -317,25 +317,13 @@ struct HankyuLCDView: View {
         let colorHex: String
     }
 
-    private static let transferLinesByStationName: [String: [TransferLine]] = {
-        var map: [String: [TransferLine]] = [:]
-        for trainLine in StaticTrainData.trainLines() {
-            for station in trainLine.stations {
-                map[station.name, default: []].append(
-                    TransferLine(id: trainLine.id, name: trainLine.name, colorHex: trainLine.colorHex)
-                )
-            }
-        }
-        return map
-    }()
-
     private func transferLines(at station: Station) -> [TransferLine] {
         let legIds = Set(journey.line.id.split(separator: "+").map(String.init))
         var seenNames: Set<String> = [journey.line.name]
         var result: [TransferLine] = []
-        for line in Self.transferLinesByStationName[station.name] ?? []
+        for line in StaticTrainData.trainLines(atStationId: station.id)
         where !legIds.contains(line.id) && seenNames.insert(line.name).inserted {
-            result.append(line)
+            result.append(TransferLine(id: line.id, name: line.name, colorHex: line.colorHex))
         }
         return result
     }

@@ -21,14 +21,14 @@ struct NearbyStation: Identifiable {
 
 // MARK: - Nearby Station Group
 
-/// One physical station (deduped by name) with every line that serves it.
+/// One physical station (deduped by name and proximity) with every line that serves it.
 struct NearbyStationGroup: Identifiable {
     let name: String
     let distanceMeters: Double
-    /// One hit per line serving this station name, in operator order.
+    /// One hit per line serving this physical station, in operator order.
     let hits: [StationSearchHit]
 
-    var id: String { name }
+    var id: String { hits[0].station.id }
     var station: Station { hits[0].station }
 }
 
@@ -127,7 +127,7 @@ final class NearbyStationsProvider: NSObject, ObservableObject, CLLocationManage
 
     // MARK: - Computation
 
-    /// The closest entry per station name, nearest first.
+    /// The closest entry per physical station, nearest first.
     static func nearest(to location: CLLocation, lines: [TrainLine], limit: Int,
                         radiusMeters: Double = .infinity) -> [NearbyStation] {
         let userLat = location.coordinate.latitude
@@ -135,7 +135,7 @@ final class NearbyStationsProvider: NSObject, ObservableObject, CLLocationManage
         let metersPerDegLat = 111_194.92664455873
         let cosLat = cos(userLat * .pi / 180)
         let metersPerDegLon = metersPerDegLat * cosLat
-        var bestByName: [String: NearbyStation] = [:]
+        var bestByName: [String: [NearbyStation]] = [:]
         for line in lines {
             for station in line.stations {
                 guard let lat = station.latitude, let lon = station.longitude else { continue }
@@ -143,16 +143,26 @@ final class NearbyStationsProvider: NSObject, ObservableObject, CLLocationManage
                 let dy = (lat - userLat) * metersPerDegLat
                 let distance = (dx * dx + dy * dy).squareRoot()
                 guard distance <= radiusMeters else { continue }
-                if let existing = bestByName[station.name], existing.distanceMeters <= distance {
-                    continue
+                var entries = bestByName[station.name] ?? []
+                if let index = entries.firstIndex(where: {
+                    StationLinks.isSamePlace($0.hit.station, station)
+                }) {
+                    if entries[index].distanceMeters <= distance { continue }
+                    entries[index] = NearbyStation(
+                        hit: StationSearchHit(line: line, station: station),
+                        distanceMeters: distance
+                    )
+                } else {
+                    entries.append(NearbyStation(
+                        hit: StationSearchHit(line: line, station: station),
+                        distanceMeters: distance
+                    ))
                 }
-                bestByName[station.name] = NearbyStation(
-                    hit: StationSearchHit(line: line, station: station),
-                    distanceMeters: distance
-                )
+                bestByName[station.name] = entries
             }
         }
         return Array(bestByName.values
+            .joined()
             .sorted { $0.distanceMeters < $1.distanceMeters }
             .prefix(limit))
     }
@@ -173,10 +183,12 @@ final class NearbyStationsProvider: NSObject, ObservableObject, CLLocationManage
         nearest
             .filter { $0.distanceMeters <= groupRadiusMeters }
             .map { entry in
-                // Every line whose stations include this name, in operator order.
+                // Every line serving this physical station, in operator order.
                 let serving = lines.compactMap { line -> StationSearchHit? in
                     guard !line.isCustom,
-                          let station = line.stations.first(where: { $0.name == entry.hit.station.name })
+                          let station = line.stations.first(where: {
+                              StationLinks.isSamePlace($0, entry.hit.station)
+                          })
                     else { return nil }
                     return StationSearchHit(line: line, station: station)
                 }

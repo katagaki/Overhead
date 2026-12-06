@@ -121,6 +121,17 @@ public struct StationLinks: Sendable {
         a == b || (groupOf[a] != nil && groupOf[a] == groupOf[b])
     }
 
+    /// Whether two stations represent the same physical place: same name, and
+    /// within `sameNameMeters` when both carry coordinates.
+    public static func isSamePlace(_ a: Station, _ b: Station) -> Bool {
+        if a.id == b.id { return true }
+        guard a.name == b.name else { return false }
+        guard let meters = distance(a.latitude, a.longitude, b.latitude, b.longitude) else {
+            return true
+        }
+        return meters <= sameNameMeters
+    }
+
     /// Seconds to change between linked stations: the transfer buffer, plus
     /// the walk beyond what the buffer already covers.
     public static func transferSeconds(meters: Double, transferMinutes: Double, walkPace: Double) -> Int {

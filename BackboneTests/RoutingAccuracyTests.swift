@@ -238,4 +238,79 @@ struct RoutingAccuracyTests {
         #expect(outbound?.minutes == 10)
         #expect(inbound?.minutes == 16)
     }
+
+    @Test func distantSameNameStationsStaySeparate() {
+        let sagamiIriya = Station(
+            id: "Station:JR-East.Sagami.Iriya", name: "入谷", nameEn: "Iriya",
+            stationCode: "", latitude: 35.47838, longitude: 139.39187
+        )
+        let hibiyaIriya = Station(
+            id: "Station:TokyoMetro.Hibiya.Iriya", name: "入谷", nameEn: "Iriya",
+            stationCode: "H19", latitude: 35.7208, longitude: 139.7847
+        )
+        let odakyuYamato = Station(
+            id: "Station:Odakyu.Enoshima.Yamato", name: "大和", nameEn: "Yamato",
+            stationCode: "OE05", latitude: 35.469779, longitude: 139.461482
+        )
+        let sotetsuYamato = Station(
+            id: "Station:Sotetsu.Main.Yamato", name: "大和", nameEn: "Yamato",
+            stationCode: "SO14", latitude: 35.4697, longitude: 139.4617
+        )
+        let mitoYamato = Station(
+            id: "Station:JR-East.Mito.Yamato", name: "大和", nameEn: "Yamato",
+            stationCode: "", latitude: 36.345608, longitude: 140.073314
+        )
+        let customIriya = Station(
+            id: "Station:Custom.Iriya", name: "入谷", nameEn: "Iriya",
+            stationCode: "", latitude: nil, longitude: nil
+        )
+
+        #expect(!StationLinks.isSamePlace(sagamiIriya, hibiyaIriya))
+        #expect(StationLinks.isSamePlace(odakyuYamato, sotetsuYamato))
+        #expect(!StationLinks.isSamePlace(odakyuYamato, mitoYamato))
+        #expect(!StationLinks.isSamePlace(sotetsuYamato, mitoYamato))
+        #expect(StationLinks.isSamePlace(sagamiIriya, customIriya))
+
+        let lines = [
+            StaticTrainLine(
+                id: "Railway:JR-East.Sagami", nameJa: "相模線", nameEn: "Sagami Line",
+                operatorId: "Operator:JR-East", colorHex: "#009793",
+                stations: [sagamiIriya], hopTimesMinutes: [], timetableRuns: [],
+                directions: [], delayInfo: Fixtures.delayInfo
+            ),
+            StaticTrainLine(
+                id: "Railway:TokyoMetro.Hibiya", nameJa: "日比谷線", nameEn: "Hibiya Line",
+                operatorId: "Operator:TokyoMetro", colorHex: "#B5B5AC",
+                stations: [hibiyaIriya], hopTimesMinutes: [], timetableRuns: [],
+                directions: [], delayInfo: Fixtures.delayInfo
+            ),
+            StaticTrainLine(
+                id: "Railway:Odakyu.Enoshima", nameJa: "江ノ島線", nameEn: "Enoshima Line",
+                operatorId: "Operator:Odakyu", colorHex: "#2288CC",
+                stations: [odakyuYamato], hopTimesMinutes: [], timetableRuns: [],
+                directions: [], delayInfo: Fixtures.delayInfo
+            ),
+            StaticTrainLine(
+                id: "Railway:Sotetsu.Main", nameJa: "相鉄本線", nameEn: "Sotetsu Main Line",
+                operatorId: "Operator:Sotetsu", colorHex: "#003C88",
+                stations: [sotetsuYamato], hopTimesMinutes: [], timetableRuns: [],
+                directions: [], delayInfo: Fixtures.delayInfo
+            ),
+            StaticTrainLine(
+                id: "Railway:JR-East.Mito", nameJa: "水戸線", nameEn: "Mito Line",
+                operatorId: "Operator:JR-East", colorHex: "#333399",
+                stations: [mitoYamato], hopTimesMinutes: [], timetableRuns: [],
+                directions: [], delayInfo: Fixtures.delayInfo
+            ),
+        ]
+
+        let links = StationLinks(lines: lines)
+        #expect(!links.isSameStation(sagamiIriya.id, hibiyaIriya.id))
+        #expect(links.sameStation(as: sagamiIriya.id) == [sagamiIriya.id])
+        #expect(links.sameStation(as: hibiyaIriya.id) == [hibiyaIriya.id])
+        #expect(links.isSameStation(odakyuYamato.id, sotetsuYamato.id))
+        #expect(!links.isSameStation(odakyuYamato.id, mitoYamato.id))
+        #expect(Set(links.sameStation(as: odakyuYamato.id)) == [odakyuYamato.id, sotetsuYamato.id])
+        #expect(links.sameStation(as: mitoYamato.id) == [mitoYamato.id])
+    }
 }
