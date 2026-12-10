@@ -11906,6 +11906,40 @@
         }
       }
     },
+    "Siri.EndJourney.Confirm %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End the journey to %@?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@までの旅程を終了しますか？"
+          }
+        }
+      }
+    },
+    "Siri.EndJourney.ConfirmAll %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End all %lld journeys being tracked?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "追跡中の%lld件の旅程をすべて終了しますか？"
+          }
+        }
+      }
+    },
     "Siri.EndJourney.Description" : {
       "extractionState" : "manual",
       "localizations" : {

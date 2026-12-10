@@ -320,7 +320,12 @@ struct EndJourneyIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        guard viewModel.sessions.contains(where: \.isStarted) else { throw SiriIntentError.noJourneyRunning }
+        let started = viewModel.sessions.filter(\.isStarted)
+        guard let only = started.first else { throw SiriIntentError.noJourneyRunning }
+        let destination = only.journey.journeyStations.last?.localizedName ?? ""
+        try await requestConfirmation(dialog: started.count == 1
+            ? IntentDialog("Siri.EndJourney.Confirm \(destination)")
+            : IntentDialog("Siri.EndJourney.ConfirmAll \(started.count)"))
         viewModel.stopAllJourneys()
         return .result(dialog: "Siri.EndJourney.Done")
     }
