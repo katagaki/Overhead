@@ -11617,7 +11617,7 @@
         }
       }
     },
-    "Siri.Departure.Destination" : {
+    "Intent.Departure.Destination" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -11652,7 +11652,7 @@
         }
       }
     },
-    "Siri.Departure.Destination.Description" : {
+    "Intent.Departure.Destination.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -11687,7 +11687,7 @@
         }
       }
     },
-    "Siri.Departure.Direction" : {
+    "Intent.Departure.Direction" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -11722,7 +11722,7 @@
         }
       }
     },
-    "Siri.Departure.Direction.Description" : {
+    "Intent.Departure.Direction.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -11757,7 +11757,7 @@
         }
       }
     },
-    "Siri.Departure.Line" : {
+    "Intent.Departure.Line" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -11792,7 +11792,7 @@
         }
       }
     },
-    "Siri.Departure.Line.Description" : {
+    "Intent.Departure.Line.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -11827,7 +11827,7 @@
         }
       }
     },
-    "Siri.Departure.Minutes" : {
+    "Intent.Departure.Minutes" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -11862,7 +11862,7 @@
         }
       }
     },
-    "Siri.Departure.Minutes.Description" : {
+    "Intent.Departure.Minutes.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -11897,7 +11897,7 @@
         }
       }
     },
-    "Siri.Departure.Platform" : {
+    "Intent.Departure.Platform" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -11932,7 +11932,7 @@
         }
       }
     },
-    "Siri.Departure.Platform.Description" : {
+    "Intent.Departure.Platform.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -11967,7 +11967,7 @@
         }
       }
     },
-    "Siri.Departure.Station" : {
+    "Intent.Departure.Station" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12002,7 +12002,7 @@
         }
       }
     },
-    "Siri.Departure.Station.Description" : {
+    "Intent.Departure.Station.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12037,7 +12037,7 @@
         }
       }
     },
-    "Siri.Departure.Time" : {
+    "Intent.Departure.Time" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12072,7 +12072,7 @@
         }
       }
     },
-    "Siri.Departure.Time.Description" : {
+    "Intent.Departure.Time.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12107,7 +12107,7 @@
         }
       }
     },
-    "Siri.Departure.TrainType" : {
+    "Intent.Departure.TrainType" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12142,7 +12142,7 @@
         }
       }
     },
-    "Siri.Departure.TrainType.Description" : {
+    "Intent.Departure.TrainType.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12177,7 +12177,7 @@
         }
       }
     },
-    "Siri.Departure.Type" : {
+    "Intent.Departure.Type" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12212,7 +12212,7 @@
         }
       }
     },
-    "Siri.EndJourney.Confirm %@" : {
+    "Intent.EndJourney.Confirm %@" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12247,7 +12247,7 @@
         }
       }
     },
-    "Siri.EndJourney.ConfirmAll %lld" : {
+    "Intent.EndJourney.ConfirmAll %lld" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12282,7 +12282,7 @@
         }
       }
     },
-    "Siri.EndJourney.Description" : {
+    "Intent.EndJourney.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12317,7 +12317,7 @@
         }
       }
     },
-    "Siri.EndJourney.Done" : {
+    "Intent.EndJourney.Done" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12352,7 +12352,7 @@
         }
       }
     },
-    "Siri.EndJourney.Title" : {
+    "Intent.EndJourney.Title" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12387,7 +12387,7 @@
         }
       }
     },
-    "Siri.Error.NoJourney" : {
+    "Intent.Error.NoJourney" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12422,7 +12422,7 @@
         }
       }
     },
-    "Siri.Error.NoMoreTrains" : {
+    "Intent.Error.NoMoreTrains" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12457,7 +12457,7 @@
         }
       }
     },
-    "Siri.Error.NoMoreTrainsOnRoute" : {
+    "Intent.Error.NoMoreTrainsOnRoute" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12492,7 +12492,7 @@
         }
       }
     },
-    "Siri.Error.NoRoute" : {
+    "Intent.Error.NoRoute" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12527,7 +12527,7 @@
         }
       }
     },
-    "Siri.Error.NoStatusPage" : {
+    "Intent.Error.NoStatusPage" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12562,7 +12562,7 @@
         }
       }
     },
-    "Siri.Error.NoTimetable" : {
+    "Intent.Error.NoTimetable" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12597,7 +12597,7 @@
         }
       }
     },
-    "Siri.Error.NoTrainToday" : {
+    "Intent.Error.NoTrainToday" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12632,7 +12632,7 @@
         }
       }
     },
-    "Siri.Error.TrackingStopped" : {
+    "Intent.Error.TrackingStopped" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12667,7 +12667,7 @@
         }
       }
     },
-    "Siri.Error.UnknownFavorite" : {
+    "Intent.Error.UnknownFavorite" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12702,7 +12702,7 @@
         }
       }
     },
-    "Siri.Error.UnknownStation" : {
+    "Intent.Error.UnknownStation" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12737,7 +12737,7 @@
         }
       }
     },
-    "Siri.Favorite.From" : {
+    "Intent.Favorite.From" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12772,7 +12772,7 @@
         }
       }
     },
-    "Siri.Favorite.From.Description" : {
+    "Intent.Favorite.From.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12807,7 +12807,7 @@
         }
       }
     },
-    "Siri.Favorite.Name" : {
+    "Intent.Favorite.Name" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12842,7 +12842,7 @@
         }
       }
     },
-    "Siri.Favorite.Name.Description" : {
+    "Intent.Favorite.Name.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12877,7 +12877,7 @@
         }
       }
     },
-    "Siri.Favorite.To" : {
+    "Intent.Favorite.To" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12912,7 +12912,7 @@
         }
       }
     },
-    "Siri.Favorite.To.Description" : {
+    "Intent.Favorite.To.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12947,7 +12947,7 @@
         }
       }
     },
-    "Siri.Favorite.Type" : {
+    "Intent.Favorite.Type" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -12982,7 +12982,7 @@
         }
       }
     },
-    "Siri.JourneyStatus.Description" : {
+    "Intent.JourneyStatus.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13017,7 +13017,7 @@
         }
       }
     },
-    "Siri.JourneyStatus.Title" : {
+    "Intent.JourneyStatus.Title" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13052,7 +13052,7 @@
         }
       }
     },
-    "Siri.Keyword.Arrive" : {
+    "Intent.Keyword.Arrive" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13087,7 +13087,7 @@
         }
       }
     },
-    "Siri.Keyword.Commute" : {
+    "Intent.Keyword.Commute" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13122,7 +13122,7 @@
         }
       }
     },
-    "Siri.Keyword.Delay" : {
+    "Intent.Keyword.Delay" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13157,7 +13157,7 @@
         }
       }
     },
-    "Siri.Keyword.Home" : {
+    "Intent.Keyword.Home" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13192,7 +13192,7 @@
         }
       }
     },
-    "Siri.Keyword.LiveActivity" : {
+    "Intent.Keyword.LiveActivity" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13227,7 +13227,7 @@
         }
       }
     },
-    "Siri.Keyword.NextTrain" : {
+    "Intent.Keyword.NextTrain" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13262,7 +13262,7 @@
         }
       }
     },
-    "Siri.Keyword.Platform" : {
+    "Intent.Keyword.Platform" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13297,7 +13297,7 @@
         }
       }
     },
-    "Siri.Keyword.ServiceStatus" : {
+    "Intent.Keyword.ServiceStatus" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13332,7 +13332,7 @@
         }
       }
     },
-    "Siri.Keyword.Stop" : {
+    "Intent.Keyword.Stop" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13367,7 +13367,7 @@
         }
       }
     },
-    "Siri.Keyword.Suspended" : {
+    "Intent.Keyword.Suspended" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13402,7 +13402,7 @@
         }
       }
     },
-    "Siri.Keyword.Timetable" : {
+    "Intent.Keyword.Timetable" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13437,7 +13437,7 @@
         }
       }
     },
-    "Siri.Keyword.Track" : {
+    "Intent.Keyword.Track" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13472,7 +13472,7 @@
         }
       }
     },
-    "Siri.Keyword.Transfer" : {
+    "Intent.Keyword.Transfer" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13507,7 +13507,7 @@
         }
       }
     },
-    "Siri.Keyword.Work" : {
+    "Intent.Keyword.Work" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13542,7 +13542,7 @@
         }
       }
     },
-    "Siri.Line.Ends" : {
+    "Intent.Line.Ends" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13577,7 +13577,7 @@
         }
       }
     },
-    "Siri.Line.Ends.Description" : {
+    "Intent.Line.Ends.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13612,7 +13612,7 @@
         }
       }
     },
-    "Siri.Line.Name" : {
+    "Intent.Line.Name" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13647,7 +13647,7 @@
         }
       }
     },
-    "Siri.Line.Name.Description" : {
+    "Intent.Line.Name.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13682,7 +13682,7 @@
         }
       }
     },
-    "Siri.Line.OtherNames" : {
+    "Intent.Line.OtherNames" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13717,7 +13717,7 @@
         }
       }
     },
-    "Siri.Line.OtherNames.Description" : {
+    "Intent.Line.OtherNames.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13752,7 +13752,7 @@
         }
       }
     },
-    "Siri.Line.Type" : {
+    "Intent.Line.Type" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13787,7 +13787,7 @@
         }
       }
     },
-    "Siri.NextTrains.Description" : {
+    "Intent.NextTrains.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13822,7 +13822,7 @@
         }
       }
     },
-    "Siri.NextTrains.Line" : {
+    "Intent.NextTrains.Line" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13857,7 +13857,7 @@
         }
       }
     },
-    "Siri.NextTrains.Line.Description" : {
+    "Intent.NextTrains.Line.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13892,7 +13892,7 @@
         }
       }
     },
-    "Siri.NextTrains.Station" : {
+    "Intent.NextTrains.Station" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13927,7 +13927,7 @@
         }
       }
     },
-    "Siri.NextTrains.Station.Description" : {
+    "Intent.NextTrains.Station.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13962,7 +13962,7 @@
         }
       }
     },
-    "Siri.NextTrains.Summary ${station}" : {
+    "Intent.NextTrains.Summary ${station}" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13997,7 +13997,7 @@
         }
       }
     },
-    "Siri.NextTrains.Title" : {
+    "Intent.NextTrains.Title" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14032,7 +14032,7 @@
         }
       }
     },
-    "Siri.NextTrains.Toward" : {
+    "Intent.NextTrains.Toward" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14067,7 +14067,7 @@
         }
       }
     },
-    "Siri.NextTrains.Toward.Description" : {
+    "Intent.NextTrains.Toward.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14102,7 +14102,7 @@
         }
       }
     },
-    "Siri.ServiceStatus.Description" : {
+    "Intent.ServiceStatus.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14137,7 +14137,7 @@
         }
       }
     },
-    "Siri.ServiceStatus.Line" : {
+    "Intent.ServiceStatus.Line" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14172,7 +14172,7 @@
         }
       }
     },
-    "Siri.ServiceStatus.Line.Description" : {
+    "Intent.ServiceStatus.Line.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14207,7 +14207,7 @@
         }
       }
     },
-    "Siri.ServiceStatus.Summary ${line}" : {
+    "Intent.ServiceStatus.Summary ${line}" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14242,7 +14242,7 @@
         }
       }
     },
-    "Siri.ServiceStatus.Title" : {
+    "Intent.ServiceStatus.Title" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14277,7 +14277,7 @@
         }
       }
     },
-    "Siri.StartFavorite.Description" : {
+    "Intent.StartFavorite.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14312,7 +14312,7 @@
         }
       }
     },
-    "Siri.StartFavorite.Favorite" : {
+    "Intent.StartFavorite.Favorite" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14347,7 +14347,7 @@
         }
       }
     },
-    "Siri.StartFavorite.Favorite.Description" : {
+    "Intent.StartFavorite.Favorite.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14382,7 +14382,7 @@
         }
       }
     },
-    "Siri.StartFavorite.Summary ${favorite}" : {
+    "Intent.StartFavorite.Summary ${favorite}" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14417,7 +14417,7 @@
         }
       }
     },
-    "Siri.StartFavorite.Title" : {
+    "Intent.StartFavorite.Title" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14452,7 +14452,7 @@
         }
       }
     },
-    "Siri.StartJourney.ConfirmReplace" : {
+    "Intent.StartJourney.ConfirmReplace" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14487,7 +14487,7 @@
         }
       }
     },
-    "Siri.StartJourney.Description" : {
+    "Intent.StartJourney.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14522,7 +14522,7 @@
         }
       }
     },
-    "Siri.StartJourney.Destination" : {
+    "Intent.StartJourney.Destination" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14557,7 +14557,7 @@
         }
       }
     },
-    "Siri.StartJourney.Destination.Description" : {
+    "Intent.StartJourney.Destination.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14592,7 +14592,7 @@
         }
       }
     },
-    "Siri.StartJourney.Origin" : {
+    "Intent.StartJourney.Origin" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14627,7 +14627,7 @@
         }
       }
     },
-    "Siri.StartJourney.Origin.Description" : {
+    "Intent.StartJourney.Origin.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14662,7 +14662,7 @@
         }
       }
     },
-    "Siri.StartJourney.Summary ${origin} ${destination}" : {
+    "Intent.StartJourney.Summary ${origin} ${destination}" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14697,7 +14697,7 @@
         }
       }
     },
-    "Siri.StartJourney.Title" : {
+    "Intent.StartJourney.Title" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14732,7 +14732,7 @@
         }
       }
     },
-    "Siri.Station.Lines" : {
+    "Intent.Station.Lines" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14767,7 +14767,7 @@
         }
       }
     },
-    "Siri.Station.Lines.Description" : {
+    "Intent.Station.Lines.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14802,7 +14802,7 @@
         }
       }
     },
-    "Siri.Station.Name" : {
+    "Intent.Station.Name" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14837,7 +14837,7 @@
         }
       }
     },
-    "Siri.Station.Name.Description" : {
+    "Intent.Station.Name.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14872,7 +14872,7 @@
         }
       }
     },
-    "Siri.Station.Numbers" : {
+    "Intent.Station.Numbers" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14907,7 +14907,7 @@
         }
       }
     },
-    "Siri.Station.Numbers.Description" : {
+    "Intent.Station.Numbers.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14942,7 +14942,7 @@
         }
       }
     },
-    "Siri.Station.OtherNames" : {
+    "Intent.Station.OtherNames" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14977,7 +14977,7 @@
         }
       }
     },
-    "Siri.Station.OtherNames.Description" : {
+    "Intent.Station.OtherNames.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -15012,7 +15012,7 @@
         }
       }
     },
-    "Siri.Station.Type" : {
+    "Intent.Station.Type" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -15047,7 +15047,7 @@
         }
       }
     },
-    "Siri.Status.Arrival" : {
+    "Intent.Status.Arrival" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -15082,7 +15082,7 @@
         }
       }
     },
-    "Siri.Status.Arrival.Description" : {
+    "Intent.Status.Arrival.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -15117,7 +15117,7 @@
         }
       }
     },
-    "Siri.Status.Arrived" : {
+    "Intent.Status.Arrived" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -15152,7 +15152,7 @@
         }
       }
     },
-    "Siri.Status.Arrived.Description" : {
+    "Intent.Status.Arrived.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -15187,7 +15187,7 @@
         }
       }
     },
-    "Siri.Status.Delay" : {
+    "Intent.Status.Delay" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -15222,7 +15222,7 @@
         }
       }
     },
-    "Siri.Status.Delay.Description" : {
+    "Intent.Status.Delay.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -15257,7 +15257,7 @@
         }
       }
     },
-    "Siri.Status.DelayMeasured" : {
+    "Intent.Status.DelayMeasured" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -15292,7 +15292,7 @@
         }
       }
     },
-    "Siri.Status.DelayMeasured.Description" : {
+    "Intent.Status.DelayMeasured.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -15327,7 +15327,7 @@
         }
       }
     },
-    "Siri.Status.Destination" : {
+    "Intent.Status.Destination" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -15362,7 +15362,7 @@
         }
       }
     },
-    "Siri.Status.Destination.Description" : {
+    "Intent.Status.Destination.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -15397,7 +15397,7 @@
         }
       }
     },
-    "Siri.Status.Line" : {
+    "Intent.Status.Line" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -15432,7 +15432,7 @@
         }
       }
     },
-    "Siri.Status.Line.Description" : {
+    "Intent.Status.Line.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -15467,7 +15467,7 @@
         }
       }
     },
-    "Siri.Status.NextStation" : {
+    "Intent.Status.NextStation" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -15502,7 +15502,7 @@
         }
       }
     },
-    "Siri.Status.NextStation.Description" : {
+    "Intent.Status.NextStation.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -15537,7 +15537,7 @@
         }
       }
     },
-    "Siri.Status.NextStationTime" : {
+    "Intent.Status.NextStationTime" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -15572,7 +15572,7 @@
         }
       }
     },
-    "Siri.Status.NextStationTime.Description" : {
+    "Intent.Status.NextStationTime.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -15607,7 +15607,7 @@
         }
       }
     },
-    "Siri.Status.Platform" : {
+    "Intent.Status.Platform" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -15642,7 +15642,7 @@
         }
       }
     },
-    "Siri.Status.Platform.Description" : {
+    "Intent.Status.Platform.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -15677,7 +15677,7 @@
         }
       }
     },
-    "Siri.Status.TransferLine" : {
+    "Intent.Status.TransferLine" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -15712,7 +15712,7 @@
         }
       }
     },
-    "Siri.Status.TransferLine.Description" : {
+    "Intent.Status.TransferLine.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -15747,7 +15747,7 @@
         }
       }
     },
-    "Siri.Status.TransferStation" : {
+    "Intent.Status.TransferStation" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -15782,7 +15782,7 @@
         }
       }
     },
-    "Siri.Status.TransferStation.Description" : {
+    "Intent.Status.TransferStation.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -15817,7 +15817,7 @@
         }
       }
     },
-    "Siri.Status.TransferTime" : {
+    "Intent.Status.TransferTime" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -15852,7 +15852,7 @@
         }
       }
     },
-    "Siri.Status.TransferTime.Description" : {
+    "Intent.Status.TransferTime.Description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -15887,7 +15887,7 @@
         }
       }
     },
-    "Siri.Status.Type" : {
+    "Intent.Status.Type" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {

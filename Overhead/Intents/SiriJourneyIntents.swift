@@ -32,16 +32,16 @@ enum SiriIntentError: Error, CustomLocalizedStringResourceConvertible {
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
-        case .noJourney: "Siri.Error.NoJourney"
-        case .trackingStopped: "Siri.Error.TrackingStopped"
-        case .noRoute: "Siri.Error.NoRoute"
-        case .noTrainToday: "Siri.Error.NoTrainToday"
-        case .noMoreTrainsOnRoute: "Siri.Error.NoMoreTrainsOnRoute"
-        case .noTimetable: "Siri.Error.NoTimetable"
-        case .noStatusPage: "Siri.Error.NoStatusPage"
-        case .unknownStation: "Siri.Error.UnknownStation"
-        case .unknownFavorite: "Siri.Error.UnknownFavorite"
-        case .noMoreTrains: "Siri.Error.NoMoreTrains"
+        case .noJourney: "Intent.Error.NoJourney"
+        case .trackingStopped: "Intent.Error.TrackingStopped"
+        case .noRoute: "Intent.Error.NoRoute"
+        case .noTrainToday: "Intent.Error.NoTrainToday"
+        case .noMoreTrainsOnRoute: "Intent.Error.NoMoreTrainsOnRoute"
+        case .noTimetable: "Intent.Error.NoTimetable"
+        case .noStatusPage: "Intent.Error.NoStatusPage"
+        case .unknownStation: "Intent.Error.UnknownStation"
+        case .unknownFavorite: "Intent.Error.UnknownFavorite"
+        case .noMoreTrains: "Intent.Error.NoMoreTrains"
         }
     }
 }
@@ -51,11 +51,11 @@ enum SiriIntentError: Error, CustomLocalizedStringResourceConvertible {
 @available(iOS 27.3, *)
 @AppIntent(.tool)
 struct GetJourneyStatusIntent {
-    static let title: LocalizedStringResource = "Siri.JourneyStatus.Title"
+    static let title: LocalizedStringResource = "Intent.JourneyStatus.Title"
     static let description = IntentDescription(
-        "Siri.JourneyStatus.Description",
-        searchKeywords: ["Siri.Keyword.Arrive", "Siri.Keyword.Delay", "Siri.Keyword.Platform",
-                         "Siri.Keyword.Transfer", "Siri.Keyword.LiveActivity"]
+        "Intent.JourneyStatus.Description",
+        searchKeywords: ["Intent.Keyword.Arrive", "Intent.Keyword.Delay", "Intent.Keyword.Platform",
+                         "Intent.Keyword.Transfer", "Intent.Keyword.LiveActivity"]
     )
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .background
@@ -135,18 +135,18 @@ extension JourneyStatusEntity {
 @available(iOS 27.3, *)
 @AppIntent(.tool)
 struct OpenServiceStatusIntent {
-    static let title: LocalizedStringResource = "Siri.ServiceStatus.Title"
+    static let title: LocalizedStringResource = "Intent.ServiceStatus.Title"
     static let description = IntentDescription(
-        "Siri.ServiceStatus.Description",
-        searchKeywords: ["Siri.Keyword.Delay", "Siri.Keyword.Suspended", "Siri.Keyword.ServiceStatus"]
+        "Intent.ServiceStatus.Description",
+        searchKeywords: ["Intent.Keyword.Delay", "Intent.Keyword.Suspended", "Intent.Keyword.ServiceStatus"]
     )
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
-    @Parameter(title: "Siri.ServiceStatus.Line", description: "Siri.ServiceStatus.Line.Description")
+    @Parameter(title: "Intent.ServiceStatus.Line", description: "Intent.ServiceStatus.Line.Description")
     var line: LineEntity?
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Siri.ServiceStatus.Summary \(\.$line)")
+        Summary("Intent.ServiceStatus.Summary \(\.$line)")
     }
 
     @Dependency var viewModel: JourneyViewModel
@@ -181,22 +181,22 @@ struct OpenServiceStatusIntent {
 @available(iOS 27.3, *)
 @AppIntent(.tool)
 struct StartJourneyIntent {
-    static let title: LocalizedStringResource = "Siri.StartJourney.Title"
+    static let title: LocalizedStringResource = "Intent.StartJourney.Title"
     static let description = IntentDescription(
-        "Siri.StartJourney.Description",
-        searchKeywords: ["Siri.Keyword.Commute", "Siri.Keyword.LiveActivity", "Siri.Keyword.Track"]
+        "Intent.StartJourney.Description",
+        searchKeywords: ["Intent.Keyword.Commute", "Intent.Keyword.LiveActivity", "Intent.Keyword.Track"]
     )
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground(.immediate)
 
-    @Parameter(title: "Siri.StartJourney.Origin", description: "Siri.StartJourney.Origin.Description")
+    @Parameter(title: "Intent.StartJourney.Origin", description: "Intent.StartJourney.Origin.Description")
     var origin: StationEntity
 
-    @Parameter(title: "Siri.StartJourney.Destination", description: "Siri.StartJourney.Destination.Description")
+    @Parameter(title: "Intent.StartJourney.Destination", description: "Intent.StartJourney.Destination.Description")
     var destination: StationEntity
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Siri.StartJourney.Summary \(\.$origin) \(\.$destination)")
+        Summary("Intent.StartJourney.Summary \(\.$origin) \(\.$destination)")
     }
 
     @Dependency var viewModel: JourneyViewModel
@@ -229,19 +229,19 @@ struct StartJourneyIntent {
 @available(iOS 27.3, *)
 @AppIntent(.tool)
 struct StartFavoriteJourneyIntent {
-    static let title: LocalizedStringResource = "Siri.StartFavorite.Title"
+    static let title: LocalizedStringResource = "Intent.StartFavorite.Title"
     static let description = IntentDescription(
-        "Siri.StartFavorite.Description",
-        searchKeywords: ["Siri.Keyword.Commute", "Siri.Keyword.Home", "Siri.Keyword.Work"]
+        "Intent.StartFavorite.Description",
+        searchKeywords: ["Intent.Keyword.Commute", "Intent.Keyword.Home", "Intent.Keyword.Work"]
     )
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground(.immediate)
 
-    @Parameter(title: "Siri.StartFavorite.Favorite", description: "Siri.StartFavorite.Favorite.Description")
+    @Parameter(title: "Intent.StartFavorite.Favorite", description: "Intent.StartFavorite.Favorite.Description")
     var favorite: FavoriteRouteEntity
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Siri.StartFavorite.Summary \(\.$favorite)")
+        Summary("Intent.StartFavorite.Summary \(\.$favorite)")
     }
 
     @Dependency var viewModel: JourneyViewModel
@@ -287,7 +287,7 @@ enum SiriJourneyStarter {
         guard let focused = viewModel.focusedSession, focused.isStarted else { return }
         try await intent.requestConfirmation(
             actionName: .start,
-            dialog: IntentDialog("Siri.StartJourney.ConfirmReplace")
+            dialog: IntentDialog("Intent.StartJourney.ConfirmReplace")
         )
         viewModel.stopJourney(focused)
     }
@@ -308,10 +308,10 @@ enum SiriJourneyStarter {
 @available(iOS 27.3, *)
 @AppIntent(.tool)
 struct EndJourneyIntent {
-    static let title: LocalizedStringResource = "Siri.EndJourney.Title"
+    static let title: LocalizedStringResource = "Intent.EndJourney.Title"
     static let description = IntentDescription(
-        "Siri.EndJourney.Description",
-        searchKeywords: ["Siri.Keyword.Stop", "Siri.Keyword.LiveActivity"]
+        "Intent.EndJourney.Description",
+        searchKeywords: ["Intent.Keyword.Stop", "Intent.Keyword.LiveActivity"]
     )
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .background
@@ -324,9 +324,9 @@ struct EndJourneyIntent {
         guard let only = started.first else { throw SiriIntentError.noJourneyRunning }
         let destination = only.journey.journeyStations.last?.localizedName ?? ""
         try await requestConfirmation(dialog: started.count == 1
-            ? IntentDialog("Siri.EndJourney.Confirm \(destination)")
-            : IntentDialog("Siri.EndJourney.ConfirmAll \(started.count)"))
+            ? IntentDialog("Intent.EndJourney.Confirm \(destination)")
+            : IntentDialog("Intent.EndJourney.ConfirmAll \(started.count)"))
         viewModel.stopAllJourneys()
-        return .result(dialog: "Siri.EndJourney.Done")
+        return .result(dialog: "Intent.EndJourney.Done")
     }
 }

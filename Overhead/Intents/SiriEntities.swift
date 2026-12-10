@@ -7,24 +7,24 @@ import Backbone
 
 @available(iOS 27.3, *)
 struct StationEntity: IndexedEntity {
-    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Siri.Station.Type")
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Intent.Station.Type")
     static let defaultQuery = StationEntityQuery()
 
     let id: String
 
-    @Property(title: "Siri.Station.Name", description: "Siri.Station.Name.Description",
+    @Property(title: "Intent.Station.Name", description: "Intent.Station.Name.Description",
               indexingKey: \.displayName)
     var name: String
 
-    @Property(title: "Siri.Station.OtherNames", description: "Siri.Station.OtherNames.Description",
+    @Property(title: "Intent.Station.OtherNames", description: "Intent.Station.OtherNames.Description",
               indexingKey: \.alternateNames)
     var otherNames: [String]
 
-    @Property(title: "Siri.Station.Lines", description: "Siri.Station.Lines.Description",
+    @Property(title: "Intent.Station.Lines", description: "Intent.Station.Lines.Description",
               indexingKey: \.keywords)
     var lines: [String]
 
-    @Property(title: "Siri.Station.Numbers", description: "Siri.Station.Numbers.Description")
+    @Property(title: "Intent.Station.Numbers", description: "Intent.Station.Numbers.Description")
     var stationNumbers: [String]
 
     var displayRepresentation: DisplayRepresentation {
@@ -86,20 +86,20 @@ struct StationEntityQuery: EntityStringQuery {
 
 @available(iOS 27.3, *)
 struct LineEntity: IndexedEntity {
-    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Siri.Line.Type")
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Intent.Line.Type")
     static let defaultQuery = LineEntityQuery()
 
     let id: String
 
-    @Property(title: "Siri.Line.Name", description: "Siri.Line.Name.Description",
+    @Property(title: "Intent.Line.Name", description: "Intent.Line.Name.Description",
               indexingKey: \.displayName)
     var name: String
 
-    @Property(title: "Siri.Line.OtherNames", description: "Siri.Line.OtherNames.Description",
+    @Property(title: "Intent.Line.OtherNames", description: "Intent.Line.OtherNames.Description",
               indexingKey: \.alternateNames)
     var otherNames: [String]
 
-    @Property(title: "Siri.Line.Ends", description: "Siri.Line.Ends.Description")
+    @Property(title: "Intent.Line.Ends", description: "Intent.Line.Ends.Description")
     var ends: String
 
     var displayRepresentation: DisplayRepresentation {
@@ -146,19 +146,19 @@ struct LineEntityQuery: EntityStringQuery {
 
 @available(iOS 27.3, *)
 struct FavoriteRouteEntity: AppEntity {
-    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Siri.Favorite.Type")
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Intent.Favorite.Type")
     static let defaultQuery = FavoriteRouteQuery()
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     let id: UUID
 
-    @Property(title: "Siri.Favorite.Name", description: "Siri.Favorite.Name.Description")
+    @Property(title: "Intent.Favorite.Name", description: "Intent.Favorite.Name.Description")
     var name: String
 
-    @Property(title: "Siri.Favorite.From", description: "Siri.Favorite.From.Description")
+    @Property(title: "Intent.Favorite.From", description: "Intent.Favorite.From.Description")
     var from: String
 
-    @Property(title: "Siri.Favorite.To", description: "Siri.Favorite.To.Description")
+    @Property(title: "Intent.Favorite.To", description: "Intent.Favorite.To.Description")
     var to: String
 
     var displayRepresentation: DisplayRepresentation {
@@ -214,43 +214,43 @@ struct FavoriteRouteQuery: EnumerableEntityQuery {
 
 @available(iOS 27.3, *)
 struct JourneyStatusEntity: TransientAppEntity {
-    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Siri.Status.Type")
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Intent.Status.Type")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
-    @Property(title: "Siri.Status.Line", description: "Siri.Status.Line.Description")
+    @Property(title: "Intent.Status.Line", description: "Intent.Status.Line.Description")
     var line: String
 
-    @Property(title: "Siri.Status.Destination", description: "Siri.Status.Destination.Description")
+    @Property(title: "Intent.Status.Destination", description: "Intent.Status.Destination.Description")
     var destination: String
 
-    @Property(title: "Siri.Status.Arrival", description: "Siri.Status.Arrival.Description")
+    @Property(title: "Intent.Status.Arrival", description: "Intent.Status.Arrival.Description")
     var arrival: Date?
 
-    @Property(title: "Siri.Status.Delay", description: "Siri.Status.Delay.Description")
+    @Property(title: "Intent.Status.Delay", description: "Intent.Status.Delay.Description")
     var delayMinutes: Int
 
-    @Property(title: "Siri.Status.DelayMeasured", description: "Siri.Status.DelayMeasured.Description")
+    @Property(title: "Intent.Status.DelayMeasured", description: "Intent.Status.DelayMeasured.Description")
     var delayMeasured: Bool
 
-    @Property(title: "Siri.Status.Arrived", description: "Siri.Status.Arrived.Description")
+    @Property(title: "Intent.Status.Arrived", description: "Intent.Status.Arrived.Description")
     var hasArrived: Bool
 
-    @Property(title: "Siri.Status.NextStation", description: "Siri.Status.NextStation.Description")
+    @Property(title: "Intent.Status.NextStation", description: "Intent.Status.NextStation.Description")
     var nextStation: String
 
-    @Property(title: "Siri.Status.NextStationTime", description: "Siri.Status.NextStationTime.Description")
+    @Property(title: "Intent.Status.NextStationTime", description: "Intent.Status.NextStationTime.Description")
     var nextStationArrival: Date?
 
-    @Property(title: "Siri.Status.TransferStation", description: "Siri.Status.TransferStation.Description")
+    @Property(title: "Intent.Status.TransferStation", description: "Intent.Status.TransferStation.Description")
     var transferStation: String?
 
-    @Property(title: "Siri.Status.TransferLine", description: "Siri.Status.TransferLine.Description")
+    @Property(title: "Intent.Status.TransferLine", description: "Intent.Status.TransferLine.Description")
     var transferLine: String?
 
-    @Property(title: "Siri.Status.TransferTime", description: "Siri.Status.TransferTime.Description")
+    @Property(title: "Intent.Status.TransferTime", description: "Intent.Status.TransferTime.Description")
     var transferTime: Date?
 
-    @Property(title: "Siri.Status.Platform", description: "Siri.Status.Platform.Description")
+    @Property(title: "Intent.Status.Platform", description: "Intent.Status.Platform.Description")
     var boardingPlatform: String?
 
     var displayRepresentation: DisplayRepresentation {
@@ -274,30 +274,30 @@ struct JourneyStatusEntity: TransientAppEntity {
 
 @available(iOS 27.3, *)
 struct DepartureEntity: TransientAppEntity {
-    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Siri.Departure.Type")
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Intent.Departure.Type")
 
-    @Property(title: "Siri.Departure.Time", description: "Siri.Departure.Time.Description")
+    @Property(title: "Intent.Departure.Time", description: "Intent.Departure.Time.Description")
     var departure: Date
 
-    @Property(title: "Siri.Departure.Minutes", description: "Siri.Departure.Minutes.Description")
+    @Property(title: "Intent.Departure.Minutes", description: "Intent.Departure.Minutes.Description")
     var minutesUntil: Int
 
-    @Property(title: "Siri.Departure.Station", description: "Siri.Departure.Station.Description")
+    @Property(title: "Intent.Departure.Station", description: "Intent.Departure.Station.Description")
     var station: String
 
-    @Property(title: "Siri.Departure.Line", description: "Siri.Departure.Line.Description")
+    @Property(title: "Intent.Departure.Line", description: "Intent.Departure.Line.Description")
     var line: String
 
-    @Property(title: "Siri.Departure.Direction", description: "Siri.Departure.Direction.Description")
+    @Property(title: "Intent.Departure.Direction", description: "Intent.Departure.Direction.Description")
     var direction: String
 
-    @Property(title: "Siri.Departure.TrainType", description: "Siri.Departure.TrainType.Description")
+    @Property(title: "Intent.Departure.TrainType", description: "Intent.Departure.TrainType.Description")
     var trainType: String
 
-    @Property(title: "Siri.Departure.Destination", description: "Siri.Departure.Destination.Description")
+    @Property(title: "Intent.Departure.Destination", description: "Intent.Departure.Destination.Description")
     var destination: String
 
-    @Property(title: "Siri.Departure.Platform", description: "Siri.Departure.Platform.Description")
+    @Property(title: "Intent.Departure.Platform", description: "Intent.Departure.Platform.Description")
     var platform: String?
 
     var displayRepresentation: DisplayRepresentation {

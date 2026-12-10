@@ -5,24 +5,24 @@ import Backbone
 @available(iOS 27.3, *)
 @AppIntent(.tool)
 struct GetNextTrainsIntent {
-    static let title: LocalizedStringResource = "Siri.NextTrains.Title"
+    static let title: LocalizedStringResource = "Intent.NextTrains.Title"
     static let description = IntentDescription(
-        "Siri.NextTrains.Description",
-        searchKeywords: ["Siri.Keyword.NextTrain", "Siri.Keyword.Timetable", "Siri.Keyword.Platform"]
+        "Intent.NextTrains.Description",
+        searchKeywords: ["Intent.Keyword.NextTrain", "Intent.Keyword.Timetable", "Intent.Keyword.Platform"]
     )
     static let supportedModes: IntentModes = .background
 
-    @Parameter(title: "Siri.NextTrains.Station", description: "Siri.NextTrains.Station.Description")
+    @Parameter(title: "Intent.NextTrains.Station", description: "Intent.NextTrains.Station.Description")
     var station: StationEntity
 
-    @Parameter(title: "Siri.NextTrains.Toward", description: "Siri.NextTrains.Toward.Description")
+    @Parameter(title: "Intent.NextTrains.Toward", description: "Intent.NextTrains.Toward.Description")
     var toward: StationEntity?
 
-    @Parameter(title: "Siri.NextTrains.Line", description: "Siri.NextTrains.Line.Description")
+    @Parameter(title: "Intent.NextTrains.Line", description: "Intent.NextTrains.Line.Description")
     var line: LineEntity?
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Siri.NextTrains.Summary \(\.$station)") {
+        Summary("Intent.NextTrains.Summary \(\.$station)") {
             \.$toward
             \.$line
         }
