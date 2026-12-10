@@ -36,9 +36,12 @@ struct GetNextTrainsIntent {
         if let toward, !Self.sharesLine(stationId: station.id, towardId: toward.id) {
             return .result(value: try await routeDepartures(toward: toward, now: now))
         }
-        let departures = try Self.departures(stationId: station.id, towardId: toward?.id,
-                                             lineId: line?.id, now: now)
-        return .result(value: departures)
+        let (stationId, towardId, lineId) = (station.id, toward?.id, line?.id)
+        // Generating timetables for every line at a big station is too slow for the main thread.
+        let rows = try await Task.detached(priority: .userInitiated) {
+            try Self.departures(stationId: stationId, towardId: towardId, lineId: lineId, now: now)
+        }.value
+        return .result(value: rows.map(\.entity))
     }
 
     nonisolated static func sharesLine(stationId: String, towardId: String) -> Bool {
@@ -103,7 +106,7 @@ struct GetNextTrainsIntent {
 
     nonisolated static func departures(
         stationId: String, towardId: String?, lineId: String?, now: Date
-    ) throws -> [DepartureEntity] {
+    ) throws -> [DepartureRow] {
         let snapshot = SiriCatalog.snapshot
         guard let record = snapshot.station(for: stationId) else { throw SiriIntentError.unknownStation }
         let members = Set(record.memberIds)
@@ -112,7 +115,7 @@ struct GetNextTrainsIntent {
         let nowMinutes = BoardSnapshotStore.railNowMinutes(at: now)
         let minuteStart = now.addingTimeInterval(-now.timeIntervalSince1970.truncatingRemainder(dividingBy: 60))
 
-        var results: [DepartureEntity] = []
+        var results: [DepartureRow] = []
         var matchedDirection = false
         for line in SiriCatalog.indexableLines() where record.lineIds.contains(line.id) {
             if let lineId, line.id != lineId { continue }
@@ -139,19 +142,19 @@ struct GetNextTrainsIntent {
                 }.prefix(perDirection)
                 for departure in upcoming {
                     guard let minutes = TimetableEntry.railMinutes(departure.departureTime) else { continue }
-                    let entity = DepartureEntity()
-                    entity.minutesUntil = minutes - nowMinutes
-                    entity.departure = minuteStart.addingTimeInterval(TimeInterval((minutes - nowMinutes) * 60))
-                    entity.station = here.localizedName
-                    entity.line = line.localizedName
-                    entity.direction = timetable.localizedDirectionName
-                    entity.trainType = departure.trainType.localizedDisplayName
-                    entity.destination = departure.localizedDestination
-                    entity.platform = ascending.flatMap {
-                        staticLine.platform(atStationId: here.id, ascending: $0,
-                                            departure: departure.departureTime, calendar: calendar)
-                    }
-                    results.append(entity)
+                    results.append(DepartureRow(
+                        departure: minuteStart.addingTimeInterval(TimeInterval((minutes - nowMinutes) * 60)),
+                        minutesUntil: minutes - nowMinutes,
+                        station: here.localizedName,
+                        line: line.localizedName,
+                        direction: timetable.localizedDirectionName,
+                        trainType: departure.trainType.localizedDisplayName,
+                        destination: departure.localizedDestination,
+                        platform: ascending.flatMap {
+                            staticLine.platform(atStationId: here.id, ascending: $0,
+                                                departure: departure.departureTime, calendar: calendar)
+                        }
+                    ))
                 }
             }
         }
@@ -159,5 +162,31 @@ struct GetNextTrainsIntent {
             throw matchedDirection ? SiriIntentError.noMoreTrains : SiriIntentError.noRoute
         }
         return Array(results.sorted { $0.minutesUntil < $1.minutesUntil }.prefix(limit))
+    }
+}
+
+nonisolated struct DepartureRow: Sendable {
+    let departure: Date
+    let minutesUntil: Int
+    let station: String
+    let line: String
+    let direction: String
+    let trainType: String
+    let destination: String
+    let platform: String?
+
+    @available(iOS 27.3, *)
+    @MainActor
+    var entity: DepartureEntity {
+        let entity = DepartureEntity()
+        entity.departure = departure
+        entity.minutesUntil = minutesUntil
+        entity.station = station
+        entity.line = line
+        entity.direction = direction
+        entity.trainType = trainType
+        entity.destination = destination
+        entity.platform = platform
+        return entity
     }
 }
