@@ -101,6 +101,7 @@ final class JourneyViewModel: ObservableObject {
     func start(_ session: JourneySession) {
         // Menus asking whether anything is under way read this, not the session.
         objectWillChange.send()
+        LiveActivityManager.endedLeftoversAtLaunch = false
         session.start()
         updatePiP()
     }

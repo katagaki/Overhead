@@ -127,9 +127,13 @@ final class LiveActivityManager {
 
     var hasActiveActivity: Bool { currentActivity != nil }
 
+    /// Lets Siri say tracking stopped with the app, rather than that none was started.
+    static var endedLeftoversAtLaunch = false
+
     // Journeys do not survive a relaunch, so activities from a killed run have nothing behind them.
     static func endLeftoverActivities() {
         let leftovers = Activity<TrainJourneyAttributes>.activities
+        endedLeftoversAtLaunch = !leftovers.isEmpty
         #if DEBUG
         NSLog("[OverheadLA] ending %d leftover activities", leftovers.count)
         #endif

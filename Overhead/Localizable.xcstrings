@@ -12025,6 +12025,23 @@
         }
       }
     },
+    "Siri.Error.TrackingStopped" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overhead stopped tracking when it was closed, so the journey and its Live Activity have ended. Start the journey again."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overheadが終了したため追跡が止まり、旅程とライブアクティビティは終了しました。もう一度旅程を開始してください。"
+          }
+        }
+      }
+    },
     "Siri.Error.UnknownFavorite" : {
       "extractionState" : "manual",
       "localizations" : {

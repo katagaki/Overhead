@@ -5,15 +5,23 @@ import Backbone
 @available(iOS 27.3, *)
 enum SiriIntentError: Error, CustomLocalizedStringResourceConvertible {
     case noJourney
+    case trackingStopped
     case noRoute
     case noStatusPage
     case unknownStation
     case unknownFavorite
     case noMoreTrains
 
+    /// A journey whose Live Activity outlived the app was ended at relaunch.
+    @MainActor
+    static var noJourneyRunning: SiriIntentError {
+        LiveActivityManager.endedLeftoversAtLaunch ? .trackingStopped : .noJourney
+    }
+
     var localizedStringResource: LocalizedStringResource {
         switch self {
         case .noJourney: "Siri.Error.NoJourney"
+        case .trackingStopped: "Siri.Error.TrackingStopped"
         case .noRoute: "Siri.Error.NoRoute"
         case .noStatusPage: "Siri.Error.NoStatusPage"
         case .unknownStation: "Siri.Error.UnknownStation"
@@ -42,7 +50,7 @@ struct GetJourneyStatusIntent {
     @MainActor
     func perform() async throws -> some ReturnsValue<JourneyStatusEntity> {
         guard let session = viewModel.pipSession ?? viewModel.sessions.last(where: \.isStarted) else {
-            throw SiriIntentError.noJourney
+            throw SiriIntentError.noJourneyRunning
         }
         return .result(value: JourneyStatusEntity(session: session))
     }
@@ -285,7 +293,7 @@ struct EndJourneyIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        guard viewModel.sessions.contains(where: \.isStarted) else { throw SiriIntentError.noJourney }
+        guard viewModel.sessions.contains(where: \.isStarted) else { throw SiriIntentError.noJourneyRunning }
         viewModel.stopAllJourneys()
         return .result(dialog: "Siri.EndJourney.Done")
     }
