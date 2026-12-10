@@ -7,6 +7,9 @@ enum SiriIntentError: Error, CustomLocalizedStringResourceConvertible {
     case noJourney
     case trackingStopped
     case noRoute
+    case noTrainToday
+    case noMoreTrainsOnRoute
+    case noTimetable
     case noStatusPage
     case unknownStation
     case unknownFavorite
@@ -18,11 +21,23 @@ enum SiriIntentError: Error, CustomLocalizedStringResourceConvertible {
         LiveActivityManager.endedLeftoversAtLaunch ? .trackingStopped : .noJourney
     }
 
+    init(_ failure: StartFailure) {
+        switch failure {
+        case .noTimetable: self = .noTimetable
+        case .noTrain: self = .noTrainToday
+        case .noMoreTrainsToday: self = .noMoreTrainsOnRoute
+        case .noRoute: self = .noRoute
+        }
+    }
+
     var localizedStringResource: LocalizedStringResource {
         switch self {
         case .noJourney: "Siri.Error.NoJourney"
         case .trackingStopped: "Siri.Error.TrackingStopped"
         case .noRoute: "Siri.Error.NoRoute"
+        case .noTrainToday: "Siri.Error.NoTrainToday"
+        case .noMoreTrainsOnRoute: "Siri.Error.NoMoreTrainsOnRoute"
+        case .noTimetable: "Siri.Error.NoTimetable"
         case .noStatusPage: "Siri.Error.NoStatusPage"
         case .unknownStation: "Siri.Error.UnknownStation"
         case .unknownFavorite: "Siri.Error.UnknownFavorite"
@@ -243,7 +258,7 @@ struct StartFavoriteJourneyIntent {
         let plan: FavoriteDeparture.Plan
         switch await FavoriteDeparture.plan(place, resolved: resolved, viewModel: viewModel) {
         case .success(let planned): plan = planned
-        case .failure: throw SiriIntentError.noRoute
+        case .failure(let failure): throw SiriIntentError(failure)
         }
         try await SiriJourneyStarter.confirmReplacing(in: viewModel, intent: self)
         let before = Set(viewModel.sessions.map(\.id))
@@ -279,9 +294,10 @@ enum SiriJourneyStarter {
 
     /// Starting leaves a preview; Siri was asked to ride, so tracking begins straight away.
     static func startNewSession(in viewModel: JourneyViewModel, excluding before: Set<UUID>) throws -> JourneyStatusEntity {
-        guard viewModel.startFailure == nil,
-              let session = viewModel.sessions.last(where: { !before.contains($0.id) })
-        else { throw SiriIntentError.noRoute }
+        if let failure = viewModel.startFailure { throw SiriIntentError(failure) }
+        guard let session = viewModel.sessions.last(where: { !before.contains($0.id) }) else {
+            throw SiriIntentError.noRoute
+        }
         if !session.isStarted { viewModel.start(session) }
         return JourneyStatusEntity(session: session)
     }

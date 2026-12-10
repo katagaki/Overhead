@@ -113,6 +113,7 @@ struct GetNextTrainsIntent {
         let minuteStart = now.addingTimeInterval(-now.timeIntervalSince1970.truncatingRemainder(dividingBy: 60))
 
         var results: [DepartureEntity] = []
+        var matchedDirection = false
         for line in SiriCatalog.indexableLines() where record.lineIds.contains(line.id) {
             if let lineId, line.id != lineId { continue }
             guard let index = line.stations.firstIndex(where: { members.contains($0.id) }),
@@ -132,6 +133,7 @@ struct GetNextTrainsIntent {
             for timetable in timetables {
                 let ascending = staticLine.directions.first { $0.id == timetable.railDirection }?.isAscending
                 if let wantAscending, let ascending, ascending != wantAscending { continue }
+                matchedDirection = true
                 let upcoming = timetable.departures.filter {
                     (TimetableEntry.railMinutes($0.departureTime) ?? 0) >= nowMinutes
                 }.prefix(perDirection)
@@ -154,7 +156,7 @@ struct GetNextTrainsIntent {
             }
         }
         guard !results.isEmpty else {
-            throw towardId != nil || lineId != nil ? SiriIntentError.noRoute : SiriIntentError.noMoreTrains
+            throw matchedDirection ? SiriIntentError.noMoreTrains : SiriIntentError.noRoute
         }
         return Array(results.sorted { $0.minutesUntil < $1.minutesUntil }.prefix(limit))
     }

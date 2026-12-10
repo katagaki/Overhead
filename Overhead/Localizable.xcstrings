@@ -11991,6 +11991,23 @@
         }
       }
     },
+    "Siri.Error.NoMoreTrainsOnRoute" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There are no more trains between these stations today."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日はこの区間の列車はもうありません。"
+          }
+        }
+      }
+    },
     "Siri.Error.NoRoute" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12021,6 +12038,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "この路線の運行情報ページはOverheadに登録されていません。"
+          }
+        }
+      }
+    },
+    "Siri.Error.NoTimetable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overhead has no timetable for this route. Check that the line data is downloaded and up to date."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この区間の時刻表がOverheadにありません。路線データがダウンロード済みで最新か確認してください。"
+          }
+        }
+      }
+    },
+    "Siri.Error.NoTrainToday" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No train runs between these stations on today's timetable."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日の時刻表では、この区間を走る列車はありません。"
           }
         }
       }
