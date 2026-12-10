@@ -139,7 +139,7 @@ struct OpenServiceStatusIntent {
     @MainActor
     func perform() async throws -> some IntentResult & OpensIntent {
         let session = viewModel.pipSession ?? viewModel.sessions.last(where: \.isStarted)
-        guard let lineId = line?.id ?? session?.journey.line.id else { throw SiriIntentError.noJourney }
+        guard let lineId = line?.id ?? session.map(Self.currentLineId) else { throw SiriIntentError.noJourney }
         guard let info = viewModel.delayCheckInfo(for: lineId) else { throw SiriIntentError.noStatusPage }
         let english = info.statusPageURLEn
         let text = LocalizedText(ja: info.statusPageURL, en: english).localized
@@ -147,6 +147,17 @@ struct OpenServiceStatusIntent {
             throw SiriIntentError.noStatusPage
         }
         return .result(opensIntent: OpenURLIntent(url))
+    }
+
+    /// Station ids belong to one line each, so the stop ahead names the line being ridden.
+    @MainActor
+    private static func currentLineId(_ session: JourneySession) -> String {
+        let stations = session.journey.journeyStations
+        let index = session.positionState.map { $0.currentStationIndex ?? $0.segmentTo } ?? 0
+        guard stations.indices.contains(index),
+              let line = StaticTrainData.line(containingStationId: stations[index].id)
+        else { return session.journey.line.id }
+        return line.id
     }
 }
 
