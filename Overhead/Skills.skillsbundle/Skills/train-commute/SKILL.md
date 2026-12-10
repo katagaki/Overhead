@@ -1,6 +1,6 @@
 ---
 name: train-commute
-description: Help with a train ride in Japan, from setting off to getting off. Use when the user is heading somewhere by train or is already on one and asks to start their commute, go home or to work, when they will arrive, whether their train or line is late or stopped, which platform to use, where to change trains, when the next train leaves, or to stop tracking (家に帰る, 会社に行く, 何時に着く, 遅れてる, 何番線, 次の電車). Not for buying tickets, fares, or IC card balances.
+description: Follow a train ride in Japan with Overhead, from setting off to getting off. Use when the user is heading somewhere by train or is already on one and asks to start their commute, go home or to work, when they will arrive, whether their train or line is late or stopped, which platform to use, where to change trains, when the next train leaves, or to stop tracking (家に帰る, 会社に行く, 何時に着く, 遅れてる, 何番線, 次の電車). Not for buying tickets, fares, or IC card balances.
 ---
 
 # Train Commute
@@ -23,7 +23,12 @@ asking which journey.
   own train, also offer the Open Service Status tool for that line.
 - If no platform is known, say so. Don't guess one, and don't invent a car number.
 
-If no journey is being tracked, say so and offer to start one.
+If no journey is being tracked, say so and offer to start one. If the tool says tracking
+stopped because Overhead was closed, tell the user the Live Activity they saw has ended
+and offer to start the journey again.
+
+When the arrival time is empty, the journey has no timetable and its position isn't
+known yet. Say so instead of giving a time.
 
 ## Starting a ride
 
@@ -39,9 +44,13 @@ If no journey is being tracked, say so and offer to start one.
 ## Next trains without a ride
 
 For "next train from A to B", use the Get Next Trains tool with A as the station and
-B as the toward station. These are timetable times, so describe them as scheduled.
+B as the toward station. B doesn't have to be on the same line: when it needs a change
+of trains or a through service, the tool returns the first train to board on each route,
+so say where that train goes and that a change may follow. These are timetable times,
+so describe them as scheduled.
 
 ## Ending a ride
 
 Use the End Journey tool only when the user says they got off or asks to stop
-tracking. Arriving at the destination ends tracking on its own.
+tracking. It ends every journey being tracked and asks the user to confirm first.
+Arriving at the destination ends tracking on its own.
