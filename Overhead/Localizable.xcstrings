@@ -12575,13 +12575,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Returns the next scheduled trains leaving a station today, from the timetable (not live), with time, service type, destination and platform where known. It can narrow to trains heading toward another station or on one line. Use it for \"when's the next train from Shinjuku toward Tokyo?\"."
+            "value" : "Returns the next scheduled trains leaving a station today, from the timetable (not live), with time, service type, destination and platform where known. It can narrow to trains heading toward another station or on one line. When that station needs a change of trains or a through service, it returns the first train of each route there. Use it for \"when's the next train from Shinjuku toward Tokyo?\"."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "駅から今日このあと発車する列車を時刻表から返します（リアルタイムではありません）。発車時刻、種別、行き先と、分かる場合は番線を含みます。向かう方面の駅や路線で絞り込めます。「新宿から東京方面の次の電車は？」などに使います。"
+            "value" : "駅から今日このあと発車する列車を時刻表から返します（リアルタイムではありません）。発車時刻、種別、行き先と、分かる場合は番線を含みます。向かう方面の駅や路線で絞り込めます。その駅へ乗り換えや直通運転が必要な場合は、各経路で最初に乗る列車を返します。「新宿から東京方面の次の電車は？」などに使います。"
           }
         }
       }
@@ -12711,13 +12711,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A station on the same line in the direction of travel. Leave empty for every direction."
+            "value" : "The station the person is heading for. On the same line it picks the direction; on another line, the first trains of the routes there. Leave empty for every direction."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "向かいたい方向にある、同じ路線上の駅。省略するとすべての方面を返します。"
+            "value" : "向かいたい駅。同じ路線上の駅なら方面を絞り込み、別の路線の駅なら、そこへ向かう経路で最初に乗る列車を返します。省略するとすべての方面を返します。"
           }
         }
       }

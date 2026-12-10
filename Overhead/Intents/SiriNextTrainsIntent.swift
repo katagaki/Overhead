@@ -28,10 +28,74 @@ struct GetNextTrainsIntent {
         }
     }
 
+    @Dependency var viewModel: JourneyViewModel
+
+    @MainActor
     func perform() async throws -> some ReturnsValue<[DepartureEntity]> {
+        let now = RailClock.now
+        if let toward, !Self.sharesLine(stationId: station.id, towardId: toward.id) {
+            return .result(value: try await routeDepartures(toward: toward, now: now))
+        }
         let departures = try Self.departures(stationId: station.id, towardId: toward?.id,
-                                             lineId: line?.id, now: RailClock.now)
+                                             lineId: line?.id, now: now)
         return .result(value: departures)
+    }
+
+    nonisolated static func sharesLine(stationId: String, towardId: String) -> Bool {
+        let snapshot = SiriCatalog.snapshot
+        guard let from = snapshot.station(for: stationId), let to = snapshot.station(for: towardId) else {
+            return false
+        }
+        return !Set(from.lineIds).isDisjoint(with: to.lineIds)
+    }
+
+    /// Toward a station that needs a change or a through service: the first trains of the routes there.
+    @MainActor
+    private func routeDepartures(toward: StationEntity, now: Date) async throws -> [DepartureEntity] {
+        await viewModel.loadLines()
+        guard let from = SiriJourneyStarter.station(station.id, in: viewModel),
+              let to = SiriJourneyStarter.station(toward.id, in: viewModel)
+        else { throw SiriIntentError.unknownStation }
+        let candidates = await viewModel.searchTrainCandidates(
+            stations: [from, to], anchor: .departure(now), limit: 12
+        )
+        let minuteStart = now.addingTimeInterval(-now.timeIntervalSince1970.truncatingRemainder(dividingBy: 60))
+        var seen = Set<String>()
+        var results: [DepartureEntity] = []
+        for candidate in candidates where candidate.hasSchedule {
+            guard let leg = candidate.legs.first else { continue }
+            if let lineId = line?.id, !leg.line.id.split(separator: "+").contains(Substring(lineId)) { continue }
+            guard seen.insert("\(leg.service.id)|\(leg.departureSeconds)").inserted else { continue }
+            let departure = candidate.serviceDay.date(atRailSeconds: leg.departureSeconds)
+            let staticLine = StaticTrainData.line(containingStationId: leg.fromStation.id)
+            let timetable = leg.service.timetable
+            let next = timetable.firstIndex { $0.stationId == leg.fromStation.id }
+                .flatMap { timetable.indices.contains($0 + 1) ? timetable[$0 + 1].stationId : nil }
+            let ascending = next.flatMap { staticLine?.ascends(from: leg.fromStation.id, to: $0) }
+            let destination = leg.line.stations.first { $0.id == leg.service.destinationStationId }
+                ?? candidate.legs.first?.toStation
+
+            let entity = DepartureEntity()
+            entity.departure = departure
+            entity.minutesUntil = max(0, Int(departure.timeIntervalSince(minuteStart) / 60))
+            entity.station = leg.fromStation.localizedName
+            entity.line = (staticLine?.trainLine ?? leg.line).localizedName
+            entity.direction = ascending.flatMap { asc in
+                staticLine?.directions.first { $0.isAscending == asc }?.name.localized
+            } ?? ""
+            entity.trainType = leg.service.trainType.localizedDisplayName
+            entity.destination = LocalizedText(
+                ja: leg.service.throughDestinationName ?? destination?.name ?? "",
+                en: leg.service.throughDestinationNameEn ?? destination?.nameEn ?? ""
+            ).localized
+            entity.platform = next.flatMap {
+                staticLine?.boardingPlatform(atStationId: leg.fromStation.id, nextStationId: $0,
+                                             departureAt: departure)
+            }
+            results.append(entity)
+        }
+        guard !results.isEmpty else { throw SiriIntentError.noRoute }
+        return Array(results.sorted { $0.departure < $1.departure }.prefix(Self.limit))
     }
 
     private static let perDirection = 2
