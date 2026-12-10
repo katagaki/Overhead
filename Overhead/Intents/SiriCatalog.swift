@@ -37,6 +37,9 @@ nonisolated enum SiriCatalog {
             lineById[id].map { lines[$0] }
         }
 
+        /// Bumped when the entities' indexed fields change shape.
+        static let schema = 2
+
         /// A stable digest of what is indexed, so unchanged data is not re-indexed.
         var signature: String {
             // FNV-1a: Hasher is seeded per launch, which would re-index every time.
@@ -46,9 +49,23 @@ nonisolated enum SiriCatalog {
                     hash = (hash ^ UInt64(byte)) &* 0x100000001b3
                 }
             }
-            stations.forEach { mix($0.id); $0.lineIds.forEach(mix) }
-            lines.forEach { mix($0.id); mix($0.names.ja) }
-            return "\(stations.count).\(lines.count).\(String(hash, radix: 16))"
+            func mix(_ names: LocalizedText) {
+                [names.ja, names.en, names.ko, names.zhHans, names.zhHant].forEach(mix)
+            }
+            for station in stations {
+                mix(station.id)
+                mix(station.names)
+                station.codes.forEach(mix)
+                station.lineIds.forEach(mix)
+                station.lineNames.forEach(mix)
+            }
+            for line in lines {
+                mix(line.id)
+                mix(line.names)
+                mix(line.firstStation)
+                mix(line.lastStation)
+            }
+            return "\(Self.schema).\(stations.count).\(lines.count).\(String(hash, radix: 16))"
         }
     }
 
