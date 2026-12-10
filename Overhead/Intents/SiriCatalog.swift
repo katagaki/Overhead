@@ -69,17 +69,27 @@ nonisolated enum SiriCatalog {
         }
     }
 
-    private static let cache = OSAllocatedUnfairLock<Snapshot?>(initialState: nil)
+    private struct Cache {
+        var snapshot: Snapshot?
+        var generation = 0
+    }
+
+    private static let cache = OSAllocatedUnfairLock(initialState: Cache())
 
     static var snapshot: Snapshot {
-        if let cached = cache.withLock({ $0 }) { return cached }
+        let (cached, generation) = cache.withLock { ($0.snapshot, $0.generation) }
+        if let cached { return cached }
         let built = build()
-        cache.withLock { $0 = built }
+        // Data that changed during the build leaves the next caller to build again.
+        cache.withLock { if $0.generation == generation { $0.snapshot = built } }
         return built
     }
 
     static func invalidate() {
-        cache.withLock { $0 = nil }
+        cache.withLock {
+            $0.snapshot = nil
+            $0.generation += 1
+        }
     }
 
     /// Hepburn romaji as people type and speak it: "Higashi-fuchū" also as "Higashi-fuchu".
