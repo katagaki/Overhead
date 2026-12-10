@@ -34,6 +34,7 @@ struct GetJourneyStatusIntent {
         searchKeywords: ["Siri.Keyword.Arrive", "Siri.Keyword.Delay", "Siri.Keyword.Platform",
                          "Siri.Keyword.Transfer", "Siri.Keyword.LiveActivity"]
     )
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .background
 
     @Dependency var viewModel: JourneyViewModel
@@ -116,6 +117,7 @@ struct OpenServiceStatusIntent {
         "Siri.ServiceStatus.Description",
         searchKeywords: ["Siri.Keyword.Delay", "Siri.Keyword.Suspended", "Siri.Keyword.ServiceStatus"]
     )
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(title: "Siri.ServiceStatus.Line", description: "Siri.ServiceStatus.Line.Description")
     var line: LineEntity?
@@ -150,6 +152,7 @@ struct StartJourneyIntent {
         "Siri.StartJourney.Description",
         searchKeywords: ["Siri.Keyword.Commute", "Siri.Keyword.LiveActivity", "Siri.Keyword.Track"]
     )
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground(.immediate)
 
     @Parameter(title: "Siri.StartJourney.Origin", description: "Siri.StartJourney.Origin.Description")
@@ -197,6 +200,7 @@ struct StartFavoriteJourneyIntent {
         "Siri.StartFavorite.Description",
         searchKeywords: ["Siri.Keyword.Commute", "Siri.Keyword.Home", "Siri.Keyword.Work"]
     )
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground(.immediate)
 
     @Parameter(title: "Siri.StartFavorite.Favorite", description: "Siri.StartFavorite.Favorite.Description")
@@ -274,6 +278,7 @@ struct EndJourneyIntent {
         "Siri.EndJourney.Description",
         searchKeywords: ["Siri.Keyword.Stop", "Siri.Keyword.LiveActivity"]
     )
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .background
 
     @Dependency var viewModel: JourneyViewModel

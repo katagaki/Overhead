@@ -140,6 +140,7 @@ struct LineEntityQuery: EntityStringQuery {
 struct FavoriteRouteEntity: AppEntity {
     static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Siri.Favorite.Type")
     static let defaultQuery = FavoriteRouteQuery()
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     let id: UUID
 
@@ -198,6 +199,7 @@ struct FavoriteRouteQuery: EnumerableEntityQuery {
 @available(iOS 27.3, *)
 struct JourneyStatusEntity: TransientAppEntity {
     static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Siri.Status.Type")
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Property(title: "Siri.Status.Line", description: "Siri.Status.Line.Description")
     var line: String
