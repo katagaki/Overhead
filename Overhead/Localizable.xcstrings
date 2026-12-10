@@ -13272,13 +13272,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "When the train is expected to reach the destination, in Japan time, including any delay."
+            "value" : "When the train is expected to reach the destination, in Japan time, including any delay. Empty when it isn't known yet, for a journey without a timetable."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "目的地に着く予定の時刻（日本時間）。遅れを含みます。"
+            "value" : "目的地に着く予定の時刻（日本時間）。遅れを含みます。時刻表のない旅程でまだ分からない場合は空です。"
           }
         }
       }

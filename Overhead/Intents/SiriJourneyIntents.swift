@@ -90,7 +90,7 @@ extension JourneyStatusEntity {
         line = leg.map { LocalizedText(ja: $0.lineName, en: $0.lineNameEn).localized }
             ?? journey.line.localizedName
         destination = stations.last?.localizedName ?? ""
-        arrival = state?.estimatedArrival ?? (hasTimes ? times[lastIndex] : journey.startedAt)
+        arrival = state?.estimatedArrival ?? (hasTimes ? times[lastIndex] : nil)
         self.delayMinutes = delayMinutes
         delayMeasured = session.trackingMode == .gps || session.trackingMode == .blended
         hasArrived = session.hasArrived || state?.status == .arrived

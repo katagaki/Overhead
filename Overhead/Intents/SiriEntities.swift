@@ -216,7 +216,7 @@ struct JourneyStatusEntity: TransientAppEntity {
     var destination: String
 
     @Property(title: "Siri.Status.Arrival", description: "Siri.Status.Arrival.Description")
-    var arrival: Date
+    var arrival: Date?
 
     @Property(title: "Siri.Status.Delay", description: "Siri.Status.Delay.Description")
     var delayMinutes: Int
@@ -248,14 +248,13 @@ struct JourneyStatusEntity: TransientAppEntity {
     var displayRepresentation: DisplayRepresentation {
         DisplayRepresentation(
             title: "\(destination)",
-            subtitle: "\(arrival.formatted(date: .omitted, time: .shortened))"
+            subtitle: "\(arrival?.formatted(date: .omitted, time: .shortened) ?? "")"
         )
     }
 
     init() {
         line = ""
         destination = ""
-        arrival = .now
         delayMinutes = 0
         delayMeasured = false
         hasArrived = false
