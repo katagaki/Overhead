@@ -54,12 +54,13 @@ struct GetNextTrainsIntent {
             guard let index = line.stations.firstIndex(where: { members.contains($0.id) }),
                   let staticLine = StaticTrainData.line(withId: line.id) else { continue }
             let here = line.stations[index]
-            // Toward a station on this line: only the direction that reaches it.
+            // Toward a station on this line: only the direction that reaches it, the short way on a loop.
             var wantAscending: Bool?
             if let towardMembers {
-                guard let target = line.stations.firstIndex(where: { towardMembers.contains($0.id) }),
-                      target != index else { continue }
-                wantAscending = target > index
+                guard let target = line.stations.first(where: { towardMembers.contains($0.id) }),
+                      !members.contains(target.id),
+                      let ascending = staticLine.ascends(from: here.id, to: target.id) else { continue }
+                wantAscending = ascending
             }
             let timetables = StaticTimetableGenerator.stationTimetables(
                 forLineId: line.id, stationId: here.id, calendar: calendar
