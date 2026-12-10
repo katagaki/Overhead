@@ -516,7 +516,7 @@ public struct StaticTrainLine: Codable, Hashable {
 
     /// Whether a service running from one of these stations to the other travels
     /// in `stations` order.
-    private func ascends(from stationId: String, to nextStationId: String) -> Bool? {
+    public func ascends(from stationId: String, to nextStationId: String) -> Bool? {
         guard let from = stations.firstIndex(where: { $0.id == stationId }),
               let to = stations.firstIndex(where: { $0.id == nextStationId })
         else { return nil }

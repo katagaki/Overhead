@@ -1,16 +1,22 @@
 import SwiftUI
+import AppIntents
 import Backbone
 
 @main
 struct OverheadApp: App {
 
-    @StateObject private var viewModel = JourneyViewModel(previewMode: false)
+    @StateObject private var viewModel: JourneyViewModel
     @Environment(\.scenePhase) private var scenePhase
     /// overhead://trackChange — which branch of the data repository to follow.
     @State private var showBranchAlert = false
     @State private var branchField = ""
 
     init() {
+        let viewModel = JourneyViewModel(previewMode: false)
+        _viewModel = StateObject(wrappedValue: viewModel)
+        // Siri can run intents without a scene, so the journeys must exist from launch.
+        AppDependencyManager.shared.add(dependency: viewModel)
+        if #available(iOS 27.3, *) { SiriIndexer.start() }
         // Background tasks must be registered before launch finishes, and this
         // app has no AppDelegate to do it in.
         LineDataAutoUpdater.shared.register()
