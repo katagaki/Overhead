@@ -1,0 +1,302 @@
+import Foundation
+import AppIntents
+import CoreSpotlight
+import Backbone
+
+// MARK: - Station
+
+@available(iOS 27.3, *)
+struct StationEntity: IndexedEntity {
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Siri.Station.Type")
+    static let defaultQuery = StationEntityQuery()
+
+    let id: String
+
+    @Property(title: "Siri.Station.Name", description: "Siri.Station.Name.Description",
+              indexingKey: \.displayName)
+    var name: String
+
+    @Property(title: "Siri.Station.OtherNames", description: "Siri.Station.OtherNames.Description",
+              indexingKey: \.alternateNames)
+    var otherNames: [String]
+
+    @Property(title: "Siri.Station.Lines", description: "Siri.Station.Lines.Description",
+              indexingKey: \.keywords)
+    var lines: [String]
+
+    @Property(title: "Siri.Station.Numbers", description: "Siri.Station.Numbers.Description")
+    var stationNumbers: [String]
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(name)", subtitle: "\(lines.prefix(3).joined(separator: "・"))")
+    }
+
+    init(record: SiriCatalog.StationRecord) {
+        id = record.id
+        let names = record.names
+        name = names.localized
+        var others: [String] = []
+        for candidate in [names.ja, names.en, names.ja + "駅",
+                          names.en.isEmpty ? "" : names.en + " Station"]
+        where !candidate.isEmpty && candidate != names.localized && !others.contains(candidate) {
+            others.append(candidate)
+        }
+        otherNames = others
+        lines = record.lineNames.map(\.localized)
+        stationNumbers = record.codes
+    }
+
+    var record: SiriCatalog.StationRecord? {
+        SiriCatalog.snapshot.station(for: id)
+    }
+}
+
+@available(iOS 27.3, *)
+struct StationEntityQuery: EntityStringQuery {
+    func entities(for identifiers: [String]) async throws -> [StationEntity] {
+        let snapshot = SiriCatalog.snapshot
+        return identifiers.compactMap { snapshot.station(for: $0).map(StationEntity.init(record:)) }
+    }
+
+    /// For Shortcuts' picker; Siri finds stations through Spotlight.
+    func entities(matching string: String) async throws -> [StationEntity] {
+        let query = string.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return [] }
+        let key = JapaneseSearch.searchKey(query)
+        let ranked = SiriCatalog.snapshot.stations.compactMap { record -> (Int, SiriCatalog.StationRecord)? in
+            let names = [record.names.ja, record.names.en, record.names.localized]
+            if names.contains(query) || names.contains(where: { JapaneseSearch.equals($0, key: key) }) {
+                return (0, record)
+            }
+            if names.contains(where: { $0.hasPrefix(query) || JapaneseSearch.hasPrefix($0, key: key) }) {
+                return (1, record)
+            }
+            if names.contains(where: { $0.localizedCaseInsensitiveContains(query) }) {
+                return (2, record)
+            }
+            return nil
+        }
+        return ranked.sorted { $0.0 < $1.0 }.prefix(30).map { StationEntity(record: $0.1) }
+    }
+}
+
+// MARK: - Line
+
+@available(iOS 27.3, *)
+struct LineEntity: IndexedEntity {
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Siri.Line.Type")
+    static let defaultQuery = LineEntityQuery()
+
+    let id: String
+
+    @Property(title: "Siri.Line.Name", description: "Siri.Line.Name.Description",
+              indexingKey: \.displayName)
+    var name: String
+
+    @Property(title: "Siri.Line.OtherNames", description: "Siri.Line.OtherNames.Description",
+              indexingKey: \.alternateNames)
+    var otherNames: [String]
+
+    @Property(title: "Siri.Line.Ends", description: "Siri.Line.Ends.Description")
+    var ends: String
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(name)", subtitle: "\(ends)")
+    }
+
+    init(record: SiriCatalog.LineRecord) {
+        id = record.id
+        let names = record.names
+        name = names.localized
+        otherNames = [names.ja, names.en].filter { !$0.isEmpty && $0 != names.localized }
+        ends = "\(record.firstStation.localized) – \(record.lastStation.localized)"
+    }
+}
+
+@available(iOS 27.3, *)
+struct LineEntityQuery: EntityStringQuery {
+    func entities(for identifiers: [String]) async throws -> [LineEntity] {
+        let snapshot = SiriCatalog.snapshot
+        return identifiers.compactMap { snapshot.line(for: $0).map(LineEntity.init(record:)) }
+    }
+
+    func entities(matching string: String) async throws -> [LineEntity] {
+        let query = string.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return [] }
+        let key = JapaneseSearch.searchKey(query)
+        return SiriCatalog.snapshot.lines.filter { record in
+            [record.names.ja, record.names.en, record.names.localized].contains {
+                $0.localizedCaseInsensitiveContains(query) || JapaneseSearch.matches($0, key: key)
+            }
+        }
+        .prefix(30)
+        .map(LineEntity.init(record:))
+    }
+}
+
+// MARK: - Favorite
+
+@available(iOS 27.3, *)
+struct FavoriteRouteEntity: AppEntity {
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Siri.Favorite.Type")
+    static let defaultQuery = FavoriteRouteQuery()
+
+    let id: UUID
+
+    @Property(title: "Siri.Favorite.Name", description: "Siri.Favorite.Name.Description")
+    var name: String
+
+    @Property(title: "Siri.Favorite.From", description: "Siri.Favorite.From.Description")
+    var from: String
+
+    @Property(title: "Siri.Favorite.To", description: "Siri.Favorite.To.Description")
+    var to: String
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(name)", subtitle: "\(from) → \(to)")
+    }
+
+    init(id: UUID, name: String, from: String, to: String) {
+        self.id = id
+        self.name = name
+        self.from = from
+        self.to = to
+    }
+
+    @MainActor
+    static func all() -> [FavoriteRouteEntity] {
+        let snapshot = SiriCatalog.snapshot
+        return SavedPlaceStore.load().map { place in
+            let name = place.customName.isEmpty
+                ? String(localized: String.LocalizationValue(place.kind.localizationKey))
+                : place.customName
+            return FavoriteRouteEntity(
+                id: place.id,
+                name: name,
+                from: snapshot.station(for: place.fromStationId)?.names.localized ?? "",
+                to: snapshot.station(for: place.toStationId)?.names.localized ?? ""
+            )
+        }
+    }
+}
+
+/// A person has a handful of favorites, so they are listed rather than indexed.
+@available(iOS 27.3, *)
+struct FavoriteRouteQuery: EnumerableEntityQuery {
+    func allEntities() async throws -> [FavoriteRouteEntity] {
+        await FavoriteRouteEntity.all()
+    }
+
+    func entities(for identifiers: [UUID]) async throws -> [FavoriteRouteEntity] {
+        let all = await FavoriteRouteEntity.all()
+        return identifiers.compactMap { id in all.first { $0.id == id } }
+    }
+}
+
+// MARK: - Journey status (returned)
+
+@available(iOS 27.3, *)
+struct JourneyStatusEntity: TransientAppEntity {
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Siri.Status.Type")
+
+    @Property(title: "Siri.Status.Line", description: "Siri.Status.Line.Description")
+    var line: String
+
+    @Property(title: "Siri.Status.Destination", description: "Siri.Status.Destination.Description")
+    var destination: String
+
+    @Property(title: "Siri.Status.Arrival", description: "Siri.Status.Arrival.Description")
+    var arrival: Date
+
+    @Property(title: "Siri.Status.Delay", description: "Siri.Status.Delay.Description")
+    var delayMinutes: Int
+
+    @Property(title: "Siri.Status.DelayMeasured", description: "Siri.Status.DelayMeasured.Description")
+    var delayMeasured: Bool
+
+    @Property(title: "Siri.Status.Arrived", description: "Siri.Status.Arrived.Description")
+    var hasArrived: Bool
+
+    @Property(title: "Siri.Status.NextStation", description: "Siri.Status.NextStation.Description")
+    var nextStation: String
+
+    @Property(title: "Siri.Status.NextStationTime", description: "Siri.Status.NextStationTime.Description")
+    var nextStationArrival: Date?
+
+    @Property(title: "Siri.Status.TransferStation", description: "Siri.Status.TransferStation.Description")
+    var transferStation: String?
+
+    @Property(title: "Siri.Status.TransferLine", description: "Siri.Status.TransferLine.Description")
+    var transferLine: String?
+
+    @Property(title: "Siri.Status.TransferTime", description: "Siri.Status.TransferTime.Description")
+    var transferTime: Date?
+
+    @Property(title: "Siri.Status.Platform", description: "Siri.Status.Platform.Description")
+    var boardingPlatform: String?
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(
+            title: "\(destination)",
+            subtitle: "\(arrival.formatted(date: .omitted, time: .shortened))"
+        )
+    }
+
+    init() {
+        line = ""
+        destination = ""
+        arrival = .now
+        delayMinutes = 0
+        delayMeasured = false
+        hasArrived = false
+        nextStation = ""
+    }
+}
+
+// MARK: - Departure (returned)
+
+@available(iOS 27.3, *)
+struct DepartureEntity: TransientAppEntity {
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Siri.Departure.Type")
+
+    @Property(title: "Siri.Departure.Time", description: "Siri.Departure.Time.Description")
+    var departure: Date
+
+    @Property(title: "Siri.Departure.Minutes", description: "Siri.Departure.Minutes.Description")
+    var minutesUntil: Int
+
+    @Property(title: "Siri.Departure.Station", description: "Siri.Departure.Station.Description")
+    var station: String
+
+    @Property(title: "Siri.Departure.Line", description: "Siri.Departure.Line.Description")
+    var line: String
+
+    @Property(title: "Siri.Departure.Direction", description: "Siri.Departure.Direction.Description")
+    var direction: String
+
+    @Property(title: "Siri.Departure.TrainType", description: "Siri.Departure.TrainType.Description")
+    var trainType: String
+
+    @Property(title: "Siri.Departure.Destination", description: "Siri.Departure.Destination.Description")
+    var destination: String
+
+    @Property(title: "Siri.Departure.Platform", description: "Siri.Departure.Platform.Description")
+    var platform: String?
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(
+            title: "\(departure.formatted(date: .omitted, time: .shortened)) \(trainType) \(destination)",
+            subtitle: "\(line)"
+        )
+    }
+
+    init() {
+        departure = .now
+        minutesUntil = 0
+        station = ""
+        line = ""
+        direction = ""
+        trainType = ""
+        destination = ""
+    }
+}
