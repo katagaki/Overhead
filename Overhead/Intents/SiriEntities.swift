@@ -175,6 +175,14 @@ struct FavoriteRouteEntity: AppEntity {
     @MainActor
     static func all() -> [FavoriteRouteEntity] {
         let snapshot = SiriCatalog.snapshot
+        // マイ路線 stations aren't in the catalog.
+        lazy var allStations: [String: Station] = Dictionary(
+            StaticTrainData.trainLines().flatMap(\.stations).map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        func stationName(_ id: String) -> String {
+            snapshot.station(for: id)?.names.localized ?? allStations[id]?.localizedName ?? ""
+        }
         return SavedPlaceStore.load().map { place in
             let name = place.customName.isEmpty
                 ? String(localized: String.LocalizationValue(place.kind.localizationKey))
@@ -182,8 +190,8 @@ struct FavoriteRouteEntity: AppEntity {
             return FavoriteRouteEntity(
                 id: place.id,
                 name: name,
-                from: snapshot.station(for: place.fromStationId)?.names.localized ?? "",
-                to: snapshot.station(for: place.toStationId)?.names.localized ?? ""
+                from: stationName(place.fromStationId),
+                to: stationName(place.toStationId)
             )
         }
     }
