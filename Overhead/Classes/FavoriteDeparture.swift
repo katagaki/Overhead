@@ -45,39 +45,46 @@ enum FavoriteDeparture {
         return nil
     }
 
+    /// What starting a favorite would open: a planned itinerary or a single train.
+    enum Plan {
+        case candidate(TrainCandidate)
+        case session(JourneySession)
+    }
+
     /// One-train favorites report no more trains today; with changes, past the last train
     /// the next day's first itinerary is started, and the untimed plan only when none is found.
     static func start(_ place: SavedPlace, resolved: Resolved, viewModel: JourneyViewModel) async {
+        switch await plan(place, resolved: resolved, viewModel: viewModel) {
+        case .success(.candidate(let candidate)): viewModel.startJourney(candidate: candidate)
+        case .success(.session(let session)): viewModel.startJourney(prepared: session)
+        case .failure(let failure): viewModel.startFailure = failure
+        }
+    }
+
+    static func plan(
+        _ place: SavedPlace, resolved: Resolved, viewModel: JourneyViewModel
+    ) async -> Result<Plan, StartFailure> {
         let waypoints = [resolved.from] + resolved.vias + [resolved.to]
         let avoided = Set(place.avoidedLineIds)
         let transferMinutes = place.walkingSpeed.transferMinutes
 
-        func startCandidate(_ candidate: TrainCandidate?) {
-            if let candidate {
-                viewModel.startJourney(candidate: candidate)
-            } else {
-                viewModel.startFailure = .noRoute
-            }
+        func planned(_ candidate: TrainCandidate?) -> Result<Plan, StartFailure> {
+            candidate.map { .success(.candidate($0)) } ?? .failure(.noRoute)
         }
 
         if place.ignoreTimetable || JourneyMode.current.ignoresTimetable {
-            startCandidate(await viewModel.searchRouteOptions(
+            return planned(await viewModel.searchRouteOptions(
                 stations: waypoints,
                 transferMinutes: transferMinutes,
                 walkPace: place.walkingSpeed.paceMultiplier,
                 priority: place.routePriority,
                 avoidingLineIds: avoided
             ).first)
-            return
         }
 
         if resolved.mode != .transfer {
-            await viewModel.startJourney(
-                line: resolved.line,
-                from: resolved.from,
-                to: resolved.to
-            )
-            return
+            return viewModel.prepareJourney(line: resolved.line, from: resolved.from, to: resolved.to)
+                .map(Plan.session)
         }
 
         if let timed = await viewModel.searchTrainCandidates(
@@ -90,10 +97,9 @@ enum FavoriteDeparture {
             preferringOriginating: place.preferOriginating,
             rollingOverToNextDay: true
         ).first {
-            startCandidate(timed)
-            return
+            return .success(.candidate(timed))
         }
-        startCandidate(await viewModel.searchRouteOptions(
+        return planned(await viewModel.searchRouteOptions(
             stations: waypoints,
             transferMinutes: transferMinutes,
             walkPace: place.walkingSpeed.paceMultiplier,

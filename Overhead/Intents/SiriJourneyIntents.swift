@@ -171,8 +171,6 @@ struct StartJourneyIntent {
               let to = SiriJourneyStarter.station(destination.id, in: viewModel)
         else { throw SiriIntentError.unknownStation }
 
-        try await SiriJourneyStarter.confirmReplacing(in: viewModel, intent: self)
-        let before = Set(viewModel.sessions.map(\.id))
         let candidate: TrainCandidate?
         if JourneyMode.current.ignoresTimetable {
             candidate = await viewModel.searchRouteOptions(
@@ -184,6 +182,8 @@ struct StartJourneyIntent {
             ).first
         }
         guard let candidate else { throw SiriIntentError.noRoute }
+        try await SiriJourneyStarter.confirmReplacing(in: viewModel, intent: self)
+        let before = Set(viewModel.sessions.map(\.id))
         viewModel.startJourney(candidate: candidate)
         return .result(value: try SiriJourneyStarter.startNewSession(in: viewModel, excluding: before))
     }
@@ -217,9 +217,17 @@ struct StartFavoriteJourneyIntent {
         guard let resolved = FavoriteDeparture.resolve(place, lines: viewModel.availableLines) else {
             throw SiriIntentError.noRoute
         }
+        let plan: FavoriteDeparture.Plan
+        switch await FavoriteDeparture.plan(place, resolved: resolved, viewModel: viewModel) {
+        case .success(let planned): plan = planned
+        case .failure: throw SiriIntentError.noRoute
+        }
         try await SiriJourneyStarter.confirmReplacing(in: viewModel, intent: self)
         let before = Set(viewModel.sessions.map(\.id))
-        await FavoriteDeparture.start(place, resolved: resolved, viewModel: viewModel)
+        switch plan {
+        case .candidate(let candidate): viewModel.startJourney(candidate: candidate)
+        case .session(let session): viewModel.startJourney(prepared: session)
+        }
         return .result(value: try SiriJourneyStarter.startNewSession(in: viewModel, excluding: before))
     }
 }
@@ -236,7 +244,7 @@ enum SiriJourneyStarter {
         return nil
     }
 
-    /// The front tab's journey is replaced by a new one, so ask first, as the app does.
+    /// Asked once the route is known, so a failed lookup leaves the current journey running.
     static func confirmReplacing(in viewModel: JourneyViewModel, intent: some AppIntent) async throws {
         guard let focused = viewModel.focusedSession, focused.isStarted else { return }
         try await intent.requestConfirmation(

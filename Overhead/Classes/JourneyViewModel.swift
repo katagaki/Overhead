@@ -5,7 +5,7 @@ import Backbone
 
 // MARK: - Journey View Model (Location-Driven)
 
-enum StartFailure: Equatable {
+enum StartFailure: Error, Equatable {
     case noTimetable
     case noTrain
     case noMoreTrainsToday
@@ -183,15 +183,25 @@ final class JourneyViewModel: ObservableObject {
         to alightingStation: Station
     ) async {
         isStartingJourney = true
+        switch prepareJourney(line: line, from: boardingStation, to: alightingStation) {
+        case .success(let session): begin(session)
+        case .failure(let failure): startFailure = failure
+        }
+        isStartingJourney = false
+    }
 
+    /// The next train from one station to the other on `line`, as an unstarted session.
+    func prepareJourney(
+        line: TrainLine,
+        from boardingStation: Station,
+        to alightingStation: Station
+    ) -> Result<JourneySession, StartFailure> {
         guard let resolved = StaticTrainData.resolveJourneyLine(
             lineId: line.id,
             fromStationId: boardingStation.id,
             toStationId: alightingStation.id
         ) else {
-            startFailure = .noTimetable
-            isStartingJourney = false
-            return
+            return .failure(.noTimetable)
         }
 
         let journeyStaticLine = resolved.staticLine
@@ -211,9 +221,7 @@ final class JourneyViewModel: ObservableObject {
 
         guard let service else {
             let runsToday = !Self.services(services, from: boardingStation.id, to: alightingStation.id).isEmpty
-            startFailure = runsToday ? .noMoreTrainsToday : .noTrain
-            isStartingJourney = false
-            return
+            return .failure(runsToday ? .noMoreTrainsToday : .noTrain)
         }
 
         let journey = Journey(
@@ -225,9 +233,17 @@ final class JourneyViewModel: ObservableObject {
             startedAt: now,
             serviceDay: day
         )
+        return .success(JourneySession(journey: journey, line: journeyLine))
+    }
 
-        begin(JourneySession(journey: journey, line: journeyLine))
-        isStartingJourney = false
+    /// Opens a prepared session, asking first if it would replace a journey under way.
+    func startJourney(prepared session: JourneySession) {
+        if focusedSession?.isStarted == true {
+            pendingStart = { [weak self] in self?.begin(session) }
+            showOverwriteConfirmation = true
+            return
+        }
+        begin(session)
     }
 
     // MARK: - Departure Search (乗換案内-style)
