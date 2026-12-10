@@ -35,9 +35,11 @@ struct StationEntity: IndexedEntity {
         id = record.id
         let names = record.names
         name = names.localized
+        let plain = SiriCatalog.withoutLongVowelMarks(names.en)
         var others: [String] = []
-        for candidate in [names.ja, names.en, names.ja + "駅",
-                          names.en.isEmpty ? "" : names.en + " Station"]
+        for candidate in [names.ja, names.en, plain, names.ja + "駅",
+                          names.en.isEmpty ? "" : names.en + " Station",
+                          plain.isEmpty ? "" : plain + " Station"]
         where !candidate.isEmpty && candidate != names.localized && !others.contains(candidate) {
             others.append(candidate)
         }
@@ -71,7 +73,7 @@ struct StationEntityQuery: EntityStringQuery {
             if names.contains(where: { $0.hasPrefix(query) || JapaneseSearch.hasPrefix($0, key: key) }) {
                 return (1, record)
             }
-            if names.contains(where: { $0.localizedCaseInsensitiveContains(query) }) {
+            if names.contains(where: { $0.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil }) {
                 return (2, record)
             }
             return nil
@@ -108,7 +110,12 @@ struct LineEntity: IndexedEntity {
         id = record.id
         let names = record.names
         name = names.localized
-        otherNames = [names.ja, names.en].filter { !$0.isEmpty && $0 != names.localized }
+        var others: [String] = []
+        for candidate in [names.ja, names.en, SiriCatalog.withoutLongVowelMarks(names.en)]
+        where !candidate.isEmpty && candidate != names.localized && !others.contains(candidate) {
+            others.append(candidate)
+        }
+        otherNames = others
         ends = "\(record.firstStation.localized) – \(record.lastStation.localized)"
     }
 }
@@ -126,7 +133,8 @@ struct LineEntityQuery: EntityStringQuery {
         let key = JapaneseSearch.searchKey(query)
         return SiriCatalog.snapshot.lines.filter { record in
             [record.names.ja, record.names.en, record.names.localized].contains {
-                $0.localizedCaseInsensitiveContains(query) || JapaneseSearch.matches($0, key: key)
+                $0.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+                    || JapaneseSearch.matches($0, key: key)
             }
         }
         .prefix(30)

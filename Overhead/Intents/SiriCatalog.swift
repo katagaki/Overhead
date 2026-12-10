@@ -65,6 +65,11 @@ nonisolated enum SiriCatalog {
         cache.withLock { $0 = nil }
     }
 
+    /// Hepburn romaji as people type and speak it: "Higashi-fuchū" also as "Higashi-fuchu".
+    static func withoutLongVowelMarks(_ text: String) -> String {
+        text.folding(options: .diacriticInsensitive, locale: Locale(identifier: "en"))
+    }
+
     static func lineNames(_ line: TrainLine) -> LocalizedText {
         LocalizedText(ja: line.name, en: line.nameEn, ko: line.nameKo,
                       zhHans: line.nameZhHans, zhHant: line.nameZhHant)
