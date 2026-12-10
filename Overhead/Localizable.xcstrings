@@ -11631,6 +11631,24 @@
             "state" : "translated",
             "value" : "行き先"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "열차 행선지"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列车终点站"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列車終點站"
+          }
         }
       }
     },
@@ -11647,6 +11665,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "列車の終着駅。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "열차가 운행을 마치는 역입니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列车终到的车站。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列車終到的車站。"
           }
         }
       }
@@ -11665,6 +11701,24 @@
             "state" : "translated",
             "value" : "方面"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "방면"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "方向"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "方向"
+          }
         }
       }
     },
@@ -11682,6 +11736,24 @@
             "state" : "translated",
             "value" : "列車の進む方向（例：東京方面）。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "열차가 가는 방향입니다. 예: 도쿄 방면."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列车行驶的方向，例如开往东京方向。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列車行駛的方向，例如往東京方向。"
+          }
         }
       }
     },
@@ -11695,6 +11767,24 @@
           }
         },
         "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "路線"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "노선"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "线路"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "路線"
@@ -11716,6 +11806,24 @@
             "state" : "translated",
             "value" : "列車が走る路線の名前。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "열차가 운행하는 노선의 이름입니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列车运行的线路名称。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列車行駛的路線名稱。"
+          }
         }
       }
     },
@@ -11732,6 +11840,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "発車までの分数"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "출발까지 남은 시간(분)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "距发车分钟数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "距發車分鐘數"
           }
         }
       }
@@ -11750,6 +11876,24 @@
             "state" : "translated",
             "value" : "今から発車までの分数（例：5）。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금부터 열차가 출발할 때까지의 분입니다. 예: 5."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从现在到列车发车还有几分钟，例如 5。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從現在到列車發車還有幾分鐘，例如 5。"
+          }
         }
       }
     },
@@ -11766,6 +11910,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "番線"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "승강장"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "站台"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "月台"
           }
         }
       }
@@ -11784,6 +11946,24 @@
             "state" : "translated",
             "value" : "列車が発車する番線（例：3）。データがない場合は空です。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "열차가 출발하는 승강장 번호입니다. 예: 3. 알 수 없으면 비어 있습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列车发车的站台，例如 3。未知时为空。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列車發車的月台，例如 3。未知時為空。"
+          }
         }
       }
     },
@@ -11800,6 +11980,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "発車駅"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "출발역"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "出发车站"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "出發車站"
           }
         }
       }
@@ -11818,6 +12016,24 @@
             "state" : "translated",
             "value" : "列車が発車する駅。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "열차가 출발하는 역입니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列车发车的车站。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列車發車的車站。"
+          }
         }
       }
     },
@@ -11834,6 +12050,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "発車時刻"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "출발 시각"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发车时间"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "發車時間"
           }
         }
       }
@@ -11852,6 +12086,24 @@
             "state" : "translated",
             "value" : "時刻表上の発車時刻（日本時間）。リアルタイムの情報ではありません。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시간표상의 출발 시각(일본 시간)입니다. 실시간 정보가 아닙니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "时刻表上的发车时间（日本时间），并非实时信息。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "時刻表上的發車時間（日本時間），並非即時資訊。"
+          }
         }
       }
     },
@@ -11868,6 +12120,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "種別"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "열차 종별"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列车种别"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列車種別"
           }
         }
       }
@@ -11886,6 +12156,24 @@
             "state" : "translated",
             "value" : "各駅停車、快速、急行などの列車種別。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보통, 쾌속, 급행 등 열차의 종별입니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列车种别，例如普通、快速或急行。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列車種別，例如普通、快速或急行。"
+          }
         }
       }
     },
@@ -11902,6 +12190,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "発車"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "출발 열차"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发车"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "發車"
           }
         }
       }
@@ -11920,6 +12226,24 @@
             "state" : "translated",
             "value" : "%@までの旅程を終了しますか？"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@까지의 여정을 종료할까요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要结束前往%@的旅程吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要結束前往%@的旅程嗎？"
+          }
         }
       }
     },
@@ -11936,6 +12260,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "追跡中の%lld件の旅程をすべて終了しますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "추적 중인 여정 %lld개를 모두 종료할까요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要结束正在追踪的全部%lld个旅程吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要結束正在追蹤的全部%lld個旅程嗎？"
           }
         }
       }
@@ -11954,6 +12296,24 @@
             "state" : "translated",
             "value" : "Overheadで追跡中の乗車をすべて終了し、ライブアクティビティと乗車中の通知を止めます。電車を降りたあとや、追跡をやめたいと言われたときに使います。状況の確認には使いません。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overhead에서 진행 중인 모든 여정의 추적을 멈추고 라이브 활동과 승차 알림을 종료합니다. 하차했거나 추적을 멈추라고 할 때 사용하며, 승차 상황을 확인하는 데에는 사용하지 않습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止追踪 Overhead 中所有进行中的旅程，并结束其实时活动和乘车提醒。用于用户已下车或要求停止追踪时，不用于查看乘车状况。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止追蹤 Overhead 中所有進行中的旅程，並結束其即時動態與乘車提醒。用於使用者已下車或要求停止追蹤時，不用於查看乘車狀況。"
+          }
         }
       }
     },
@@ -11970,6 +12330,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "旅程を終了しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여정을 종료했습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旅程已结束。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旅程已結束。"
           }
         }
       }
@@ -11988,6 +12366,24 @@
             "state" : "translated",
             "value" : "旅程を終了"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여정 종료"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "结束旅程"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "結束旅程"
+          }
         }
       }
     },
@@ -12004,6 +12400,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Overheadで追跡中の乗車はありません。先に旅程を開始してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 Overhead에서 추적 중인 여정이 없습니다. 먼저 여정을 시작하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overhead 目前没有正在追踪的旅程。请先开始旅程。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overhead 目前沒有正在追蹤的旅程。請先開始旅程。"
           }
         }
       }
@@ -12022,6 +12436,24 @@
             "state" : "translated",
             "value" : "今日この駅から発車する列車はもうありません。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오늘 이 역에서 출발하는 열차는 더 없습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天本站已没有列车。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天本站已沒有列車。"
+          }
         }
       }
     },
@@ -12038,6 +12470,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "今日はこの区間の列車はもうありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오늘 이 구간의 열차는 더 없습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天这两站之间已没有列车。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天這兩站之間已沒有列車。"
           }
         }
       }
@@ -12056,6 +12506,24 @@
             "state" : "translated",
             "value" : "この条件で乗れる列車が見つかりませんでした。別の駅や路線でお試しください。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "해당 역이나 노선으로 열차를 찾지 못했습니다. 다른 역이나 노선으로 시도해 보세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到符合这些车站或线路的列车。请换个车站或线路再试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到符合這些車站或路線的列車。請換個車站或路線再試。"
+          }
         }
       }
     },
@@ -12072,6 +12540,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "この路線の運行情報ページはOverheadに登録されていません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overhead에 이 노선의 운행 정보 페이지가 없습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overhead 没有这条线路的运行信息页面。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overhead 沒有這條路線的營運資訊頁面。"
           }
         }
       }
@@ -12090,6 +12576,24 @@
             "state" : "translated",
             "value" : "この区間の時刻表がOverheadにありません。路線データがダウンロード済みで最新か確認してください。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overhead에 이 구간의 시간표가 없습니다. 노선 데이터를 받았고 최신 상태인지 확인하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overhead 没有该区间的时刻表。请确认已下载线路数据且为最新版本。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overhead 沒有該區間的時刻表。請確認已下載路線資料且為最新版本。"
+          }
         }
       }
     },
@@ -12106,6 +12610,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "今日の時刻表では、この区間を走る列車はありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오늘 시간표에는 이 구간을 운행하는 열차가 없습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按今天的时刻表，这两站之间没有列车。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "依今天的時刻表，這兩站之間沒有列車。"
           }
         }
       }
@@ -12124,6 +12646,24 @@
             "state" : "translated",
             "value" : "Overheadが終了したため追跡が止まり、旅程とライブアクティビティは終了しました。もう一度旅程を開始してください。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overhead가 종료되어 추적이 멈췄고, 여정과 라이브 활동도 종료되었습니다. 여정을 다시 시작하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overhead 被关闭后停止了追踪，旅程及其实时活动已结束。请重新开始旅程。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overhead 被關閉後停止了追蹤，旅程及其即時動態已結束。請重新開始旅程。"
+          }
         }
       }
     },
@@ -12140,6 +12680,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "そのお気に入り経路はOverheadにもうありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "해당 즐겨찾기 경로가 Overhead에 더 이상 없습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overhead 中已不存在该收藏路线。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overhead 中已不存在該收藏路線。"
           }
         }
       }
@@ -12158,6 +12716,24 @@
             "state" : "translated",
             "value" : "その駅はOverheadの路線データにありません。路線データがダウンロード済みで最新か確認してください。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "해당 역이 Overhead의 노선 데이터에 없습니다. 노선 데이터를 받았고 최신 상태인지 확인하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overhead 的线路数据中没有该车站。请确认已下载线路数据且为最新版本。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overhead 的路線資料中沒有該車站。請確認已下載路線資料且為最新版本。"
+          }
         }
       }
     },
@@ -12174,6 +12750,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "出発駅"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "출발역"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "出发站"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "出發站"
           }
         }
       }
@@ -12192,6 +12786,24 @@
             "state" : "translated",
             "value" : "この経路で乗車する駅。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 경로에서 승차하는 역입니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该路线的出发车站。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "該路線的出發車站。"
+          }
         }
       }
     },
@@ -12208,6 +12820,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "お気に入りの名前"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "즐겨찾기 이름"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收藏名称"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收藏名稱"
           }
         }
       }
@@ -12226,6 +12856,24 @@
             "state" : "translated",
             "value" : "利用者がつけたお気に入り経路の名前（例：自宅、職場）。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용자가 저장한 경로에 붙인 이름입니다. 예: 집, 회사."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用户为保存的路线取的名称，例如住家或公司。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用者為儲存的路線取的名稱，例如住家或公司。"
+          }
         }
       }
     },
@@ -12242,6 +12890,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "到着駅"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "도착역"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到达站"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到達站"
           }
         }
       }
@@ -12260,6 +12926,24 @@
             "state" : "translated",
             "value" : "この経路で降車する駅。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 경로에서 하차하는 역입니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该路线的终点车站。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "該路線的終點車站。"
+          }
         }
       }
     },
@@ -12276,6 +12960,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "お気に入り経路"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "즐겨찾기 경로"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收藏路线"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收藏路線"
           }
         }
       }
@@ -12294,6 +12996,24 @@
             "state" : "translated",
             "value" : "Overheadで追跡中の乗車（ライブアクティビティに表示中の旅程）について、目的地への到着予定時刻、遅れ、次の駅、次の乗り換え、乗車ホームの番線を返します。「何時に着く？」「遅れてる？」「何番線？」と聞かれたときに使います。旅程の変更や終了はしません。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overhead가 추적 중인 여정, 즉 라이브 활동에 표시된 여정의 목적지 도착 예정 시각, 지연, 다음 역, 다음 환승, 승차 승강장을 반환합니다. \"언제 도착해?\", \"열차가 늦어?\", \"몇 번 승강장이야?\" 같은 질문에 사용합니다. 여정을 바꾸거나 종료하지 않습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回 Overhead 正在追踪的旅程（即实时活动中显示的旅程）：预计到达目的地的时间、延误、下一站、下一次换乘和乘车站台。用于“我几点到？”“我的车晚点了吗？”“在几号站台？”等问题。不会更改或结束旅程。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回 Overhead 正在追蹤的旅程（即即時動態中顯示的旅程）：預計抵達目的地的時間、誤點、下一站、下一次轉乘與乘車月台。用於「我幾點到？」「我的車誤點了嗎？」「在幾號月台？」等問題。不會變更或結束旅程。"
+          }
         }
       }
     },
@@ -12310,6 +13030,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "乗車中の旅程の状況を確認"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여정 상황 가져오기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "获取旅程状况"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取得旅程狀況"
           }
         }
       }
@@ -12328,6 +13066,24 @@
             "state" : "translated",
             "value" : "到着"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "도착"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到达"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "抵達"
+          }
         }
       }
     },
@@ -12341,6 +13097,24 @@
           }
         },
         "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通勤"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "통근"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通勤"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "通勤"
@@ -12362,6 +13136,24 @@
             "state" : "translated",
             "value" : "遅延"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지연"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "延误"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "誤點"
+          }
         }
       }
     },
@@ -12378,6 +13170,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "帰宅"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "집에 가기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回家"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回家"
           }
         }
       }
@@ -12396,6 +13206,24 @@
             "state" : "translated",
             "value" : "ライブアクティビティ"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "라이브 활동"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "实时活动"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即時動態"
+          }
         }
       }
     },
@@ -12412,6 +13240,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "次の電車"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다음 열차"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一班车"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一班車"
           }
         }
       }
@@ -12430,6 +13276,24 @@
             "state" : "translated",
             "value" : "番線"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "승강장"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "站台"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "月台"
+          }
         }
       }
     },
@@ -12446,6 +13310,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "運行情報"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "운행 정보"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "运行信息"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "營運資訊"
           }
         }
       }
@@ -12464,6 +13346,24 @@
             "state" : "translated",
             "value" : "終了"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "정지"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止"
+          }
         }
       }
     },
@@ -12481,6 +13381,24 @@
             "state" : "translated",
             "value" : "運転見合わせ"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "운행 중단"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停运"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停駛"
+          }
         }
       }
     },
@@ -12494,6 +13412,24 @@
           }
         },
         "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "時刻表"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시간표"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "时刻表"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "時刻表"
@@ -12515,6 +13451,24 @@
             "state" : "translated",
             "value" : "追跡"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "추적"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "追踪"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "追蹤"
+          }
         }
       }
     },
@@ -12531,6 +13485,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "乗り換え"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "환승"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "换乘"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轉乘"
           }
         }
       }
@@ -12549,6 +13521,24 @@
             "state" : "translated",
             "value" : "出勤"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "출근"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去上班"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去上班"
+          }
         }
       }
     },
@@ -12565,6 +13555,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "起点・終点"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "노선의 양 끝"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "线路起讫站"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "路線起訖站"
           }
         }
       }
@@ -12583,6 +13591,24 @@
             "state" : "translated",
             "value" : "路線の両端の駅（例：東京 – 高尾）。似た名前の路線を見分けるのに使います。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "노선 양 끝의 역입니다. 예: 도쿄 – 다카오. 이름이 비슷한 노선을 구별하는 데 사용합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "线路两端的车站，例如东京 – 高尾。用于区分名称相近的线路。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "路線兩端的車站，例如東京 – 高尾。用於區分名稱相近的路線。"
+          }
         }
       }
     },
@@ -12599,6 +13625,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "路線名"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "노선 이름"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "线路名称"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "路線名稱"
           }
         }
       }
@@ -12617,6 +13661,24 @@
             "state" : "translated",
             "value" : "表示言語での路線の名前（例：中央線快速）。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "표시 언어로 된 노선 이름입니다. 예: 주오선 쾌속."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以显示语言表示的线路名称，例如中央线快速。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以顯示語言表示的路線名稱，例如中央線快速。"
+          }
         }
       }
     },
@@ -12633,6 +13695,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "路線の別名"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "노선의 다른 이름"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "线路的其他名称"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "路線的其他名稱"
           }
         }
       }
@@ -12651,6 +13731,24 @@
             "state" : "translated",
             "value" : "日本語や英語での路線名。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일본어와 영어로 된 노선 이름입니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "线路的日文和英文名称。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "路線的日文與英文名稱。"
+          }
         }
       }
     },
@@ -12664,6 +13762,24 @@
           }
         },
         "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "路線"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "노선"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "线路"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "路線"
@@ -12685,6 +13801,24 @@
             "state" : "translated",
             "value" : "駅から今日このあと発車する列車を時刻表から返します（リアルタイムではありません）。発車時刻、種別、行き先と、分かる場合は番線を含みます。向かう方面の駅や路線で絞り込めます。その駅へ乗り換えや直通運転が必要な場合は、各経路で最初に乗る列車を返します。「新宿から東京方面の次の電車は？」などに使います。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오늘 역에서 출발하는 다음 열차를 시간표(실시간 아님)에서 찾아 출발 시각, 종별, 행선지, 알 수 있는 경우 승강장과 함께 반환합니다. 다른 역 방면이나 한 노선으로 좁힐 수 있습니다. 그 역까지 환승이나 직통 운전이 필요하면 각 경로에서 처음 타는 열차를 반환합니다. \"신주쿠에서 도쿄 방면 다음 열차는?\" 같은 질문에 사용합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "根据时刻表（非实时）返回今天从某站发出的下一班列车，包括发车时间、种别、终点站，以及已知时的站台。可按前往的车站或线路筛选。若前往该站需要换乘或直通运行，则返回每条路线中首先乘坐的列车。用于“从新宿往东京方向的下一班车是几点？”等问题。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "依時刻表（非即時）返回今天從某站發出的下一班列車，包括發車時間、種別、終點站，以及已知時的月台。可依前往的車站或路線篩選。若前往該站需要轉乘或直通運行，則返回每條路線中首先搭乘的列車。用於「從新宿往東京方向的下一班車是幾點？」等問題。"
+          }
         }
       }
     },
@@ -12698,6 +13832,24 @@
           }
         },
         "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "路線"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "노선"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "线路"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "路線"
@@ -12719,6 +13871,24 @@
             "state" : "translated",
             "value" : "この路線の列車だけを返します。省略すると駅のすべての路線です。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 노선의 열차만 반환합니다. 비워 두면 역의 모든 노선을 반환합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅限此线路的列车。留空则返回该站的所有线路。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "僅限此路線的列車。留空則返回該站的所有路線。"
+          }
         }
       }
     },
@@ -12735,6 +13905,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "乗車駅"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "역"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "车站"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "車站"
           }
         }
       }
@@ -12753,6 +13941,24 @@
             "state" : "translated",
             "value" : "列車に乗る駅。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "출발할 역입니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "出发的车站。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "出發的車站。"
+          }
         }
       }
     },
@@ -12769,6 +13975,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "${station}から発車する次の列車"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${station}에서 출발하는 다음 열차"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从${station}发出的下一班列车"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從${station}發出的下一班列車"
           }
         }
       }
@@ -12787,6 +14011,24 @@
             "state" : "translated",
             "value" : "次の列車を調べる"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다음 열차 가져오기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "获取下一班列车"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取得下一班列車"
+          }
         }
       }
     },
@@ -12803,6 +14045,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "方面"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "방면"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前往"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前往"
           }
         }
       }
@@ -12821,6 +14081,24 @@
             "state" : "translated",
             "value" : "向かいたい駅。同じ路線上の駅なら方面を絞り込み、別の路線の駅なら、そこへ向かう経路で最初に乗る列車を返します。省略するとすべての方面を返します。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용자가 가려는 역입니다. 같은 노선이면 방면을 정하고, 다른 노선이면 그 역까지 가는 경로의 첫 열차를 반환합니다. 비워 두면 모든 방면을 반환합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用户要前往的车站。在同一线路上则用于确定方向；在其他线路上则返回前往该站各路线的首班列车。留空则返回所有方向。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用者要前往的車站。在同一路線上則用於確定方向；在其他路線上則返回前往該站各路線的首班列車。留空則返回所有方向。"
+          }
         }
       }
     },
@@ -12838,6 +14116,24 @@
             "state" : "translated",
             "value" : "路線の運行会社による公式の運行情報ページを開きます。Overheadはリアルタイムの運行情報を受信しないため、乗車中ではない路線が遅れているか、運転を見合わせているかを聞かれたときに使います。路線を指定しない場合は、追跡中の旅程の路線を使います。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "노선의 공식 운행 정보 페이지를 엽니다. Overhead는 실시간 운행 정보를 받지 않으므로, 노선이 지연되거나 운행이 중단되었는지 묻는데 그 노선에서 승차를 추적하지 않을 때 사용합니다. 노선을 지정하지 않으면 진행 중인 여정의 노선을 사용합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开运营商官方的线路运行信息页面。Overhead 不接收实时运行信息，因此当用户询问某线路是否延误或停运、且未在追踪该线路上的乘车时使用。未指定线路时，使用进行中旅程的线路。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟業者官方的路線營運資訊頁面。Overhead 不接收即時營運資訊，因此當使用者詢問某路線是否誤點或停駛、且未在追蹤該路線上的乘車時使用。未指定路線時，使用進行中旅程的路線。"
+          }
         }
       }
     },
@@ -12851,6 +14147,24 @@
           }
         },
         "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "路線"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "노선"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "线路"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "路線"
@@ -12872,6 +14186,24 @@
             "state" : "translated",
             "value" : "運行情報を確認する路線。省略すると追跡中の旅程の路線です。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "확인할 노선입니다. 비워 두면 진행 중인 여정의 노선을 사용합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要查看的线路。留空则使用进行中旅程的线路。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要查看的路線。留空則使用進行中旅程的路線。"
+          }
         }
       }
     },
@@ -12888,6 +14220,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "${line}の運行情報を開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${line}의 운행 정보 열기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开${line}的运行信息"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟${line}的營運資訊"
           }
         }
       }
@@ -12906,6 +14256,24 @@
             "state" : "translated",
             "value" : "運行情報を開く"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "운행 정보 열기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开运行信息"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟營運資訊"
+          }
         }
       }
     },
@@ -12922,6 +14290,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "保存したお気に入り経路（自宅、職場など）について、今から乗れる次の列車で乗車の追跡を始め、ライブアクティビティを表示します。「家に帰る」「会社に行く」と言われたときに使います。Overheadが開きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "집이나 회사 같은 저장된 즐겨찾기 경로의 다음 열차를 라이브 활동으로 추적하기 시작합니다. \"집에 데려다줘\", \"회사 가\" 같은 요청에 사용합니다. Overhead를 엽니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始用实时活动追踪已保存收藏路线（例如住家或公司）的下一班列车。用于“带我回家”或“我要去上班”等请求。会打开 Overhead。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開始用即時動態追蹤已儲存收藏路線（例如住家或公司）的下一班列車。用於「帶我回家」或「我要去上班」等請求。會開啟 Overhead。"
           }
         }
       }
@@ -12940,6 +14326,24 @@
             "state" : "translated",
             "value" : "お気に入り経路"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "즐겨찾기 경로"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收藏路线"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收藏路線"
+          }
         }
       }
     },
@@ -12956,6 +14360,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "乗車するお気に入り経路。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "승차할 저장된 경로입니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要搭乘的已保存路线。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要搭乘的已儲存路線。"
           }
         }
       }
@@ -12974,6 +14396,24 @@
             "state" : "translated",
             "value" : "${favorite}で旅程を開始"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${favorite} 여정 시작"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始${favorite}的旅程"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開始${favorite}的旅程"
+          }
         }
       }
     },
@@ -12990,6 +14430,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "お気に入り経路で旅程を開始"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "즐겨찾기 여정 시작"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始收藏旅程"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開始收藏旅程"
           }
         }
       }
@@ -13008,6 +14466,24 @@
             "state" : "translated",
             "value" : "いま追跡中の旅程を終了して、新しい旅程を開始しますか？"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "진행 중인 여정을 종료하고 이 여정을 시작할까요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要结束进行中的旅程并开始这个旅程吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要結束進行中的旅程並開始這個旅程嗎？"
+          }
         }
       }
     },
@@ -13024,6 +14500,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "出発駅から到着駅まで、今から乗れる次の列車を乗り換えも含めて探し、乗車の追跡を始めてライブアクティビティを表示します。Overheadが開きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "한 역에서 다른 역으로 가는 다음 열차를 필요하면 환승을 포함해 찾고, 라이브 활동으로 승차를 추적하기 시작합니다. Overhead를 엽니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查找从一站到另一站的下一班列车（必要时包含换乘），并开始用实时活动追踪乘车。会打开 Overhead。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尋找從一站到另一站的下一班列車（必要時包含轉乘），並開始用即時動態追蹤乘車。會開啟 Overhead。"
           }
         }
       }
@@ -13042,6 +14536,24 @@
             "state" : "translated",
             "value" : "到着駅"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "도착"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到"
+          }
         }
       }
     },
@@ -13058,6 +14570,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "降車する駅。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "하차할 역입니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下车的车站。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下車的車站。"
           }
         }
       }
@@ -13076,6 +14606,24 @@
             "state" : "translated",
             "value" : "出発駅"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "출발"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從"
+          }
         }
       }
     },
@@ -13092,6 +14640,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "乗車する駅。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "승차할 역입니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上车的车站。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上車的車站。"
           }
         }
       }
@@ -13110,6 +14676,24 @@
             "state" : "translated",
             "value" : "${origin}から${destination}まで旅程を開始"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${origin}에서 ${destination}까지 여정 시작"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始从${origin}到${destination}的旅程"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開始從${origin}到${destination}的旅程"
+          }
         }
       }
     },
@@ -13126,6 +14710,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "旅程を開始"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여정 시작"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始旅程"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開始旅程"
           }
         }
       }
@@ -13144,6 +14746,24 @@
             "state" : "translated",
             "value" : "乗り入れ路線"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "정차 노선"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停靠线路"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停靠路線"
+          }
         }
       }
     },
@@ -13160,6 +14780,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "この駅に停車する路線の名前。同じ名前の駅を見分けるのに使います。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 역에 정차하는 철도 노선의 이름입니다. 이름이 같은 역을 구별하는 데 사용합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停靠本站的铁路线路名称。用于区分同名车站。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停靠本站的鐵路路線名稱。用於區分同名車站。"
           }
         }
       }
@@ -13178,6 +14816,24 @@
             "state" : "translated",
             "value" : "駅名"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "역 이름"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "站名"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "站名"
+          }
         }
       }
     },
@@ -13194,6 +14850,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "表示言語での駅の名前（例：新宿）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "표시 언어로 된 역 이름입니다. 예: 신주쿠."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以显示语言表示的站名，例如新宿。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以顯示語言表示的站名，例如新宿。"
           }
         }
       }
@@ -13212,6 +14886,24 @@
             "state" : "translated",
             "value" : "駅ナンバリング"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "역 번호"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "车站编号"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "車站編號"
+          }
         }
       }
     },
@@ -13228,6 +14920,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "路線ごとの駅番号（例：JC05）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "노선별 역 번호입니다. 예: JC05."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各线路上的车站编号，例如 JC05。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各路線上的車站編號，例如 JC05。"
           }
         }
       }
@@ -13246,6 +14956,24 @@
             "state" : "translated",
             "value" : "駅の別名"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "역의 다른 이름"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "车站的其他名称"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "車站的其他名稱"
+          }
         }
       }
     },
@@ -13262,6 +14990,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "日本語やローマ字の駅名、「新宿駅」のような形など、駅の別の呼び方。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "역을 부르는 다른 방법입니다. 일본어 이름과 로마자 이름, \"Shinjuku Station\" 같은 형태가 있습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "车站的其他叫法：日文名和罗马字名，以及“Shinjuku Station”之类的形式。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "車站的其他叫法：日文名與羅馬字名，以及「Shinjuku Station」之類的形式。"
           }
         }
       }
@@ -13280,6 +15026,24 @@
             "state" : "translated",
             "value" : "駅"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "역"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "车站"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "車站"
+          }
         }
       }
     },
@@ -13296,6 +15060,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "到着予定時刻"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "도착 예정 시각"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预计到达时间"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預計抵達時間"
           }
         }
       }
@@ -13314,6 +15096,24 @@
             "state" : "translated",
             "value" : "目的地に着く予定の時刻（日本時間）。遅れを含みます。時刻表のない旅程でまだ分からない場合は空です。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "열차가 목적지에 도착할 예정 시각(일본 시간)이며 지연을 포함합니다. 시간표가 없는 여정에서 아직 알 수 없으면 비어 있습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列车预计到达目的地的时间（日本时间），包含延误。对于没有时刻表的旅程，尚未知晓时为空。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列車預計抵達目的地的時間（日本時間），包含誤點。對於沒有時刻表的旅程，尚未得知時為空。"
+          }
         }
       }
     },
@@ -13330,6 +15130,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "到着済み"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "도착함"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已到达"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已抵達"
           }
         }
       }
@@ -13348,6 +15166,24 @@
             "state" : "translated",
             "value" : "目的地に着いているときはtrue。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "열차가 목적지에 도착하면 true입니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列车到达目的地后为 true。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列車抵達目的地後為 true。"
+          }
         }
       }
     },
@@ -13364,6 +15200,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "遅れ（分）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지연(분)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "延误分钟数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "誤點分鐘數"
           }
         }
       }
@@ -13382,6 +15236,24 @@
             "state" : "translated",
             "value" : "時刻表に対する推定の遅れ（分）。0は定刻、または遅れを測れていないことを表します。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시간표 대비 추정 지연(분)입니다. 0은 정시이거나 지연을 측정하지 않고 있음을 뜻합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相对时刻表的估计延误（分钟）。0 表示准点，或未在测量延误。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相對時刻表的估計誤點（分鐘）。0 表示準點，或未在測量誤點。"
+          }
         }
       }
     },
@@ -13398,6 +15270,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "位置情報による遅れの推定"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "위치로 측정한 지연"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按位置测量的延误"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "依位置測量的誤點"
           }
         }
       }
@@ -13416,6 +15306,24 @@
             "state" : "translated",
             "value" : "trueのとき、遅れは端末の位置情報から推定した値です。falseのときは時刻表どおりと仮定しており、実際の遅れは分かりません。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지연을 휴대폰 위치로 추정했으면 true입니다. false이면 Overhead가 시간표만 따르고 있어 실제 지연을 알 수 없습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "延误根据手机位置估算时为 true。为 false 时，Overhead 只按时刻表推算，不知道实际延误。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "誤點依手機位置估算時為 true。為 false 時，Overhead 只依時刻表推算，不知道實際誤點。"
+          }
         }
       }
     },
@@ -13429,6 +15337,24 @@
           }
         },
         "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目的地"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "목적지"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目的地"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "目的地"
@@ -13450,6 +15376,24 @@
             "state" : "translated",
             "value" : "旅程の最後に降りる駅。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여정이 끝나는 역입니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旅程结束的车站。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旅程結束的車站。"
+          }
         }
       }
     },
@@ -13466,6 +15410,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "乗車中の路線"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "현재 노선"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前线路"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前路線"
           }
         }
       }
@@ -13484,6 +15446,24 @@
             "state" : "translated",
             "value" : "いま乗っている、または次に乗る列車の路線名。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용자가 타고 있거나 곧 탈 열차의 노선입니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用户正在乘坐或即将搭乘的列车所属线路。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用者正在搭乘或即將搭乘的列車所屬路線。"
+          }
         }
       }
     },
@@ -13500,6 +15480,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "次の駅"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다음 역"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一站"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一站"
           }
         }
       }
@@ -13518,6 +15516,24 @@
             "state" : "translated",
             "value" : "列車が次に着く駅。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "열차가 다음에 도착하는 역입니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列车接下来到达的车站。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列車接下來抵達的車站。"
+          }
         }
       }
     },
@@ -13534,6 +15550,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "次の駅の到着予定"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다음 역 도착 예정"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一站预计到达"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一站預計抵達"
           }
         }
       }
@@ -13552,6 +15586,24 @@
             "state" : "translated",
             "value" : "次の駅に着く予定の時刻（日本時間、遅れを含む）。時刻表のない旅程では空です。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "열차가 다음 역에 도착할 예정 시각(일본 시간)이며 지연을 포함합니다. 시간표가 없는 여정에서는 비어 있습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列车预计到达下一站的时间（日本时间），包含延误。没有时刻表的旅程为空。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列車預計抵達下一站的時間（日本時間），包含誤點。沒有時刻表的旅程為空。"
+          }
         }
       }
     },
@@ -13568,6 +15620,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "乗車ホームの番線"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "승차 승강장"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "乘车站台"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "乘車月台"
           }
         }
       }
@@ -13586,6 +15656,24 @@
             "state" : "translated",
             "value" : "次に乗る列車の番線（例：3）。出発前は出発駅、その後は次の乗り換え駅のものです。データがない場合は空です。号車の情報はありません。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다음에 탈 열차의 승강장 번호입니다. 예: 3. 출발 전에는 출발역, 그 후에는 다음 환승역의 것입니다. 알 수 없으면 비어 있습니다. 호차 정보는 없습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一班要搭乘列车的站台号，例如 3：出发前为出发站的站台，之后为下一个换乘站的站台。未知时为空。没有车厢号信息。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一班要搭乘列車的月台號，例如 3：出發前為出發站的月台，之後為下一個轉乘站的月台。未知時為空。沒有車廂號資訊。"
+          }
         }
       }
     },
@@ -13602,6 +15690,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "乗り換え先の路線"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다음 환승 노선"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下次换乘线路"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下次轉乘路線"
           }
         }
       }
@@ -13620,6 +15726,24 @@
             "state" : "translated",
             "value" : "次の乗り換えで乗る路線。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다음 환승에서 타는 노선입니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下次换乘时搭乘的线路。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下次轉乘時搭乘的路線。"
+          }
         }
       }
     },
@@ -13636,6 +15760,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "次の乗り換え駅"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다음 환승역"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下个换乘站"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下個轉乘站"
           }
         }
       }
@@ -13654,6 +15796,24 @@
             "state" : "translated",
             "value" : "この先で乗り換える駅。乗り換えがもうない場合は空です。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다음에 열차를 갈아타는 역입니다. 더 이상 환승이 없으면 비어 있습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下次换乘的车站。没有更多换乘时为空。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下次轉乘的車站。沒有更多轉乘時為空。"
+          }
         }
       }
     },
@@ -13670,6 +15830,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "乗り換え駅の到着予定"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다음 환승역 도착 예정"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下个换乘站预计到达"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下個轉乘站預計抵達"
           }
         }
       }
@@ -13688,6 +15866,24 @@
             "state" : "translated",
             "value" : "次の乗り換え駅に着く予定の時刻（日本時間、遅れを含む）。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "열차가 다음 환승역에 도착할 예정 시각(일본 시간)이며 지연을 포함합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列车预计到达下个换乘站的时间（日本时间），包含延误。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列車預計抵達下個轉乘站的時間（日本時間），包含誤點。"
+          }
         }
       }
     },
@@ -13704,6 +15900,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "乗車状況"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여정 상황"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旅程状况"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旅程狀況"
           }
         }
       }
