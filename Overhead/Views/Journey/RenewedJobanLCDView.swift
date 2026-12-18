@@ -187,7 +187,9 @@ struct RenewedJobanLCDView: View {
                     let name = displayName(stations[i].names, language: language)
                     Group {
                         if language.isLatin {
-                            angled(name)
+                            // The slanted glyphs extend beyond their station column.
+                            // Give the canvas drawing room without changing the pitch.
+                            angled(name).padding(.trailing, -22)
                         } else {
                             VerticalStationName(name: name, fontSize: 16.5, weight: .semibold, charBox: 16.5, availableHeight: 59,
                                                 color: .black, justifiedSingle: true, gothic: true, splitQualifier: true)
@@ -283,13 +285,13 @@ struct RenewedJobanLCDView: View {
             let shift = leading / tan(CGFloat.pi / 3)
             // On the OH14 strip, the hyphen sits below the top of the
             // suffix. Long second lines also stop short of the rail.
-            let length: CGFloat = single ? 66 : 62.5
+            let length: CGFloat = single ? 61 : 60
             for (i, label) in labels.enumerated() {
                 ctx.drawLayer { layer in
                     let start = CGFloat(i) * shift
                     // A short suffix hangs from the top (Seijogakuen-mae),
                     // but a short first line stays at the rail (Izumi-Tamagawa).
-                    let end = i == 0 ? min(length, widths[i] * 0.95) : start + 67.5
+                    let end = i == 0 ? min(length, widths[i] * 0.95) : start + 61
                     // On OH14 the short trailing “mae” and “yuen” are
                     // narrower than the unconstrained lettering on line one.
                     let maxScale: CGFloat = i > 0 && rows[i].count <= 4 ? 0.81 : 0.95

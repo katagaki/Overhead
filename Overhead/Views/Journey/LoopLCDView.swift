@@ -20,14 +20,8 @@ struct LoopLCDView: View {
         journey.line.id == "Railway:JR-East.Yamanote" && !journey.line.isCustom ? Color(hex: "#80BF36") : lineColor
     }
 
-    private var earlyArc: Bool {
-        classicArc && !atCall && !journey.line.isCustom && journey.line.id == "Railway:JR-East.Yamanote"
-    }
-
-    private var numberedArc: Bool {
-        !classicArc && !atCall && !journey.line.isCustom && journey.line.id == "Railway:JR-East.Yamanote"
-            && headlineStation?.stationCode.hasPrefix("JY") == true
-    }
+    private var earlyArc: Bool { classicArc && !atCall }
+    private var numberedArc: Bool { !classicArc && !atCall }
 
     private static let designWidth: CGFloat = 360
     private static let designHeight: CGFloat = designWidth * 9 / 16
@@ -59,7 +53,7 @@ struct LoopLCDView: View {
     // Hitachi Review, January 2017, fig. 5. Coordinates are measured
     // from the edge of the 360-point panel beneath the 62-point header.
     private static let earlyStops: [(circle: CGPoint, radius: CGFloat, label: CGPoint)] = [
-        (CGPoint(x: 133, y: 110), 12, CGPoint(x: 102, y: 107)),
+        (CGPoint(x: 135, y: 106), 12, CGPoint(x: 102, y: 107)),
         (CGPoint(x: 157, y: 79.5), 10, CGPoint(x: 125, y: 78)),
         (CGPoint(x: 185, y: 54.5), 9, CGPoint(x: 157, y: 49)),
         (CGPoint(x: 216.5, y: 34), 7.75, CGPoint(x: 193, y: 25)),
@@ -324,8 +318,8 @@ struct LoopLCDView: View {
         let inlineCar = (yamanote || page == .overview) && language.isLatin
         // The stopped equipment guide carries the station number and hub
         // code (Hitachi Review, 2021, figure 6). The approach uses the full name area.
-        let numbered = yamanote && (page == .overview || (platformMap && phase == .dwelling)
-                                     || (page == .local && numberedArc))
+        let numbered = (yamanote && (page == .overview || (platformMap && phase == .dwelling)))
+            || (page == .local && numberedArc)
         let early = page == .local && earlyArc
         // The Tamachi panel places the stripe at x=86…101 and
         // bottom-aligns a lone JY square with the two-character name.
@@ -471,11 +465,28 @@ struct LoopLCDView: View {
                         // Short names extend under the clock on the stopped platform
                         // page. Longer names need clearance from the car label.
                         let guideExtension: CGFloat = movingJapanese && spaced ? 13 : japaneseGuide ? (name.count <= 3 ? 14 : 5) : 0
-                        LCDMapLabel(text: name, font: language.isLatin ? LCDFont.latin(size: latinSize, weight: .bold)
-                                                                      : LCDFont.gothic(size: japaneseSize, weight: .bold),
-                                    color: .white, tracking: language.isLatin ? (original ? 1.4 : 0) : spacing)
+                        Group {
+                            if spaced {
+                                // Only the gap flexes. Keep both kanji at their natural width.
+                                HStack(spacing: 0) {
+                                    Text(verbatim: String(name.prefix(1)))
+                                    Spacer(minLength: 0).frame(maxWidth: spacing)
+                                    Text(verbatim: String(name.suffix(1)))
+                                }
+                                .font(LCDFont.gothic(size: japaneseSize, weight: .bold))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                                .frame(maxWidth: .infinity)
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel(Text(verbatim: name))
+                            } else {
+                                LCDMapLabel(text: name, font: language.isLatin ? LCDFont.latin(size: latinSize, weight: .bold)
+                                                                          : LCDFont.gothic(size: japaneseSize, weight: .bold),
+                                            color: .white, tracking: language.isLatin ? (original ? 1.4 : 0) : spacing)
+                            }
+                        }
                             .padding(.trailing, -guideExtension)
-                            .padding(.leading, spaced ? spacing : numbered && !inlineCar ? (stoppedGuide ? 11 : 18) : 0)
+                            .padding(.leading, spaced ? 0 : numbered && !inlineCar ? (stoppedGuide ? 11 : 18) : 0)
                             .padding(.trailing, (stoppedArc || platformMap) && inlineCar ? 22 : englishOverview ? 17 : numbered && inlineCar ? 6 : 0)
                             .padding(.horizontal, yamanote && inlineCar && !numbered && !stoppedArc ? 5 : 0)
                             .scaleEffect(x: 1, y: titleScale)
@@ -632,7 +643,10 @@ struct LoopLCDView: View {
                     let slot = numbered ? Self.arcBadges[index] : nil
                     let t = slot?.t ?? (index == 0 && !stopped ? 0.225 : positions[index])
                     var center = arcPoint(t, control: control)
-                    if numbered && index == 0 { center.x += 1.25 }
+                    if numbered && index == 0 {
+                        center.x += 2.75
+                        center.y -= 3
+                    }
                     let p = x(classic?.circle ?? center)
                     let radius = loopStop && index == 4 ? 7.15 : (classic?.radius ?? slot?.radius ?? Self.stopRadius[index])
                     let circleRect = CGRect(
@@ -771,25 +785,11 @@ struct LoopLCDView: View {
                         x(CGPoint(x: 139.15, y: 135.25)), x(CGPoint(x: 136.65, y: 142.6)),
                         x(CGPoint(x: 125.15, y: 133.3)), x(CGPoint(x: 110.1, y: 133.3))
                     ])
-                } else if early {
+                } else {
                     let front = [CGPoint(x: 113.65, y: 120.55), CGPoint(x: 127.9, y: 122),
                                  CGPoint(x: 138.6, y: 132)]
                     let back = front.reversed().map { CGPoint(x: $0.x - 4.1, y: $0.y + 9.05) }
                     marker.addLines((front + back).map(x))
-                } else {
-                    // Use one cross-section for both pairs of corners. Sampling
-                    // the normal separately shortens the edge inside the bend.
-                    let normal = arcNormal(0.144)
-                    let halfWidth = Self.arcWidth(0.144) * 0.31
-                    func wing(_ t: CGFloat, _ side: CGFloat) -> CGPoint {
-                        let center = arcPoint(t, control: control)
-                        return x(CGPoint(x: center.x + normal.x * halfWidth * side,
-                                         y: center.y + normal.y * halfWidth * side))
-                    }
-                    marker.addLines([
-                        wing(0.158, -1), x(arcPoint(0.175)), wing(0.158, 1),
-                        wing(0.13, 1), x(arcPoint(0.146)), wing(0.13, -1)
-                    ])
                 }
                 marker.closeSubpath()
                 if numbered || early {
@@ -819,6 +819,11 @@ struct LoopLCDView: View {
                             .overlay(RoundedRectangle(cornerRadius: 2.5, style: .circular)
                                 .strokeBorder(displayColor, lineWidth: 2.8))
                             .tag(index)
+                        } else if !station.stationCode.isEmpty {
+                            StationNumberBadge(code: station.stationCode, color: displayColor,
+                                               styleOverride: journey.line.badgeStyleId)
+                                .frame(width: 28, height: 28)
+                                .tag(index)
                         }
                     }
                 }

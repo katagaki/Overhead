@@ -442,7 +442,8 @@ struct LCDRouteBoard: View {
                     if col.selected {
                         let moving = state.currentStationIndex == nil
                         let jr = layout == .keihin
-                        let tint: Color = jr ? Color(hex: "#008645") : (markerLit ? .red : layout == .joban ? Color(hex: "#8E161B") : .indigo)
+                        // Blink between opaque greens so the band never shows through.
+                        let tint: Color = jr ? Color(hex: markerLit ? "#008645" : "#006737") : (markerLit ? .red : layout == .joban ? Color(hex: "#8E161B") : .indigo)
                         let w: CGFloat
                         if keihin && !closeUp {
                             // Ōmiya overview uses a narrow pointer even while stopped.
@@ -518,16 +519,14 @@ struct LCDRouteBoard: View {
                             // JK11 and the two-row Yokohama map split at the tip.
                             // Paint over a solid base so fractional pixels at the
                             // seam cannot expose the black outline beneath it.
-                            var marker = ctx
-                            marker.opacity *= markerLit ? 1 : 0.55
-                            marker.drawLayer { layer in
+                            ctx.drawLayer { layer in
                                 layer.clip(to: arrow)
                                 layer.fill(Path(rect), with: .color(tint))
                                 let upper = rect.divided(atDistance: rect.height / 2, from: .minYEdge).slice
-                                layer.fill(Path(upper), with: .color(Color(hex: "#559D42")))
+                                layer.fill(Path(upper), with: .color(Color(hex: markerLit ? "#559D42" : "#417A33")))
                             }
                         } else {
-                            ctx.fill(arrow, with: .color(tint.opacity(jr && !markerLit ? 0.55 : 1)))
+                            ctx.fill(arrow, with: .color(tint))
                         }
                         let whiteEdge: CGFloat = codes ? 0.7 : original ? 1 : 0.8
                         ctx.stroke(arrow, with: .color(.white), lineWidth: whiteEdge)
