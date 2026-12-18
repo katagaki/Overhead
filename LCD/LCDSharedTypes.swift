@@ -23,6 +23,7 @@ struct TrainJourneyAttributes: ActivityAttributes {
         var departureTimestamp: Double
         var segmentStartTimestamp: Double
         var nextStationArrivalTimestamp: Double
+        var platformHint: String? = nil
 
         var status: TrainPositionStatus {
             TrainPositionStatus(rawValue: statusRaw) ?? .onTime

@@ -102,6 +102,7 @@ struct JourneyView: View {
                                 journey: journey,
                                 state: state,
                                 lineColor: lineColor,
+                                selectedCar: session.lcdCarNumber,
                                 selectableIndices: Set(session.replanAnchors.map(\.stationIndex)),
                                 onSelectStation: { index in
                                     let stations = journey.journeyStations

@@ -136,6 +136,11 @@ final class JourneyNotificationManager: NSObject, UNUserNotificationCenterDelega
         var requests: [UNNotificationRequest] = []
         let lead = leadTime
 
+        func detail(_ text: String?) -> String {
+            guard let text, !text.isEmpty else { return "" }
+            return " · " + text
+        }
+
         // Only lands when the user planned a departure ahead of time; otherwise it's already past.
         if let origin = stations.first, let departure = times.first {
             requests.append(contentsOf: request(
@@ -144,6 +149,7 @@ final class JourneyNotificationManager: NSObject, UNUserNotificationCenterDelega
                 fireAt: departure.addingTimeInterval(-lead),
                 title: String(localized: "Notification.Departure.Title"),
                 body: String(localized: "Notification.Departure.Body \(origin.localizedName) \(departure.formatted(date: .omitted, time: .shortened))")
+                    + detail(journey.boardingTrack(leg: 0).map { String(localized: "Journey.Platform \($0)") })
             ))
         }
 
@@ -151,11 +157,9 @@ final class JourneyNotificationManager: NSObject, UNUserNotificationCenterDelega
         for (index, station) in stations.enumerated() where transferIds.contains(station.id) {
             // The rider is standing at the transfer; the platform they need is the
             // one on the line they are about to board, not the one they arrived on.
-            let platform = index + 1 < stations.count
-                ? boardingPlatform(at: stations[index + 1],
-                                   next: index + 2 < stations.count ? stations[index + 2] : nil,
-                                   departingAt: times[index + 1])
-                : nil
+            guard let leg = journey.transferStationIds.firstIndex(of: station.id) else { continue }
+            let platform = journey.boardingTrack(leg: leg + 1)
+            let arrival = journey.platformArrival(at: station.id, leg: leg)
             let body: String
             switch (transferLines[station.id], platform) {
             case (let line?, let platform?):
@@ -172,7 +176,7 @@ final class JourneyNotificationManager: NSObject, UNUserNotificationCenterDelega
                 id: "transfer.\(index)",
                 fireAt: times[index].addingTimeInterval(-lead),
                 title: String(localized: "Notification.Transfer.Title"),
-                body: body
+                body: body + detail(arrival?.doorLabel)
             ))
         }
 
@@ -183,20 +187,11 @@ final class JourneyNotificationManager: NSObject, UNUserNotificationCenterDelega
                 fireAt: arrival.addingTimeInterval(-lead),
                 title: String(localized: "Notification.Alight.Title"),
                 body: String(localized: "Notification.Alight.Body \(destination.localizedName)")
+                    + detail(journey.platformArrival(at: destination.id, leg: journey.transferStationIds.count)?.arrivalLabel)
             ))
         }
 
         return requests
-    }
-
-    /// The 番線 to board from at a transfer, when the data says. The departure
-    /// time settles it where the platform depends on the train.
-    private func boardingPlatform(at station: Station, next: Station?, departingAt date: Date) -> String? {
-        guard let next,
-              let line = StaticTrainData.line(containingStationId: station.id, on: date)
-        else { return nil }
-        return line.boardingPlatform(atStationId: station.id, nextStationId: next.id,
-                                     departureAt: date)
     }
 
     /// Empty when the moment has already passed.

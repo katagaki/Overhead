@@ -375,6 +375,11 @@ struct JourneyPlannerSection: View {
 
                 if candidate.legs.count == 1, let leg = candidate.legs.first, !walksToOtherStation(candidate) {
                     singleLegSummary(candidate: candidate, leg: leg)
+                    if candidate.hasSchedule, !leg.line.isCustom,
+                       let arrival = PlatformArrival.resolve(stationID: leg.toStation.id, boardingID: leg.fromStation.id,
+                                                             service: leg.service, day: candidate.serviceDay) {
+                        PlatformDirections(arrival: arrival, compact: true)
+                    }
                 } else {
                     transferSummary(candidate)
                 }
@@ -644,6 +649,11 @@ struct JourneyPlannerSection: View {
                             .scaledFont(size: 12, weight: .semibold)
                             .foregroundColor(Color(.tertiaryLabel))
                     }
+                }
+                if candidate.hasSchedule, !leg.line.isCustom,
+                   let arrival = PlatformArrival.resolve(stationID: leg.toStation.id, boardingID: leg.fromStation.id,
+                                                         service: leg.service, day: candidate.serviceDay) {
+                    PlatformDirections(arrival: arrival, compact: true)
                 }
             }
         }

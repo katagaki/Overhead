@@ -194,9 +194,16 @@ struct WatchLiveActivityView: View {
                 LCDStationNumberBadge(code: headlineCode, color: headlineColor, dimension: 26)
             }
             VStack(alignment: .leading, spacing: 0) {
-                Text(isStale ? "LiveActivity.UpdatesPaused" : dwellingIndex != nil ? "Label.NowAt" : "Label.Next")
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundColor(.white.opacity(0.65))
+                HStack(spacing: 4) {
+                    Text(isStale ? "LiveActivity.UpdatesPaused" : dwellingIndex != nil ? "Label.NowAt" : "Label.Next")
+                    if !isStale, dwellingIndex == nil, let hint = state.platformHint, !hint.isEmpty {
+                        Text(verbatim: hint)
+                    }
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .font(.system(size: 9, weight: .bold))
+                .foregroundColor(.white.opacity(0.65))
                 Text(headlineName)
                     .font(.system(size: 17, weight: .bold))
                     .foregroundColor(.white)
@@ -313,6 +320,21 @@ struct IslandCornerTime: View {
 
 // MARK: - Expanded Island View
 
+private struct NextStationSubtitle: View {
+    let state: TrainJourneyAttributes.ContentState
+
+    var body: some View {
+        if let hint = state.platformHint, !hint.isEmpty {
+            ViewThatFits(in: .horizontal) {
+                Text(verbatim: state.nextStationNameEn + " · " + hint).fixedSize()
+                Text(verbatim: hint)
+            }
+        } else {
+            Text(verbatim: state.nextStationNameEn)
+        }
+    }
+}
+
 struct ExpandedIslandView: View {
     let attributes: TrainJourneyAttributes
     let state: TrainJourneyAttributes.ContentState
@@ -350,7 +372,7 @@ struct ExpandedIslandView: View {
                         .foregroundColor(.secondary)
                         .lineLimit(1)
                 } else {
-                    Text(state.nextStationNameEn)
+                    NextStationSubtitle(state: state)
                         .font(.system(size: 8))
                         .foregroundColor(.secondary)
                         .lineLimit(1)
@@ -417,7 +439,7 @@ struct LockScreenLiveActivityView: View {
                             .foregroundColor(.white.opacity(0.65))
                             .lineLimit(1)
                     } else {
-                        Text(state.nextStationNameEn)
+                        NextStationSubtitle(state: state)
                             .font(.system(size: 9))
                             .foregroundColor(.white.opacity(0.65))
                             .lineLimit(1)
