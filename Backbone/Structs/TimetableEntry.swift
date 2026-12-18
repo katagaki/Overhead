@@ -9,8 +9,12 @@ public struct TimetableEntry: Identifiable, Codable {
     /// Explicit information for this arrival, including turnbacks without a departure.
     public let arrivalDoorSide: PlatformGuide.DoorSide?
 
+    /// Cars departing this stop. The incoming train may still have a different length.
+    public let departureCarCount: Int?
+
     public init(id: String, stationId: String, arrivalTime: String?, departureTime: String?,
-                arrivalDoorSide: PlatformGuide.DoorSide? = nil) {
+                arrivalDoorSide: PlatformGuide.DoorSide? = nil, departureCarCount: Int? = nil) {
+        self.departureCarCount = departureCarCount
         self.arrivalDoorSide = arrivalDoorSide
         self.id = id
         self.stationId = stationId

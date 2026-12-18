@@ -327,6 +327,8 @@ public struct ScheduleRevision: Codable, Hashable {
     /// Station ID and track separated by |. @A/@D share a layout by direction, * across the station.
     public var platformGuides: [String: PlatformGuide]? = nil
     public var runPlatforms: [String: [String: String]]? = nil
+    /// Same keys as exactStationTimes. One count per run or per interstation segment.
+    public var runCarCounts: [String: [Int]]? = nil
 
     /// `validFrom` as a JST day number (yyyyMMdd), or nil if unparseable.
     public var validFromDayKey: Int? {
@@ -380,6 +382,8 @@ public struct StaticTrainLine: Codable, Hashable {
     /// train is listed, and a train missing from the list has no answer rather
     /// than a coin-flip one.
     public var runPlatforms: [String: [String: String]]? = nil
+    /// Same keys as exactStationTimes. One count per run or per interstation segment.
+    public var runCarCounts: [String: [Int]]? = nil
     /// Announced 改正 not yet in force; see `ScheduleRevision`. Resolved for the
     /// current service day by `StaticTrainData`, so consumers never see these.
     /// Optional, not a defaulted array: the synthesized decoder ignores property
@@ -466,6 +470,10 @@ public struct StaticTrainLine: Codable, Hashable {
             if let v = rev.stopPatterns { line.stopPatterns = v }
             if let v = rev.platforms { line.platforms = v }
             if let v = rev.platformGuides { line.platformGuides = v }
+            if rev.timetableRuns != nil || rev.exactStationTimes != nil || rev.directions != nil {
+                line.runCarCounts = nil
+            }
+            if let v = rev.runCarCounts { line.runCarCounts = v }
             if let v = rev.runPlatforms { line.runPlatforms = v }
         }
         return line
@@ -1883,6 +1891,12 @@ public enum StaticTimetableGenerator {
         }
     }
 
+    private static func cars(_ counts: [Int]?, offset: Int, segments: Int) -> Int? {
+        guard let counts, offset < segments, counts.count == 1 || counts.count == segments else { return nil }
+        let count = counts[counts.count == 1 ? 0 : offset]
+        return (1...32).contains(count) ? count : nil
+    }
+
     private static func timetableServices(line: StaticTrainLine, runs: [TimetableRun]) -> [TrainService] {
         let n = line.stations.count
         func absIndex(_ start: Int, _ k: Int, ascending: Bool) -> Int? {
@@ -1891,10 +1905,11 @@ public enum StaticTimetableGenerator {
             return (raw >= 0 && raw < n) ? raw : nil
         }
         return runs.compactMap { run in
-            guard let first = run.stops.first else { return nil }
+            guard let first = run.stops.first, line.stations.indices.contains(run.startIndex) else { return nil }
             let lastIdx = run.stops.count - 1
             guard let destAbs = absIndex(run.startIndex, lastIdx, ascending: run.ascending) else { return nil }
             let serviceId = "\(line.id).\(run.ascending ? "A" : "D").tt.\(run.startIndex).\(timeString(first))"
+            let counts = line.runCarCounts?["\(run.calendar.rawValue)|\(run.ascending ? "A" : "D")|\(line.stations[run.startIndex].id)|\(timeString(first))"]
             let entries = run.stops.indices.compactMap { k -> TimetableEntry? in
                 let m = run.stops[k]
                 guard m >= 0 else { return nil }   // train passes this station
@@ -1904,7 +1919,8 @@ public enum StaticTimetableGenerator {
                     id: "\(serviceId)_\(k)",
                     stationId: line.stations[abs].id,
                     arrivalTime: k == 0 ? nil : time,
-                    departureTime: (k == lastIdx && run.terminates) ? nil : time
+                    departureTime: (k == lastIdx && run.terminates) ? nil : time,
+                    departureCarCount: cars(counts, offset: k, segments: lastIdx)
                 )
             }
             guard entries.count >= 2 else { return nil }
@@ -1998,6 +2014,7 @@ public enum StaticTimetableGenerator {
             guard let origin = parseMinutes(run.departure) else { return nil }
             let exactKey = "\(calendar.rawValue)|\(direction.isAscending ? "A" : "D")|\(stations[startIndex].id)|\(run.departure)"
             let exactTimes = line.exactStationTimes?[exactKey]
+            let counts = line.runCarCounts?[exactKey]
             let endIndex: Int
             if let exactTimes {
                 endIndex = min(startIndex + exactTimes.count - 1, stations.count - 1)
@@ -2024,7 +2041,8 @@ public enum StaticTimetableGenerator {
                         id: "\(serviceId)_\(i)",
                         stationId: stations[i].id,
                         arrivalTime: i == startIndex ? nil : time,
-                        departureTime: i == endIndex ? nil : time
+                        departureTime: i == endIndex ? nil : time,
+                        departureCarCount: cars(counts, offset: i - startIndex, segments: endIndex - startIndex)
                     )
                 }
                 if let stopSet, i != startIndex, i != endIndex, !stopSet.contains(absI) {

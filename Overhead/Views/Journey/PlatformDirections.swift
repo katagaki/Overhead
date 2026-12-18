@@ -10,6 +10,7 @@ extension PlatformArrival {
     var arrivalLabel: String {
         var parts: [String] = []
         if let track { parts.append(String(localized: "Journey.Platform \(track)")) }
+        if let scheduledCars { parts.append(String(localized: "Platform.Cars \(scheduledCars)")) }
         if let doorLabel { parts.append(doorLabel) }
         return parts.joined(separator: " · ")
     }

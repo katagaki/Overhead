@@ -150,7 +150,8 @@ public struct Journey: Identifiable, Codable {
             if departure != nil {
                 // Arrival and its door side belonged to the other train.
                 calls[0] = TimetableEntry(id: entries[first].id, stationId: stops[0].id,
-                                          arrivalTime: nil, departureTime: entries[first].departureTime)
+                                          arrivalTime: nil, departureTime: entries[first].departureTime,
+                                          departureCarCount: entries[first].departureCarCount)
             }
         } else if hasSchedule {
             return nil
@@ -302,6 +303,18 @@ public struct Journey: Identifiable, Codable {
         let lower = boarding.map { index > 0 ? $0 + 1 : $0 } ?? 0
         guard let start = timetable[lower...].firstIndex(where: { $0.stationId == station.id }) else { return [] }
         return timetable[start...]
+    }
+
+    /// Use the departing formation at a dwell and the arriving formation in motion.
+    public func scheduledCarCount(at state: TrainPositionState) -> Int? {
+        guard hasSchedule, !line.isCustom else { return nil }
+        let calls = upcomingTimetable(from: state)
+        guard let next = calls.first else { return nil }
+        if state.currentStationIndex != nil, next.stationId != alightingStationId {
+            return next.departureCarCount
+        }
+        guard calls.startIndex > 0 else { return next.departureCarCount }
+        return service.timetable[calls.startIndex - 1].departureCarCount
     }
 
     /// The Main Line feed also carries Skyliners. Their next call after

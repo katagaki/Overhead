@@ -62,7 +62,8 @@ public struct TrainService: Identifiable, Codable {
                     stationId: last.stationId,
                     arrivalTime: last.arrivalTime ?? last.departureTime,
                     departureTime: joining.departureTime ?? joining.arrivalTime,
-                    arrivalDoorSide: last.arrivalDoorSide
+                    arrivalDoorSide: last.arrivalDoorSide,
+                    departureCarCount: joining.departureCarCount
                 )
                 timetable = timetable.dropFirst()
             }

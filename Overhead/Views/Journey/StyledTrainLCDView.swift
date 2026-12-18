@@ -104,9 +104,14 @@ struct LCDBezel: ViewModifier {
     }
 }
 
-/// The formation depicted by the chosen screen, not a live consist report.
+/// Scheduled lengths take precedence over the simulated screen defaults.
 extension TrainLCDStyle {
     func carCount(journey: Journey, state: TrainPositionState) -> Int? {
+        guard let simulated = simulatedCount(journey: journey, state: state) else { return nil }
+        return journey.scheduledCarCount(at: state) ?? simulated
+    }
+
+    private func simulatedCount(journey: Journey, state: TrainPositionState) -> Int? {
         switch self {
         case .keihinTohoku, .keihinTohokuNumbered:
             return !journey.line.isCustom && journey.service.usesYokohamaFormation ? 8 : 10
@@ -114,7 +119,8 @@ extension TrainLCDStyle {
         case .neon, .galaxy:
             // Use the line's formation when its guides agree. Otherwise simulate ten cars.
             if !journey.line.isCustom,
-               let guides = StaticTrainData.line(withId: journey.line.id, on: journey.serviceDay.midday)?.platformGuides,
+               let line = StaticTrainData.line(withId: journey.line.id, on: journey.serviceDay.midday),
+               line.runCarCounts == nil, let guides = line.platformGuides,
                let count = guides.values.first?.cars, count > 0,
                guides.values.allSatisfy({ $0.cars == count }) {
                 return count

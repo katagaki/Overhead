@@ -1029,7 +1029,8 @@ final class JourneyViewModel: ObservableObject {
                         id: prev.id,
                         stationId: prev.stationId,
                         arrivalTime: prev.arrivalTime ?? prev.departureTime,
-                        departureTime: depTime
+                        departureTime: depTime,
+                        departureCarCount: entryByStationId[station.id]?.departureCarCount
                     ))
                     continue
                 }
@@ -1040,7 +1041,8 @@ final class JourneyViewModel: ObservableObject {
                     id: "composite_\(compositeId)_\(entries.count)",
                     stationId: station.id,
                     arrivalTime: entry.arrivalTime,
-                    departureTime: entry.departureTime
+                    departureTime: entry.departureTime,
+                    departureCarCount: entry.departureCarCount
                 ))
             }
         }

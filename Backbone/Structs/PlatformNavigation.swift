@@ -5,6 +5,7 @@ public struct PlatformArrival {
     public let track: String?
     public let side: PlatformGuide.DoorSide?
     public let guide: PlatformGuide?
+    public let scheduledCars: Int?
 
     public static func resolve(stationID: String, boardingID: String, service: TrainService,
                                day: ServiceDay) -> Self? {
@@ -20,11 +21,13 @@ extension StaticTrainLine {
         guard let origin = calls.firstIndex(where: { $0.stationId == boardingID }),
               let i = calls[(origin + 1)...].firstIndex(where: { $0.stationId == stationID }) else { return nil }
         let call = calls[i]
+        let arrivingCars = calls[i - 1].departureCarCount
         // A departure board describes the arrival only for a continuing train.
         guard let direction = ascends(from: calls[i - 1].stationId, to: stationID),
               i + 1 < calls.count, let time = call.departureTime,
               ascends(from: stationID, to: calls[i + 1].stationId) == direction else {
-            return call.arrivalDoorSide.map { PlatformArrival(track: nil, side: $0, guide: nil) }
+            guard arrivingCars != nil || call.arrivalDoorSide != nil else { return nil }
+            return PlatformArrival(track: nil, side: call.arrivalDoorSide, guide: nil, scheduledCars: arrivingCars)
         }
         let number = platform(atStationId: stationID, ascending: direction, departure: time, calendar: calendar)
         let track = number.flatMap { !$0.isEmpty && $0.allSatisfy(\.isNumber) ? $0 : nil }
@@ -38,13 +41,13 @@ extension StaticTrainLine {
         case "Railway:Odakyu.Odawara": cars = service.isOdakyuChiyodaCommuter ? 10 : nil
         default: cars = nil
         }
-        let guide = cars.flatMap {
+        let guide = (arrivingCars ?? cars).flatMap {
             platformGuide(atStationId: stationID, ascending: direction, cars: $0,
                           departure: time, calendar: calendar, service: service)
         }
-        guard track != nil || side != nil || guide?.access.isEmpty == false ||
+        guard arrivingCars != nil || track != nil || side != nil || guide?.access.isEmpty == false ||
               guide?.gates.contains(where: { $0.position != nil }) == true else { return nil }
-        return PlatformArrival(track: track, side: side, guide: guide)
+        return PlatformArrival(track: track, side: side, guide: guide, scheduledCars: arrivingCars)
     }
 }
 
