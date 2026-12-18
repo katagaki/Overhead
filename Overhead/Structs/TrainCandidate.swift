@@ -11,6 +11,12 @@ nonisolated struct CandidateLeg {
     let departureSeconds: Int   // seconds since service-day midnight (may exceed 24h)
     let arrivalSeconds: Int
 
+    var throughLine: TrainLine? = nil
+
+    // A replanned leg can share the merged service of the original trip.
+    var originalDeparture: Journey.TransferDeparture? = nil
+    var originalService: TrainService? = nil
+
     /// 当駅始発 — the train starts its run at this leg's boarding station.
     var startsHere: Bool {
         service.originatesAtStart && service.timetable.first?.stationId == fromStation.id

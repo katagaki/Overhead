@@ -24,4 +24,19 @@ enum LineStore {
         failuresLock.unlock()
         return lines
     }
+
+    /// A matching checksum establishes which file arrived. Decode it before
+    /// replacing a working timetable, including its platform guides.
+    static func install(_ data: Data, expectedID: String, in directory: URL) throws -> [StaticTrainLine] {
+        let folder = directory.lastPathComponent
+        guard let lines = try? JSONDecoder().decode([StaticTrainLine].self, from: data),
+              lines.contains(where: { $0.id == expectedID }) else {
+            throw LineDataError.invalidLine(folder)
+        }
+        try data.write(to: directory.appendingPathComponent("Line.json"), options: .atomic)
+        failuresLock.lock()
+        failures.remove(folder)
+        failuresLock.unlock()
+        return lines
+    }
 }

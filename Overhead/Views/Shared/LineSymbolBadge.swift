@@ -11,13 +11,14 @@ struct LineSymbolBadge: View {
     var styleOverride: String? = nil
     /// Skips symbol resolution and picks up per-line colour overrides.
     var lineId: String? = nil
+    var symbolScale: CGSize = CGSize(width: 1, height: 1)
 
     var body: some View {
         let resolved = BadgeResolution(symbol: symbol, color: color,
                                        styleOverride: styleOverride, lineId: lineId)
         if let spec = BadgeStyles.spec(resolved.styleId) {
             LineBadge(symbol: symbol, color: color, dimension: dimension,
-                      spec: spec, overrides: resolved.overrides)
+                      spec: spec, overrides: resolved.overrides, symbolScale: symbolScale)
         }
     }
 }

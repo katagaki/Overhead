@@ -22,6 +22,7 @@ struct TrainJourneyAttributes: ActivityAttributes {
         var departureTimestamp: Double
         var segmentStartTimestamp: Double
         var nextStationArrivalTimestamp: Double
+        var platformHint: String? = nil
 
         var status: TrainPositionState.Status {
             TrainPositionState.Status(rawValue: statusRaw) ?? .onTime
@@ -122,6 +123,7 @@ final class LiveActivityManager {
     // Scheduled time per station (aligned with stationNames); drives the per-segment countdown.
     private var stationTimes: [Date] = []
     private var stationCount = 0
+    private var activeJourney: Journey?
     // Last pushed state with progress snapped to stations; the bar itself is timer-driven.
     private var lastSentKey: TrainJourneyAttributes.ContentState?
 
@@ -177,6 +179,7 @@ final class LiveActivityManager {
         lastDelayFetchTime = Date()
         (scheduledDeparture, scheduledArrival) = journey.scheduledTimes
         stationTimes = journey.scheduledStationTimes
+        activeJourney = journey
         stationCount = stations.count
 
         let attributes = TrainJourneyAttributes(
@@ -272,6 +275,7 @@ final class LiveActivityManager {
         currentActivity = nil
         scheduledDeparture = nil
         scheduledArrival = nil
+        activeJourney = nil
         stationTimes = []
         stationCount = 0
         lastSentKey = nil
@@ -281,6 +285,19 @@ final class LiveActivityManager {
     /// The widget runs on the system clock, not the rail clock.
     private static func timestamp(_ date: Date) -> TimeInterval {
         RailClock.real(date).timeIntervalSince1970
+    }
+
+    private func platformHint(_ state: TrainPositionState) -> String? {
+        guard let journey = activeJourney, state.status != .arrived else { return nil }
+        let path = journey.journeyStations
+        let index = state.segmentTo
+        guard path.indices.contains(index), path[index].name == state.nextStationName else { return nil }
+        let id = path[index].id
+        let leg = journey.displayLegIndex(at: state)
+        if index == 0 {
+            return journey.boardingTrack(leg: leg).map { String(localized: "Journey.Platform \($0)") }
+        }
+        return journey.platformArrival(at: id, leg: leg)?.arrivalLabel
     }
 
     private func contentState(from state: TrainPositionState) -> TrainJourneyAttributes.ContentState {
@@ -309,7 +326,8 @@ final class LiveActivityManager {
             lastRefreshTimestamp: lastDelayFetchTime.timeIntervalSince1970,
             departureTimestamp: Self.timestamp(departure),
             segmentStartTimestamp: Self.timestamp(segmentStart),
-            nextStationArrivalTimestamp: Self.timestamp(nextArrival)
+            nextStationArrivalTimestamp: Self.timestamp(nextArrival),
+            platformHint: platformHint(state)
         )
     }
 

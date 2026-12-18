@@ -375,6 +375,11 @@ struct JourneyPlannerSection: View {
 
                 if candidate.legs.count == 1, let leg = candidate.legs.first, !walksToOtherStation(candidate) {
                     singleLegSummary(candidate: candidate, leg: leg)
+                    if candidate.hasSchedule, !leg.line.isCustom,
+                       let arrival = PlatformArrival.resolve(stationID: leg.toStation.id, boardingID: leg.fromStation.id,
+                                                             service: leg.service, day: candidate.serviceDay) {
+                        PlatformDirections(arrival: arrival, compact: true)
+                    }
                 } else {
                     transferSummary(candidate)
                 }
@@ -645,6 +650,11 @@ struct JourneyPlannerSection: View {
                             .foregroundColor(Color(.tertiaryLabel))
                     }
                 }
+                if candidate.hasSchedule, !leg.line.isCustom,
+                   let arrival = PlatformArrival.resolve(stationID: leg.toStation.id, boardingID: leg.fromStation.id,
+                                                         service: leg.service, day: candidate.serviceDay) {
+                    PlatformDirections(arrival: arrival, compact: true)
+                }
             }
         }
     }
@@ -663,11 +673,10 @@ struct JourneyPlannerSection: View {
         return max(0, minutes)
     }
 
-    /// 番線 the first leg boards at. Absent for most stations, and for every
-    /// station where the platform depends on which train turns up.
+    /// Resolve the first boarding track using the scheduled departure and service day.
     private func boardingPlatform(for leg: CandidateLeg?, on day: ServiceDay) -> String? {
         guard let leg,
-              let line = StaticTrainData.line(containingStationId: leg.fromStation.id),
+              let line = StaticTrainData.line(containingStationId: leg.fromStation.id, on: day.midday),
               let index = leg.service.timetable.firstIndex(where: { $0.stationId == leg.fromStation.id }),
               index + 1 < leg.service.timetable.count
         else { return nil }

@@ -89,6 +89,10 @@ struct LCDLineSymbolBadge: View {
             squareBadge(cornerRadius: 5.5, borderWidth: 2.6)
         case "TR":
             circleBadge(ringWidth: 2.9, textColor: .black, hind: false, condensed: true)
+        case "KK" where color.isGreenDominant:
+            KonanBadge(plate: .konan, symbol: symbol, side: 24)
+        case "KW":
+            KonanBadge(plate: .konanOwani, symbol: symbol, side: 24)
         case "KK":
             circleBadge(ringWidth: 2.0, textColor: Self.keikyuLetterBlue, hind: true,
                         ringColor: Self.keikyuRingBlue)
@@ -487,6 +491,9 @@ struct LCDStationNumberBadge: View {
             filledSquareBadge(prefix: prefix, number: number)
         } else if prefix == "MM" {
             minatomiraiBadge(prefix: prefix, number: number)
+        } else if prefix == "KW" || (prefix == "KK" && color.isGreenDominant) {
+            KonanBadge(plate: prefix == "KW" ? .konanOwani : .konan,
+                       symbol: prefix, number: number, side: dimension)
         } else if prefix == "KK" {
             keikyuBadge(prefix: prefix, number: number)
         } else if Self.keioPrefixes.contains(prefix) {

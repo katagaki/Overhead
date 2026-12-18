@@ -117,14 +117,17 @@ public struct LineBadge: View {
     var dimension: CGFloat = 32
     let spec: BadgeStyleSpec
     var overrides: [String: String]? = nil
+    let symbolScale: CGSize
 
     public init(symbol: String, color: Color, dimension: CGFloat = 32,
-                spec: BadgeStyleSpec, overrides: [String: String]? = nil) {
+                spec: BadgeStyleSpec, overrides: [String: String]? = nil,
+                symbolScale: CGSize = CGSize(width: 1, height: 1)) {
         self.symbol = symbol
         self.color = color
         self.dimension = dimension
         self.spec = spec
         self.overrides = overrides
+        self.symbolScale = symbolScale
     }
 
     private var f: CGFloat { dimension / 32 }
@@ -134,7 +137,9 @@ public struct LineBadge: View {
 
     public var body: some View {
         let face = spec.line
-        if face.renderer == "seibuTrainLogo" {
+        if let plate = face.renderer.flatMap(KonanPlate.init(rawValue:)) {
+            KonanBadge(plate: plate, symbol: symbol, side: dimension, symbolScale: symbolScale)
+        } else if face.renderer == "seibuTrainLogo" {
             SeibuTrainPlate(symbol: symbol, color: color, dimension: dimension)
         } else {
             content(face)
@@ -179,6 +184,7 @@ public struct LineBadge: View {
             .lineLimit(1)
             .minimumScaleFactor(face.minimumScaleFactor ?? 0.5)
             .foregroundColor(ColorToken.resolve(face.color, line: color, palette: palette) ?? .black)
+            .scaleEffect(symbolScale)
             .offset(x: (face.glyphOffsetX?[symbol] ?? 0) * f,
                     y: nudge + (face.offsetY ?? 0) * f + (face.glyphOffsetY?[symbol] ?? 0) * f)
             .padding(.horizontal, (face.insetH ?? 0) * f)
@@ -233,6 +239,15 @@ public struct StationBadge: View {
         let face = spec.station ?? StationFace()
         let (prefix, number) = parsed
 
+        if let plate = face.renderer.flatMap(KonanPlate.init(rawValue:)) {
+            KonanBadge(plate: plate, symbol: prefix, number: number, side: side)
+                .opacity(opacity)
+        } else {
+            standardBadge(face, prefix: prefix, number: number)
+        }
+    }
+
+    private func standardBadge(_ face: StationFace, prefix: String, number: String) -> some View {
         stack(face, prefix: prefix, number: number)
             .lineLimit(1)
             .minimumScaleFactor(face.minimumScaleFactor ?? 0.6)

@@ -121,7 +121,7 @@ extension JourneyStatusEntity {
         }.map { $0 + 1 }
         for index in boardingIndices where index >= current && index + 1 < stations.count {
             let station = stations[index]
-            guard let line = StaticTrainData.line(containingStationId: station.id) else { continue }
+            guard let line = StaticTrainData.line(containingStationId: station.id, on: times[index]) else { continue }
             return line.boardingPlatform(atStationId: station.id,
                                          nextStationId: stations[index + 1].id,
                                          departureAt: times[index])

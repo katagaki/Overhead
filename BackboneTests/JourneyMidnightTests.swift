@@ -18,6 +18,36 @@ struct JourneyMidnightTests {
         )
     }
 
+    @Test(arguments: ["00:15", "24:15"])
+    func doorNoticeAfterMidnight(time: String) {
+        let day = ServiceDay(year: 2026, month: 11, day: 20)
+        let line = Fixtures.line().trainLine
+        let stops = line.stations
+        let calls = [
+            TimetableEntry(id: "start", stationId: stops[0].id, arrivalTime: nil, departureTime: "23:55"),
+            TimetableEntry(id: "end", stationId: stops[1].id, arrivalTime: time, departureTime: nil)
+        ]
+        let train = TrainService(id: "last", lineId: line.id, trainType: .local, direction: .outbound,
+                                 timetable: calls, destinationStationId: stops[1].id)
+        let journey = Journey(id: UUID(), service: train, line: line, boardingStationId: stops[0].id,
+                              alightingStationId: stops[1].id, startedAt: day.midday, serviceDay: day)
+        let arrival = Fixtures.jst(2026, 11, 21, 0, 15)
+        #expect(journey.scheduledTimes.arrival == arrival)
+        let state = TrainPositionState(progress: 0.99, segmentFrom: 0, segmentTo: 1, segmentProgress: 0.99,
+                                       currentStationIndex: nil, nextStationName: "", nextStationNameEn: "",
+                                       delayMinutes: 0, estimatedArrival: arrival, status: .onTime, trackingModeRaw: "Timetable")
+        for offset in [-9.0, -8, -4, 0] {
+            let notice = journey.imminentArrival(from: state, at: arrival.addingTimeInterval(offset), within: 8)
+            #expect(notice?.id == ((-8.0..<0).contains(offset) ? "end" : nil))
+        }
+    }
+
+    @Test func departureRolloverUsesServiceDayBoundary() {
+        let stop = TimetableEntry(id: "call", stationId: "station", arrivalTime: "03:59", departureTime: "04:00")
+        #expect(stop.arrivalSeconds() == 27 * 3600 + 59 * 60)
+        #expect(stop.departureSeconds() == 4 * 3600)
+    }
+
     @Test func generatedTimesRunPastTwentyFour() throws {
         let journey = try lastTrainJourney(on: ServiceDay(year: 2026, month: 11, day: 20), calendar: .weekday)
         #expect(journey.journeyTimetable.map { $0.arrivalTime ?? $0.departureTime } == ["23:55", "24:05", "24:15"])

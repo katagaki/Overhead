@@ -51,7 +51,7 @@ struct JourneyPageView: View {
                 .disabled(session.positionState == nil)
             }
             .sheet(isPresented: $showingStylePicker) {
-                LCDStylePickerSheet(styleRaw: $lcdStyleRaw)
+                LCDStylePickerSheet(styleRaw: $lcdStyleRaw, session: session)
                     .navigationTransition(.zoom(sourceID: Self.styleTransitionID, in: styleZoom))
             }
             .sheet(item: $shareImage) { shareable in

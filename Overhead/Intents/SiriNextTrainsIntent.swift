@@ -70,7 +70,7 @@ struct GetNextTrainsIntent {
             if let lineId = line?.id, !leg.line.id.split(separator: "+").contains(Substring(lineId)) { continue }
             guard seen.insert("\(leg.service.id)|\(leg.departureSeconds)").inserted else { continue }
             let departure = candidate.serviceDay.date(atRailSeconds: leg.departureSeconds)
-            let staticLine = StaticTrainData.line(containingStationId: leg.fromStation.id)
+            let staticLine = StaticTrainData.line(containingStationId: leg.fromStation.id, on: candidate.serviceDay.midday)
             let timetable = leg.service.timetable
             let next = timetable.firstIndex { $0.stationId == leg.fromStation.id }
                 .flatMap { timetable.indices.contains($0 + 1) ? timetable[$0 + 1].stationId : nil }

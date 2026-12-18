@@ -71,3 +71,32 @@ public struct TrainLine: Identifiable, Codable, Hashable {
         }
     }
 }
+
+extension TrainLine {
+    /// Follow the exact runs chosen by the router. Endpoint lookup alone
+    /// can't distinguish parallel branches or resolve long through trains.
+    public static func throughRoute(_ sections: [(StaticTrainLine, TrainService)]) -> TrainLine? {
+        guard let (origin, _) = sections.first else { return nil }
+        var stations: [Station] = []
+        var name = origin.name
+        for (line, run) in sections {
+            guard line.id == run.lineId,
+                  let start = line.stations.firstIndex(where: { $0.id == run.timetable.first?.stationId }),
+                  let end = line.stations.firstIndex(where: { $0.id == run.timetable.last?.stationId }),
+                  start != end else { return nil }
+            let path = stride(from: start, through: end, by: start < end ? 1 : -1).map { line.stations[$0] }
+            if let junction = stations.last {
+                // TrainService.joining keeps the arriving station's ID.
+                guard junction.name == path[0].name else { return nil }
+                stations.append(contentsOf: path.dropFirst())
+                name = .joined(name, line.name, separator: "〜", englishSeparator: " – ")
+            } else {
+                stations = path
+            }
+        }
+        return TrainLine(id: sections.map { $0.0.id }.joined(separator: "+"),
+                         name: name.ja, nameEn: name.en, nameKo: name.ko,
+                         nameZhHans: name.zhHans, nameZhHant: name.zhHant,
+                         operatorId: origin.operatorId, stations: stations, colorHex: origin.colorHex)
+    }
+}

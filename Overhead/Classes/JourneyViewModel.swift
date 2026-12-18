@@ -538,7 +538,8 @@ final class JourneyViewModel: ObservableObject {
                     fromStation: route.fromStation,
                     toStation: route.toStation,
                     departureSeconds: ride.departure,
-                    arrivalSeconds: ride.arrival
+                    arrivalSeconds: ride.arrival,
+                    throughLine: route.isThrough ? line : nil
                 )
                 candidates.append(TrainCandidate(
                     id: "\(ride.service.id)|\(route.id)",
@@ -843,41 +844,47 @@ final class JourneyViewModel: ObservableObject {
     /// A router itinerary as a candidate, with each leg's real service behind it.
     nonisolated private func candidate(for itinerary: TransitRouter.Itinerary, day: ServiceDay) -> TrainCandidate? {
         var legs: [CandidateLeg] = []
-        var through: StaticTrainData.ResolvedJourneyLine?
+        var through: TrainLine?
         for routed in itinerary.legs {
             guard let first = routed.rides.first,
                   let boardingLine = StaticTrainData.line(withId: first.lineId),
                   let fromStation = boardingLine.stations.first(where: { $0.id == routed.fromStationId })
             else { return nil }
 
-            var runs: [TrainService] = []
+            var sections: [(StaticTrainLine, TrainService)] = []
             for ride in routed.rides {
                 // The router's services come from the searched day's network.
                 guard let line = StaticTrainData.line(withId: ride.lineId, on: day.midday),
                       let run = services(on: line, day: day).first(where: { $0.id == ride.serviceId })
                 else { return nil }
-                runs.append(run)
+                sections.append((line, run))
             }
 
+            let runs = sections.map { $0.1 }
+            var throughLine: TrainLine?
             let service: TrainService
             let toStation: Station
             if routed.rides.allSatisfy({ $0.lineId == first.lineId }) {
                 guard let station = boardingLine.stations.first(where: { $0.id == routed.toStationId })
                 else { return nil }
                 toStation = station
-                service = runs.count == 1
-                    ? runs[0]
-                    : Self.joinedService(runs, lineId: boardingLine.id, direction: runs[0].direction)
+                guard let firstRun = runs.first else { return nil }
+                if runs.count == 1 {
+                    service = firstRun
+                } else {
+                    guard let joined = TrainService.joining(runs, lineId: boardingLine.id, direction: firstRun.direction) else { return nil }
+                    service = joined
+                }
             } else {
                 // 直通: the journey runs on the composite line the rides make up.
-                guard let resolved = StaticTrainData.resolveJourneyLine(
-                          lineId: first.lineId, fromStationId: routed.fromStationId, toStationId: routed.toStationId),
-                      resolved.isThrough,
-                      let station = resolved.staticLine.stations.first(where: { $0.id == routed.toStationId })
+                guard let route = TrainLine.throughRoute(sections),
+                      let station = route.stations.first(where: { $0.id == routed.toStationId }),
+                      let joined = TrainService.joining(runs, lineId: route.id, direction: .outbound)
                 else { return nil }
                 toStation = station
-                service = Self.joinedService(runs, lineId: resolved.staticLine.id, direction: .outbound)
-                if itinerary.legs.count == 1 { through = resolved }
+                service = joined
+                throughLine = route
+                if itinerary.legs.count == 1 { through = route }
             }
 
             legs.append(CandidateLeg(
@@ -886,12 +893,13 @@ final class JourneyViewModel: ObservableObject {
                 fromStation: fromStation,
                 toStation: toStation,
                 departureSeconds: routed.departure,
-                arrivalSeconds: routed.arrival
+                arrivalSeconds: routed.arrival,
+                throughLine: throughLine
             ))
         }
 
         guard let only = legs.first, legs.count == 1 else { return compositeCandidate(legs: legs) }
-        let journeyLine = through?.staticLine.trainLine ?? only.line
+        let journeyLine = through ?? only.line
         return TrainCandidate(
             id: "\(only.service.id)|\(journeyLine.id)|\(only.fromStation.id)|\(only.toStation.id)",
             legs: legs,
@@ -900,39 +908,6 @@ final class JourneyViewModel: ObservableObject {
             journeyService: only.service,
             fromStation: only.fromStation,
             toStation: only.toStation
-        )
-    }
-
-    /// One train across consecutive runs: a loop's next circuit, or the
-    /// partner line's run it carries on as. The joining stop keeps the
-    /// first run's station ID, as composite lines do.
-    nonisolated private static func joinedService(_ services: [TrainService], lineId: String,
-                                      direction: TrainService.Direction) -> TrainService {
-        var entries: [TimetableEntry] = []
-        for service in services {
-            var timetable = service.timetable[...]
-            if let last = entries.last, let joining = timetable.first {
-                entries[entries.count - 1] = TimetableEntry(
-                    id: last.id,
-                    stationId: last.stationId,
-                    arrivalTime: last.arrivalTime ?? last.departureTime,
-                    departureTime: joining.departureTime ?? joining.arrivalTime
-                )
-                timetable = timetable.dropFirst()
-            }
-            entries.append(contentsOf: timetable)
-        }
-        let first = services[0]
-        let last = services[services.count - 1]
-        return TrainService(
-            id: services.map(\.id).joined(separator: "+"),
-            lineId: lineId,
-            trainType: first.trainType,
-            direction: direction,
-            timetable: entries,
-            destinationStationId: entries.last?.stationId ?? last.destinationStationId,
-            originatesAtStart: first.originatesAtStart,
-            throughDestination: last.throughDestination
         )
     }
 
@@ -1024,9 +999,9 @@ final class JourneyViewModel: ObservableObject {
                 slice = fromIdx <= toIdx
                     ? Array(leg.line.stations[fromIdx...toIdx])
                     : Array(leg.line.stations[toIdx...fromIdx].reversed())
-            } else if let composite = StaticTrainData.resolveJourneyLine(
+            } else if let composite = leg.throughLine ?? StaticTrainData.resolveJourneyLine(
                           lineId: leg.line.id, fromStationId: leg.fromStation.id, toStationId: leg.toStation.id
-                      )?.staticLine,
+                      )?.staticLine.trainLine,
                       let fromIdx = composite.stations.firstIndex(where: { $0.id == leg.fromStation.id }),
                       let toIdx = composite.stations.firstIndex(where: { $0.id == leg.toStation.id }),
                       fromIdx < toIdx {
@@ -1054,7 +1029,8 @@ final class JourneyViewModel: ObservableObject {
                         id: prev.id,
                         stationId: prev.stationId,
                         arrivalTime: prev.arrivalTime ?? prev.departureTime,
-                        departureTime: depTime
+                        departureTime: depTime,
+                        departureCarCount: entryByStationId[station.id]?.departureCarCount
                     ))
                     continue
                 }
@@ -1065,7 +1041,8 @@ final class JourneyViewModel: ObservableObject {
                     id: "composite_\(compositeId)_\(entries.count)",
                     stationId: station.id,
                     arrivalTime: entry.arrivalTime,
-                    departureTime: entry.departureTime
+                    departureTime: entry.departureTime,
+                    departureCarCount: entry.departureCarCount
                 ))
             }
         }

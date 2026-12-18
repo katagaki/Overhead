@@ -66,17 +66,10 @@ struct MergedStationRow: View {
                 styleOverride: hit.line.badgeStyleId,
                 lineId: hit.line.id
             )
-        } else if !hit.line.lineSymbol.isEmpty {
-            LineSymbolBadge(
-                symbol: hit.line.lineSymbol,
-                color: hit.line.color,
-                styleOverride: hit.line.badgeStyleId,
-                lineId: hit.line.id
-            )
         } else {
-            RoundedRectangle(cornerRadius: 3)
-                .fill(hit.line.color)
-                .frame(width: 8, height: 32)
+            LineLeadingBadge(line: hit.line, dimension: StationNumberBadge.BadgeSize.compact.side)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(hit.line.localizedName))
         }
     }
 }

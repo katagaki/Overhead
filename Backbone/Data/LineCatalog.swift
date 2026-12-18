@@ -67,6 +67,14 @@ public struct CatalogSegment: Decodable, Identifiable, Hashable, Sendable {
 /// An operator's name, ordering, and search aliases. Data, so a new
 /// company needs no app release.
 public struct CatalogOperator: Decodable, Identifiable, Hashable, Sendable {
+    public let serviceRule: OperatorServiceRule?
+    public let supplementalServiceRule: OperatorServiceRule?
+
+    public func serviceRule(for lineID: String) -> OperatorServiceRule? {
+        [serviceRule, supplementalServiceRule].compactMap { $0 }.first {
+            $0.lineKeys == nil || $0.lineKeys?[lineID] != nil
+        }
+    }
     public let id: String
     /// Position among the operator sections.
     public let order: Int
@@ -86,7 +94,14 @@ public struct CatalogOperator: Decodable, Identifiable, Hashable, Sendable {
 }
 
 
+/// Annual passenger counts and estimates for ordering only.
+public struct CatalogRidership: Decodable, Sendable {
+    public let operators: [String: Int]
+    public let lines: [String: Int]
+}
+
 public struct LineCatalog: Decodable, Sendable {
+    public let ridership: CatalogRidership?
     public let schemaVersion: Int
     /// Release version, shown in the app.
     public let version: String
@@ -117,6 +132,7 @@ public struct LineCatalog: Decodable, Sendable {
         self.version = version
         self.styles = styles
         self.operatorIcons = []
+        self.ridership = nil
         self.lines = lines
         self.stations = stations
     }

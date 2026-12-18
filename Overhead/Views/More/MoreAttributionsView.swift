@@ -5,6 +5,16 @@ struct MoreAttributionsView: View {
         List {
             Section {
                 Text(verbatim: """
+                    Search rankings use Japan’s Ministry of Land, Infrastructure, Transport and Tourism FY2024 Railway Statistics and National Land Numerical Information station passenger data (S12, CC BY 4.0). Overhead estimates usage for services without separate counts using station traffic and train schedules. Ropeway figures come from Hakone Town and Tsukuba City.
+                    """)
+                Link("MLIT · 鉄道統計年報", destination: URL(string: "https://www.mlit.go.jp/tetudo/tetudo_tk1_000077.html")!)
+                Link("MLIT · 駅別乗降客数", destination: URL(string: "https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-S12-2024.html")!)
+                Link("CC BY 4.0", destination: URL(string: "https://creativecommons.org/licenses/by/4.0/")!)
+            } header: {
+                Text(verbatim: "Ridership")
+            }
+            Section {
+                Text(verbatim: """
                     Some train timetable data (including 当駅始発 originating-\
                     train times) is derived from the Public Transportation Open \
                     Data Center (公共交通オープンデータセンター).
@@ -15,6 +25,11 @@ struct MoreAttributionsView: View {
                     is processed by this app and is not guaranteed to be \
                     accurate or current; it does not represent the views of the \
                     operators or the ODPT center.
+
+                    When configured, the Ginza Line display uses Tokyo Metro \
+                    train status information from the Public Transportation \
+                    Open Data Center under the Public Transportation Open Data \
+                    Basic License. The app condenses service reports for display.
 
                     https://www.odpt.org
                     """)

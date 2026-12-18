@@ -19,6 +19,7 @@ struct VerticalLCDLine: View {
     let journey: Journey
     let state: TrainPositionState
     let lineColor: Color
+    var selectedCar: Int?
     /// Stops the rider can still act on; these rows become tappable.
     var selectableIndices: Set<Int> = []
     var onSelectStation: ((Int) -> Void)?
@@ -110,10 +111,14 @@ struct VerticalLCDLine: View {
         for (index, station) in stations.enumerated() where transferIds.contains(station.id) {
             keep.insert(index)
         }
-        // The LCD above already presents the upcoming station, so only a
-        // station the train is dwelling at pins itself open.
-        if let current = state.currentStationIndex {
-            keep.insert(current)
+        if let current = state.currentStationIndex { keep.insert(current) }
+        // Keep an approaching call visible when it has platform information.
+        if state.currentStationIndex == nil, stations.indices.contains(state.segmentTo),
+           let call = journey.scheduledCall(from: state.segmentTo),
+           let index = stations[state.segmentTo...].firstIndex(where: { $0.id == call.id }),
+           !keep.contains(index),
+           journey.platformArrival(at: call.id, leg: journey.displayLegIndex(at: state)) != nil {
+            keep.insert(index)
         }
 
         var items: [LineItem] = []
@@ -160,6 +165,7 @@ struct VerticalLCDLine: View {
         let isPast = frac <= state.progress + 0.005
         let isCurrent = state.currentStationIndex == index
         let isTransfer = transferIds.contains(station.id)
+        let leg = stations.prefix(index).filter { transferIds.contains($0.id) }.count
         let target = isTransfer && index < stations.count - 1
             ? transferTarget(at: station, nextStation: stations[index + 1])
             : nil
@@ -186,19 +192,29 @@ struct VerticalLCDLine: View {
             )
             .frame(width: 40, height: markerHeight, alignment: .center)
 
-            stationLabel(
-                station: station,
-                isPast: isPast,
-                isCurrent: isCurrent,
-                isTerminal: isTerminal,
-                isTransfer: isTransfer,
-                color: rowColor,
-                // Only where the rider boards: at a transfer the platform belongs
-                // to the boarding row below, and mid-journey they are already on.
-                platform: isFirst && !stations.isEmpty
-                    ? boardingPlatform(at: station, next: stations.count > 1 ? stations[1] : nil)
-                    : nil
-            )
+            VStack(alignment: .leading, spacing: 5) {
+                stationLabel(
+                    station: station,
+                    isPast: isPast,
+                    isCurrent: isCurrent,
+                    isTerminal: isTerminal,
+                    isTransfer: isTransfer,
+                    color: rowColor,
+                    // Only where the rider boards: at a transfer the platform belongs
+                    // to the boarding row below, and mid-journey they are already on.
+                    platform: isFirst && !stations.isEmpty
+                        ? journey.boardingTrack(leg: 0) ?? boardingPlatform(at: station, next: stations.count > 1 ? stations[1] : nil)
+                        : nil
+                )
+                if !isFirst, !isPast || isCurrent,
+                   isLast || isTransfer || isCurrent || journey.scheduledCall(from: state.segmentTo)?.id == station.id,
+                   let arrival = journey.platformArrival(at: station.id, leg: leg) {
+                    PlatformDirections(arrival: arrival,
+                                       car: leg == journey.displayLegIndex(at: state) ? selectedCar : nil,
+                                       compact: !isLast && !isTransfer)
+                        .padding(.leading, 8)
+                }
+            }
             .padding(.bottom, isLast || bottomSpan == markerHeight ? 0 : 14)
 
             Spacer()
@@ -213,15 +229,17 @@ struct VerticalLCDLine: View {
         .frame(minHeight: isLast ? 0 : bottomSpan, alignment: .top)
         .background(alignment: .topLeading) {
             if !isLast {
-                trackSegment(filled: isPast,
-                             fillFraction: target == nil ? segFrac : (isCurrent ? 1 : min(1, segFrac * 2)),
-                             dashed: isTransfer, color: segColor)
-                    // Overrun the next marker so rounded caps never notch at a seam,
-                    // except above a folded run, where the track stops short of its dots.
-                    .frame(width: trackWidth,
-                           height: bottomSpan + trackWidth - (dottedBelow && target == nil ? dotBreak : 0))
-                    .padding(.top, markerHeight / 2)
-                    .padding(.leading, timeColumnWidth + 20 - trackWidth / 2)
+                GeometryReader { bounds in
+                    trackSegment(filled: isPast,
+                                 fillFraction: target == nil ? segFrac : (isCurrent ? 1 : min(1, segFrac * 2)),
+                                 dashed: isTransfer, color: segColor)
+                        // Overrun the next marker so rounded caps never notch at a seam,
+                        // except above a folded run, where the track stops short of its dots.
+                        .frame(width: trackWidth,
+                               height: bounds.size.height + trackWidth - (dottedBelow && target == nil ? dotBreak : 0))
+                        .padding(.top, markerHeight / 2)
+                        .padding(.leading, timeColumnWidth + 20 - trackWidth / 2)
+                }
             }
         }
         .overlay(alignment: .topLeading) {
@@ -414,7 +432,12 @@ struct VerticalLCDLine: View {
     /// The same physical station on the line ridden after the transfer,
     /// resolved via the following station's line (e.g. 北千住 JJ05 → C18).
     private func transferTarget(at station: Station, nextStation: Station) -> (station: Station, line: TrainLine)? {
-        guard let nextLine = StaticTrainData.line(containingStationId: nextStation.id),
+        if let index = journey.transferStationIds.firstIndex(of: station.id),
+           let departures = journey.transferDepartures, departures.indices.contains(index),
+           let line = StaticTrainData.line(containingStationId: departures[index].station.id, on: journey.serviceDay.midday) {
+            return (departures[index].station, line.trainLine)
+        }
+        guard let nextLine = StaticTrainData.line(containingStationId: nextStation.id, on: journey.serviceDay.midday),
               let target = nextLine.stations.first(where: { StationLinks.isSamePlace($0, station) })
         else { return nil }
         return (target, nextLine.trainLine)
@@ -492,7 +515,8 @@ struct VerticalLCDLine: View {
                     .foregroundColor(isPast && !isCurrent ? .secondary : .primary)
                     .lineLimit(1)
 
-                if let platform = boardingPlatform(at: target.station, next: next) {
+                if let index = journey.transferStationIds.firstIndex(of: station.id),
+                   let platform = journey.boardingTrack(leg: index + 1) ?? boardingPlatform(at: target.station, next: next) {
                     platformLabel(platform, isPast: isPast && !isCurrent)
                 }
             }
@@ -600,7 +624,7 @@ struct VerticalLCDLine: View {
     /// depends on which train turns up, that is what picks it.
     private func boardingPlatform(at station: Station, next: Station?) -> String? {
         guard let next,
-              let line = StaticTrainData.line(containingStationId: station.id)
+              let line = StaticTrainData.line(containingStationId: station.id, on: journey.serviceDay.midday)
         else { return nil }
         let departure = journey.journeyTimetable
             .first { $0.stationId == station.id }?.departureTime

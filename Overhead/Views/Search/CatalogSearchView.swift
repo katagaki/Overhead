@@ -11,6 +11,8 @@ struct CatalogSearchView: View {
     let onOpen: (SearchDestination) -> Void
     let onRoute: (_ from: StationSearchHit, _ to: StationSearchHit) -> Void
 
+    @ScaledMetric(relativeTo: .subheadline) private var operatorWidth: CGFloat = 76
+    @State private var rowWidth: CGFloat = 0
     @FocusState private var isFieldFocused: Bool
     @State private var results = Results.empty
     @State private var pendingRouteDestination: StationSearchHit?
@@ -22,6 +24,7 @@ struct CatalogSearchView: View {
     private static let fieldHeight = TabBottomBarMetrics.itemHeight
 
     private struct Results {
+        var query = ""
         var operators: [OperatorSearchHit] = []
         var lines: [TrainLine] = []
         var stations: [StationSearchHit] = []
@@ -77,6 +80,7 @@ struct CatalogSearchView: View {
                     }
                 }
                 .pickerStyle(.segmented)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
             }
             .listRowBackground(Color.clear)
 
@@ -90,6 +94,12 @@ struct CatalogSearchView: View {
         .scrollContentBackground(.hidden)
         .contentMargins(.bottom, fieldClearance, for: .scrollContent)
         .scrollDismissesKeyboard(.interactively)
+        .overlay {
+            emptyState
+                .padding(.top, 52)
+                .padding(.bottom, fieldClearance)
+                .allowsHitTesting(false)
+        }
         .task(id: "\(query)|\(lines.count)") { await runSearch() }
         .task(id: lines.count) {
             nearbyProvider.refreshIfNeeded(lines: lines)
@@ -167,6 +177,7 @@ struct CatalogSearchView: View {
         let source = lines
         let computed = await Task.detached(priority: .userInitiated) {
             Results(
+                query: text,
                 operators: CatalogSearch.operators(in: source, query: text),
                 lines: CatalogSearch.lines(in: source, query: text),
                 stations: StationSearch.search(lines: source, query: text)
@@ -180,17 +191,15 @@ struct CatalogSearchView: View {
     private var browseContent: some View {
         switch scope {
         case .stations:
-            hintRow("Search.Hint.Stations")
+            EmptyView()
         case .lines:
             Section("Search.Section.Lines") {
-                ForEach(lines) { lineRow($0) }
+                ForEach(CatalogSearch.mostUsed(lines)) { lineRow($0) }
             }
             .listRowBackground(Color.clear)
         case .all, .operators:
             Section("Search.Section.Operators") {
-                ForEach(CatalogSearch.operators(in: lines, query: "")) { hit in
-                    operatorRow(hit)
-                }
+                operatorGrid(CatalogSearch.operators(in: lines, query: ""))
             }
             .listRowBackground(Color.clear)
         }
@@ -198,30 +207,26 @@ struct CatalogSearchView: View {
 
     @ViewBuilder
     private var resultsContent: some View {
-        if !hasResultsForSelectedScope {
-            hintRow("Search.NoResults")
-        } else {
-            if scope == .all || scope == .operators, !results.operators.isEmpty {
-                Section("Search.Section.Operators") {
-                    ForEach(limited(results.operators)) { operatorRow($0) }
-                    moreRow(results.operators.count, scope: .operators)
-                }
-                .listRowBackground(Color.clear)
+        if scope == .all || scope == .operators, !results.operators.isEmpty {
+            Section("Search.Section.Operators") {
+                operatorGrid(limited(results.operators))
+                moreRow(results.operators.count, scope: .operators)
             }
-            if scope == .all || scope == .lines, !results.lines.isEmpty {
-                Section("Search.Section.Lines") {
-                    ForEach(limited(results.lines)) { lineRow($0) }
-                    moreRow(results.lines.count, scope: .lines)
-                }
-                .listRowBackground(Color.clear)
+            .listRowBackground(Color.clear)
+        }
+        if scope == .all || scope == .lines, !results.lines.isEmpty {
+            Section("Search.Section.Lines") {
+                ForEach(limited(results.lines)) { lineRow($0) }
+                moreRow(results.lines.count, scope: .lines)
             }
-            if scope == .all || scope == .stations, !results.stations.isEmpty {
-                Section("Search.Section.Stations") {
-                    ForEach(limited(results.stations)) { stationRow($0) }
-                    moreRow(results.stations.count, scope: .stations)
-                }
-                .listRowBackground(Color.clear)
+            .listRowBackground(Color.clear)
+        }
+        if scope == .all || scope == .stations, !results.stations.isEmpty {
+            Section("Search.Section.Stations") {
+                ForEach(limited(results.stations)) { stationRow($0) }
+                moreRow(results.stations.count, scope: .stations)
             }
+            .listRowBackground(Color.clear)
         }
     }
 
@@ -248,25 +253,48 @@ struct CatalogSearchView: View {
         }
     }
 
-    private func operatorRow(_ hit: OperatorSearchHit) -> some View {
+    private func operatorGrid(_ hits: [OperatorSearchHit]) -> some View {
+        // Let List measure each row independently, including wrapped names.
+        let columns = max(1, Int((rowWidth + 8) / (max(72, operatorWidth) + 8)))
+        return ForEach(Array(stride(from: 0, to: hits.count, by: columns)), id: \.self) { start in
+            HStack(alignment: .top, spacing: 8) {
+                ForEach(0..<columns, id: \.self) { offset in
+                    if start + offset < hits.count {
+                        operatorButton(hits[start + offset])
+                    } else {
+                        Color.clear.frame(maxWidth: .infinity).frame(height: 1)
+                    }
+                }
+            }
+            .padding(.vertical, 4)
+            .listRowSeparator(.hidden)
+        }
+    }
+
+    private func operatorButton(_ hit: OperatorSearchHit) -> some View {
         Button {
             onOpen(.operatorLines(hit.operatorId))
         } label: {
-            HStack(spacing: 10) {
+            VStack(spacing: 2) {
                 OperatorIcon(
                     operatorId: hit.operatorId,
-                    fallbackColor: OperatorSections.brandColor(for: hit.operatorId, lines: hit.lines)
+                    fallbackColor: OperatorSections.brandColor(for: hit.operatorId, lines: hit.lines),
+                    size: OperatorIcon.gridSize
                 )
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(hit.title).font(.system(size: 16, weight: .semibold))
-                    Text("Search.LineCount \(hit.lines.count)")
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
-                }
-                Spacer()
-                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                .padding(.bottom, 5)
+                Text(hit.title)
+                    .font(.subheadline.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                Text("Search.LineCount \(hit.lines.count)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
         }
-        .foregroundStyle(.primary)
+        .buttonStyle(.plain)
     }
 
     private func lineRow(_ line: TrainLine) -> some View {
@@ -336,9 +364,28 @@ struct CatalogSearchView: View {
         onRoute(origin, destination)
     }
 
-    private func hintRow(_ title: LocalizedStringKey) -> some View {
-        Label(title, systemImage: "magnifyingglass")
-            .foregroundStyle(.secondary)
-            .listRowBackground(Color.clear)
+    @ViewBuilder
+    private var emptyState: some View {
+        if query.isEmpty && scope == .stations {
+            ContentUnavailableView {
+                Label {
+                    Text("Search.Stations.Title")
+                } icon: {
+                    Image(systemName: SearchScope.stations.icon).accessibilityHidden(true)
+                }
+            } description: {
+                Text("Search.Hint.Stations")
+            }
+        } else if !query.isEmpty && results.query == query && !hasResultsForSelectedScope {
+            ContentUnavailableView {
+                Label {
+                    Text("Search.Empty.Title")
+                } icon: {
+                    Image(systemName: "magnifyingglass").accessibilityHidden(true)
+                }
+            } description: {
+                Text("Search.Empty.Description")
+            }
+        }
     }
 }

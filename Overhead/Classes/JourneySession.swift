@@ -15,6 +15,25 @@ final class JourneySession: ObservableObject, Identifiable {
     @Published private(set) var journey: Journey
     @Published private(set) var line: TrainLine
     @Published private(set) var positionState: TrainPositionState?
+    /// A rider changes cars independently on each train. Keep this local to
+    /// the session, including when multiple journeys are open side by side.
+    @Published private var lcdCars: [Int: Int] = [:]
+
+    private var lcdLeg: Int {
+        positionState.map { journey.displayLegIndex(at: $0) } ?? 0
+    }
+
+    var lcdCarNumber: Int? {
+        get { lcdCars[lcdLeg] }
+        set {
+            lcdCars[lcdLeg] = newValue
+            LCDPiPManager.shared.refreshArmedFrameIfNeeded()
+        }
+    }
+
+    @Published var operatorReports: [MetroServiceReport] = []
+    @Published var rinkaiReports: [MetroServiceReport] = []
+    @Published var metroReports: [MetroServiceReport] = []
     @Published private(set) var currentDelay: DelayInfo?
     @Published private(set) var trackingMode: TrackingMode = .timetable
     /// Tracking, Live Activity and PiP wind down once the destination is reached.
@@ -146,6 +165,7 @@ final class JourneySession: ObservableObject, Identifiable {
         liveActivity.endActivity()
         pendingActivityStart = nil
         hasArrived = false
+        lcdCars.removeAll()
 
         self.journey = journey
         self.line = line
@@ -172,6 +192,13 @@ final class JourneySession: ObservableObject, Identifiable {
         legColors: [LegColor],
         transferLines: [String: TrainLine]
     ) {
+        let keepTrains = candidate.hasSchedule && candidate.legs.count > 1
+        var routes: [Int: TrainLine] = [:]
+        if keepTrains {
+            for (index, leg) in candidate.legs.enumerated() {
+                routes[index] = leg.throughLine
+            }
+        }
         let journey = Journey(
             id: UUID(),
             service: candidate.journeyService,
@@ -181,6 +208,12 @@ final class JourneySession: ObservableObject, Identifiable {
             startedAt: RailClock.now,
             serviceDay: candidate.serviceDay,
             transferStationIds: candidate.transferStationIds,
+            transferDepartures: candidate.legs.dropFirst().map {
+                $0.originalDeparture ?? Journey.TransferDeparture(station: $0.fromStation, lineId: $0.line.id, trainType: $0.service.trainType)
+            },
+            legServices: keepTrains
+                ? candidate.legs.map { $0.originalService ?? $0.service } : nil,
+            throughRoutes: routes.isEmpty ? nil : routes,
             hasSchedule: candidate.hasSchedule
         )
 
@@ -409,27 +442,13 @@ final class JourneySession: ObservableObject, Identifiable {
 
     /// Same train, shorter trip — boarding station and start time carry over.
     func changeDestination(to anchor: ReplanAnchor) {
-        let stations = journey.journeyStations
-        guard anchor.stationIndex > 0, anchor.stationIndex < stations.count else { return }
-
-        let kept = Set(stations.prefix(anchor.stationIndex + 1).map(\.id))
-        let revised = Journey(
-            id: UUID(),
-            service: journey.service,
-            line: journey.line,
-            boardingStationId: journey.boardingStationId,
-            alightingStationId: stations[anchor.stationIndex].id,
-            startedAt: journey.startedAt,
-            serviceDay: journey.serviceDay,
-            transferStationIds: journey.transferStationIds.filter { kept.contains($0) },
-            hasSchedule: journey.hasSchedule
-        )
-
+        guard let revised = journey.shortened(to: anchor.stationIndex) else { return }
+        let kept = Set(revised.transferStationIds)
         install(
             journey: revised,
             line: journey.line,
-            legLines: legLines.filter { $0.stationIndex <= anchor.stationIndex },
-            legColors: legColors.filter { $0.stationIndex <= anchor.stationIndex },
+            legLines: legLines.filter { $0.stationIndex < anchor.stationIndex },
+            legColors: legColors.filter { $0.stationIndex < anchor.stationIndex },
             transferLines: transferLines.filter { kept.contains($0.key) }
         )
     }
@@ -465,9 +484,10 @@ final class JourneySession: ObservableObject, Identifiable {
             }
             // The journey keeps the arriving leg's station at a transfer; the
             // boarding side lives on the next line under its own ID.
-            let fromStation = legIndex == 0
+            let departure = legIndex > 0 ? journey.transferDepartures?.dropFirst(legIndex - 1).first : nil
+            let fromStation = departure?.station ?? (legIndex == 0
                 ? boundary
-                : (line.stations.first(where: { $0.name == boundary.name }) ?? boundary)
+                : (line.stations.first(where: { $0.name == boundary.name }) ?? boundary))
 
             guard let depEntry = timetable.first(where: { $0.stationId == boundary.id }),
                   let arrEntry = timetable.first(where: { $0.stationId == toStation.id }),
@@ -475,13 +495,20 @@ final class JourneySession: ObservableObject, Identifiable {
                   let arr = arrEntry.arrivalSeconds() ?? arrEntry.departureSeconds()
             else { return nil }
 
+            // On a single through train the journey itself holds the full
+            // route. Keep it when replanning adds the first transfer.
+            let singleThrough = journey.legServices == nil && journey.transferStationIds.isEmpty
+                && journey.hasSchedule && lineIds.count > 1
             legs.append(CandidateLeg(
                 service: journey.service,
                 line: line,
                 fromStation: fromStation,
                 toStation: toStation,
                 departureSeconds: dep,
-                arrivalSeconds: arr
+                arrivalSeconds: arr,
+                throughLine: singleThrough ? journey.line : journey.throughRoutes?[legIndex],
+                originalDeparture: departure,
+                originalService: journey.legServices?.dropFirst(legIndex).first
             ))
         }
         return legs.isEmpty ? nil : legs
