@@ -6,6 +6,7 @@ public enum LineDataError: LocalizedError {
     case badResponse(Int)
     case checksumMismatch(String)
     case invalidLine(String)
+    case schemaTooOld(Int)
     case schemaTooNew(Int)
 
     public var errorDescription: String? {
@@ -13,6 +14,7 @@ public enum LineDataError: LocalizedError {
         case .badResponse(let code): return "Server returned \(code)"
         case .checksumMismatch(let file): return "\(file) did not match its checksum"
         case .invalidLine(let folder): return "Could not read the expected line in \(folder)/Line.json"
+        case .schemaTooOld(let v): return "Data format \(v) is too old for this app"
         case .schemaTooNew(let v): return "Data format \(v) is newer than this app understands"
         }
     }
@@ -129,7 +131,7 @@ public final class LineDataInstaller: ObservableObject {
         // The pin belongs to the build that took it: once the app understands
         // a newer schema, it follows the live catalog again.
         if needsAppUpdate,
-           defaults.integer(forKey: pinnedSchemaKey) < Catalog.supportedSchemaVersion {
+           defaults.integer(forKey: pinnedSchemaKey) < Catalog.supportedSchemaVersions.upperBound {
             pin(toLegacy: false)
         }
     }
@@ -155,7 +157,7 @@ public final class LineDataInstaller: ObservableObject {
     private var catalogURL: URL {
         needsAppUpdate
             ? Self.baseURL.appendingPathComponent(
-                "legacy/v\(Catalog.supportedSchemaVersion)/catalog.json")
+                "legacy/v\(Catalog.supportedSchemaVersions.upperBound)/catalog.json")
             : Self.baseURL.appendingPathComponent("catalog.json")
     }
 
@@ -205,7 +207,8 @@ public final class LineDataInstaller: ObservableObject {
         guard http.statusCode == 200 else { throw LineDataError.badResponse(http.statusCode) }
 
         let catalog = try JSONDecoder().decode(LineCatalog.self, from: data)
-        guard catalog.schemaVersion <= Catalog.supportedSchemaVersion else {
+        guard !catalog.needsSchemaUpgrade else { throw LineDataError.schemaTooOld(catalog.schemaVersion) }
+        guard catalog.schemaVersion <= Catalog.supportedSchemaVersions.upperBound else {
             // The repository has moved on. Pin to the snapshot kept for this
             // schema if there is one, and say so either way — silently serving
             // stale timetables forever is worse than an honest row.
@@ -244,7 +247,7 @@ public final class LineDataInstaller: ObservableObject {
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200,
               let catalog = try? JSONDecoder().decode(LineCatalog.self, from: data),
-              catalog.schemaVersion <= Catalog.supportedSchemaVersion
+              Catalog.supportedSchemaVersions.contains(catalog.schemaVersion)
         else { return false }
 
         try FileManager.default.createDirectory(at: LineDataStore.installedRoot,
@@ -273,7 +276,7 @@ public final class LineDataInstaller: ObservableObject {
         guard pinned != needsAppUpdate else { return }
         needsAppUpdate = pinned
         defaults.set(pinned, forKey: pinnedKey)
-        defaults.set(pinned ? Catalog.supportedSchemaVersion : 0, forKey: pinnedSchemaKey)
+        defaults.set(pinned ? Catalog.supportedSchemaVersions.upperBound : 0, forKey: pinnedSchemaKey)
         defaults.removeObject(forKey: etagKey)
         defaults.removeObject(forKey: modifiedKey)
     }

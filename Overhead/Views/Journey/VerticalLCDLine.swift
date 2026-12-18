@@ -230,9 +230,9 @@ struct VerticalLCDLine: View {
         .background(alignment: .topLeading) {
             if !isLast {
                 GeometryReader { bounds in
-                    trackSegment(filled: isPast,
-                                 fillFraction: target == nil ? segFrac : (isCurrent ? 1 : min(1, segFrac * 2)),
-                                 dashed: isTransfer, color: segColor)
+                    trackSegment(fillFraction: target == nil ? segFrac : (isCurrent ? 1 : min(1, segFrac * 2)),
+                                 color: target?.line.color ?? segColor,
+                                 transferFrom: isTransfer ? rowColor : nil)
                         // Overrun the next marker so rounded caps never notch at a seam,
                         // except above a folded run, where the track stops short of its dots.
                         .frame(width: trackWidth,
@@ -305,7 +305,6 @@ struct VerticalLCDLine: View {
         let fill = !isExpanded && endFrac > startFrac
             ? min(1, max(0, (state.progress - startFrac) / (endFrac - startFrac)))
             : (state.progress + 0.005 >= startFrac ? 1.0 : 0.0)
-        let isPast = state.progress + 0.005 >= (isExpanded ? startFrac : endFrac)
         let color = stationColor(stations[range.upperBound])
         // With the tightened row above, the whole gap stays near a normal one.
         let rowHeight = stationSpacing * 2 / 3
@@ -357,7 +356,7 @@ struct VerticalLCDLine: View {
                 let lowerFill = min(1, max(0, (fill * full - skip) / span))
                 VStack(spacing: 0) {
                     Color.clear.frame(width: trackWidth, height: skip)
-                    trackSegment(filled: isPast, fillFraction: lowerFill, color: color)
+                    trackSegment(fillFraction: lowerFill, color: color)
                         .frame(width: trackWidth, height: span)
                 }
                 .padding(.top, markerHeight / 2)
@@ -397,21 +396,22 @@ struct VerticalLCDLine: View {
     // MARK: - Track Segment
 
     @ViewBuilder
-    private func trackSegment(filled: Bool, fillFraction: Double, dashed: Bool = false, color: Color? = nil) -> some View {
-        let strokeColor = color ?? lineColor
-        if dashed {
-            ZStack(alignment: .top) {
-                VerticalDashLine()
-                    .stroke(Color(.quaternarySystemFill),
-                            style: StrokeStyle(lineWidth: trackWidth, lineCap: .round, dash: [1, 8]))
-
-                GeometryReader { geo in
-                    VerticalDashLine()
-                        .stroke(strokeColor,
-                                style: StrokeStyle(lineWidth: trackWidth, lineCap: .round, dash: [1, 8]))
-                        .frame(height: max(0, geo.size.height * fillFraction))
-                        .clipped()
+    private func trackSegment(fillFraction: Double, color: Color, transferFrom: Color? = nil) -> some View {
+        if let transferFrom {
+            let dots = StrokeStyle(lineWidth: trackWidth, lineCap: .round, dash: [1, 8])
+            GeometryReader { geo in
+                // Anchor both colors at the marker edges, even as progress reveals more dots.
+                let height = max(1, geo.size.height)
+                let start = UnitPoint(x: 0.5, y: markerHeight / 2 / height)
+                let end = UnitPoint(x: 0.5, y: 1 - (markerHeight / 2 + trackWidth) / height)
+                ZStack(alignment: .top) {
+                    Color(.quaternarySystemFill)
+                    LinearGradient(colors: [transferFrom, color], startPoint: start, endPoint: end)
+                        .mask(alignment: .top) {
+                            Rectangle().frame(height: max(0, height * fillFraction))
+                        }
                 }
+                .mask { VerticalDashLine().stroke(style: dots) }
             }
         } else {
             ZStack(alignment: .top) {
@@ -420,7 +420,7 @@ struct VerticalLCDLine: View {
 
                 GeometryReader { geo in
                     RoundedRectangle(cornerRadius: trackWidth / 2)
-                        .fill(strokeColor)
+                        .fill(color)
                         .frame(height: max(0, geo.size.height * fillFraction))
                 }
             }
@@ -527,7 +527,7 @@ struct VerticalLCDLine: View {
         }
         .frame(minHeight: bottomSpan, alignment: .top)
         .background(alignment: .topLeading) {
-            trackSegment(filled: isPast, fillFraction: fillFraction, color: target.line.color)
+            trackSegment(fillFraction: fillFraction, color: target.line.color)
                 .frame(width: trackWidth, height: bottomSpan + trackWidth - (dottedBelow ? dotBreak : 0))
                 .padding(.top, markerHeight / 2)
                 .padding(.leading, timeColumnWidth + 20 - trackWidth / 2)

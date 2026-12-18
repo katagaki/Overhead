@@ -49,7 +49,9 @@ struct LineDataOnboardingView: View {
         .task { await model.prepare() }
         .onChange(of: installer.installedCount) { _, count in
             // However the download was started, finishing it ends the sheet.
-            guard lineCount > 0, count == lineCount, !installer.isDownloading else { return }
+            // A cached line can still need new content after a schema change.
+            guard lineCount > 0, count == lineCount, !installer.isDownloading,
+                  !installer.hasPendingWork, !Catalog.needsSchemaUpgrade else { return }
             onboarded = true
             dismiss()
         }
@@ -73,7 +75,7 @@ struct LineDataOnboardingView: View {
             Button {
                 Task {
                     if isUpgrade { await model.upgrade() } else { await model.download() }
-                    if !installer.hasPendingWork {
+                    if model.error == nil, lineCount > 0, !installer.hasPendingWork, !Catalog.needsSchemaUpgrade {
                         onboarded = true
                         dismiss()
                     }

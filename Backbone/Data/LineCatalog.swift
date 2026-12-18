@@ -119,7 +119,12 @@ public struct LineCatalog: Decodable, Sendable {
     public let lines: [CatalogLine]
     public let stations: [CatalogStation]
 
-    static let empty = LineCatalog(schemaVersion: Catalog.supportedSchemaVersion,
+    // Keep older, readable cached catalogs available while onboarding refreshes them.
+    var needsSchemaUpgrade: Bool {
+        schemaVersion < Catalog.supportedSchemaVersions.lowerBound
+    }
+
+    static let empty = LineCatalog(schemaVersion: Catalog.supportedSchemaVersions.upperBound,
                                    version: "none", styles: [], segments: [],
                                    operators: [], lines: [], stations: [])
 
@@ -140,8 +145,8 @@ public struct LineCatalog: Decodable, Sendable {
 
 public enum Catalog {
 
-    /// A catalog claiming a newer schema is ignored rather than half-read.
-    public static let supportedSchemaVersion = 2
+    /// The app can ship before the new catalog. Only the lower bound forces a refresh.
+    public static let supportedSchemaVersions = 2...3
 
     private static let lock = NSLock()
     private static var loaded: LineCatalog?
@@ -163,16 +168,16 @@ public enum Catalog {
         return nil
     }
 
-    private static func decode(_ data: Data) -> LineCatalog? {
+    static func decode(_ data: Data) -> LineCatalog? {
         guard let catalog = try? JSONDecoder().decode(LineCatalog.self, from: data) else { return nil }
-        guard catalog.schemaVersion <= supportedSchemaVersion else { return nil }
+        guard catalog.schemaVersion <= supportedSchemaVersions.upperBound else { return nil }
         return catalog
     }
 
     /// The installed copy was written for an older schema, so the app has
     /// moved past its own data and the catalog has to come down again.
     public static var needsSchemaUpgrade: Bool {
-        current.schemaVersion < supportedSchemaVersion
+        current.needsSchemaUpgrade
     }
 
     public static func reload() {
