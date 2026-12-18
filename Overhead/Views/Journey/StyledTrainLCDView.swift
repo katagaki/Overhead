@@ -138,6 +138,11 @@ extension TrainLCDStyle {
 struct LCDCar {
     let number: Int
     let simulated: Bool
+
+    static func resolve(ride: Journey, count: Int, selected: Int?) -> LCDCar {
+        let choice = selected.flatMap { (1...count).contains($0) ? $0 : nil }
+        return LCDCar(number: choice ?? Int(ride.id.uuid.0) % count + 1, simulated: choice == nil)
+    }
 }
 
 extension EnvironmentValues {
@@ -161,8 +166,7 @@ struct StyledTrainLCDView: View {
         let ride = leg?.journey ?? journey
         let position = leg?.state ?? passenger
         let count = style.carCount(journey: ride, state: position) ?? 1
-        let choice = selectedCar.flatMap { (1...count).contains($0) ? $0 : nil }
-        let car = LCDCar(number: choice ?? Int(ride.id.uuid.0) % count + 1, simulated: choice == nil)
+        let car = LCDCar.resolve(ride: ride, count: count, selected: selectedCar)
         return display(journey: ride, passengerState: position, lineColor: leg?.journey.line.color ?? lineColor)
             .environment(\.lcdCar, car)
             .environment(\.lcdGlassReflection, style == .kivotos)

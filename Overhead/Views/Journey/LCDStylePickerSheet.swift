@@ -3,9 +3,10 @@ import Backbone
 
 // MARK: - Style Picker
 
-/// Grid of LCD style previews, two columns, scrolling vertically.
+/// Grid of LCD style previews, three columns, scrolling vertically.
 /// Every cell shows the same fixed sample line so the previews stay cheap.
 struct LCDStylePickerSheet: View {
+    @State private var detent: PresentationDetent = .large
     @Binding var styleRaw: String
     @ObservedObject var session: JourneySession
     @AppStorage(TrainLCDOrientation.storageKey)
@@ -16,31 +17,68 @@ struct LCDStylePickerSheet: View {
 
     private var selectedStyle: TrainLCDStyle { TrainLCDStyle(stored: styleRaw) }
 
-    private var carCount: Int? {
+    private var formation: (count: Int, car: LCDCar)? {
         guard let state = session.positionState else { return nil }
         let journey = session.journey
         let passenger = journey.passengerPosition(state)
         let leg = journey.displayLeg(at: passenger)
-        return selectedStyle.carCount(journey: leg?.journey ?? journey, state: leg?.state ?? passenger)
+        let ride = leg?.journey ?? journey
+        guard let count = selectedStyle.carCount(journey: ride, state: leg?.state ?? passenger), count > 0 else { return nil }
+        return (count, LCDCar.resolve(ride: ride, count: count, selected: session.lcdCarNumber))
     }
 
-    private func carPicker(count: Int) -> some View {
+    private func carPicker(count: Int, car: LCDCar) -> some View {
         let selection = Binding<Int?>(
-            get: { session.lcdCarNumber.flatMap { (1...count).contains($0) ? $0 : nil } },
+            get: { car.simulated ? nil : car.number },
             set: { session.lcdCarNumber = $0 }
         )
-        return HStack {
-            Label("LCD.Car.Number", systemImage: "tram.fill")
-            Spacer()
+        return Menu {
             Picker("LCD.Car.Number", selection: selection) {
                 Text("LCD.Car.Simulated").tag(nil as Int?)
                 ForEach(1...count, id: \.self) { number in
                     Text(verbatim: String(number)).tag(Optional(number))
                 }
             }
-            .labelsHidden()
-            .pickerStyle(.menu)
+            .pickerStyle(.inline)
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "tram.fill")
+                    .font(.title3)
+                    .foregroundStyle(.tint)
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack(spacing: 6) {
+                        Text("LCD.Car.Number")
+                            .font(.subheadline.weight(.semibold))
+                        Spacer(minLength: 0)
+                        if car.simulated {
+                            Text("LCD.Car.Simulated")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Text(verbatim: "\(car.number) / \(count)")
+                            .font(.subheadline.monospacedDigit().weight(.semibold))
+                            .fixedSize()
+                    }
+                    HStack(spacing: 3) {
+                        ForEach(1...count, id: \.self) { number in
+                            RoundedRectangle(cornerRadius: 2)
+                                .fill(number == car.number ? Color.accentColor : Color.secondary.opacity(0.24))
+                        }
+                    }
+                    .frame(height: 7)
+                    .accessibilityHidden(true)
+                }
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .padding(.horizontal, Self.horizontalPadding)
     }
 
@@ -67,14 +105,11 @@ struct LCDStylePickerSheet: View {
             .joined(separator: ",")
     }
 
-    /// Card width as a share of the sheet, leaving the next card peeking out.
-    private static let cellWidthFraction: CGFloat = 0.4
-    private static let spacing: CGFloat = 12
+    private static let spacing: CGFloat = 8
     private static let horizontalPadding: CGFloat = 16
-    private static let cellPadding: CGFloat = 12
-    private static let cornerRadius: CGFloat = 24
-    /// Room the title takes under the preview, spacing included.
-    private static let titleAllowance: CGFloat = 66
+    private static let cellPadding: CGFloat = 7
+    private static let cornerRadius: CGFloat = 16
+    private static let titleAllowance: CGFloat = 56
 
     /// A 4:3 window, so styles of that shape use the full card width.
     private static func previewHeight(cellWidth: CGFloat) -> CGFloat {
@@ -84,22 +119,20 @@ struct LCDStylePickerSheet: View {
     var body: some View {
         NavigationStack {
             GeometryReader { geo in
-                // 40% of the sheet: the next card always peeks in from the
-                // right edge, so the row reads as scrollable.
-                let cellWidth = geo.size.width * Self.cellWidthFraction
+                let available = geo.size.width - 2 * (Self.horizontalPadding + Self.spacing)
+                let cellWidth = max(2 * Self.cellPadding, available / 3)
+                let columns = Array(repeating: GridItem(.fixed(cellWidth), spacing: Self.spacing), count: 3)
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 6) {
-                        if let carCount { carPicker(count: carCount) }
+                        if let formation { carPicker(count: formation.count, car: formation.car) }
                         ForEach(TrainLCDStyleCategory.allCases) { category in
                             Section {
-                                ScrollView(.horizontal, showsIndicators: false) {
-                                    LazyHStack(spacing: Self.spacing) {
-                                        ForEach(category.styles) { style in
-                                            cell(style: style, width: cellWidth)
-                                        }
+                                LazyVGrid(columns: columns, spacing: Self.spacing) {
+                                    ForEach(category.styles) { style in
+                                        cell(style: style, width: cellWidth)
                                     }
-                                    .padding(.horizontal, Self.horizontalPadding)
                                 }
+                                .padding(.horizontal, Self.horizontalPadding)
                             } header: {
                                 Text(verbatim: category.label)
                                     .font(.headline)
@@ -163,8 +196,7 @@ struct LCDStylePickerSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
-        // Swiping the cards scrolls them; it does not grow the sheet.
+        .presentationDetents([.medium, .large], selection: $detent)
         .presentationContentInteraction(.scrolls)
         .interactiveDismissDisabled()
     }
@@ -186,10 +218,10 @@ struct LCDStylePickerSheet: View {
 
                 VStack(spacing: 2) {
                     Text(verbatim: style.displayName.model)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.footnote.weight(.semibold))
                     if let line = style.displayName.line {
-                        Text(verbatim: "（\(line)）")
-                            .font(.caption)
+                        Text(verbatim: line)
+                            .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
                 }

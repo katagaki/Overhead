@@ -57,15 +57,14 @@ struct MRTLCDView: View {
                 let scale = geo.size.width / (Self.designWidth * 2 + 3)
                 let language = context.language
                 let phase = LCDPhase.of(journey: journey, state: state, now: context.date, nextStop: headlineStation)
-                let blinkWhite = context.isLit(period: 0.5)
+                let blinkWhite = !context.reduceMotion && context.isLit(period: 0.5)
 
                 HStack(spacing: 3) {
                     Group {
                         if phase == .dwelling {
                             dwellingCard(language: language)
                         } else {
-                            inTransitView(language: language, phase: phase, blinkWhite: blinkWhite,
-                                          showPrompt: context.isLit(period: 2))
+                            inTransitView(language: language, phase: phase, blinkWhite: blinkWhite)
                         }
                     }
                     .frame(width: Self.designWidth, height: Self.designHeight)
@@ -93,13 +92,12 @@ struct MRTLCDView: View {
     // MARK: - In-Transit View (STARiS 2.0)
 
     private func inTransitView(language: TrainLCDLanguage, phase: LCDPhase,
-                               blinkWhite: Bool, showPrompt: Bool) -> some View {
+                               blinkWhite: Bool) -> some View {
         VStack(spacing: 0) {
             orbTrack(language: language, blinkWhite: blinkWhite)
                 .frame(height: Self.designHeight * 0.56)
             nextStation(language: language, phase: phase)
                 .frame(maxHeight: .infinity)
-                .opacity(phase == .approaching && !showPrompt ? 0 : 1)
         }
         .background(Self.panelBlack)
     }
@@ -119,12 +117,11 @@ struct MRTLCDView: View {
             let center: (Int) -> CGFloat = { index in
                 inset + (CGFloat(index) + 0.5) * slotStep
             }
-            // The silver track reaches back to the last passed stop on
-            // the white flash. Before the first stop the whole track is silver.
-            let extend = blinkWhite || !stops.contains { $0.role == .passed }
-            let boundary = focusSlot + (extend ? (travelsRight ? -1 : 1) : 0)
-            let split = center(boundary)
-            let focusX = min(geo.size.width, max(0, split))
+            // The red rail ends at the previous station. The connector
+            // grows from there toward the blinking dot, then resets.
+            let previous = focusSlot + (travelsRight ? -1 : 1)
+            let hasPrevious = stops.indices.contains(previous) && stops[previous].role == .passed
+            let split = hasPrevious ? center(previous) : (travelsRight ? 0 : geo.size.width)
             let pipeY = geo.size.height * 0.535
 
             let remainingPipe = LinearGradient(
@@ -155,13 +152,18 @@ struct MRTLCDView: View {
                 HStack(spacing: 0) {
                     Rectangle()
                         .fill(travelsRight ? passedPipe : remainingPipe)
-                        .frame(width: max(0, focusX), height: pipeHeight)
+                        .frame(width: split, height: pipeHeight)
                     Rectangle()
                         .fill(travelsRight ? remainingPipe : passedPipe)
-                        .frame(width: max(0, geo.size.width - focusX), height: pipeHeight)
+                        .frame(width: geo.size.width - split, height: pipeHeight)
                 }
                 .position(x: geo.size.width / 2, y: pipeY)
                 .shadow(color: .black.opacity(0.55), radius: 3, x: 0, y: 2)
+
+                if hasPrevious {
+                    slidingConnector(width: slotStep, height: pipeHeight, travelsRight: travelsRight)
+                        .position(x: (split + center(focusSlot)) / 2, y: pipeY)
+                }
 
                 ForEach(Array(stops.enumerated()), id: \.element.id) { index, stop in
                     let cx = center(index)
@@ -174,9 +176,49 @@ struct MRTLCDView: View {
         }
     }
 
+    private static let passedDiameter: CGFloat = 31
+    private static let focusDiameter: CGFloat = 42
+
+    private func slidingConnector(width: CGFloat, height: CGFloat, travelsRight: Bool) -> some View {
+        LCDTimeline(animationInterval: 1.0 / 30) { context in
+            let fillDuration = 2.0
+            let holdDuration = 1.0
+            let elapsed = context.date.timeIntervalSinceReferenceDate
+                .truncatingRemainder(dividingBy: fillDuration + holdDuration)
+            let progress = context.reduceMotion ? 1 : min(1, elapsed / fillDuration)
+            // Time the visible gap only. Travel behind either dot would lengthen the hold.
+            let start = Self.passedDiameter / 2
+            let thickness = height * 0.38
+            let tip = thickness * 0.8
+            let end = width - Self.focusDiameter / 2 + tip
+            let length = start + max(0, end - start) * progress
+            let mid = height / 2
+            let top = mid - thickness / 2
+            let bottom = mid + thickness / 2
+            Path { path in
+                path.move(to: CGPoint(x: 0, y: top))
+                path.addLine(to: CGPoint(x: length - tip, y: top))
+                path.addLine(to: CGPoint(x: length, y: mid))
+                path.addLine(to: CGPoint(x: length - tip, y: bottom))
+                path.addLine(to: CGPoint(x: 0, y: bottom))
+                path.closeSubpath()
+            }
+            .fill(LinearGradient(stops: [
+                .init(color: Color(hex: "#A33D5B"), location: 0),
+                .init(color: Color(hex: "#F5B5C6"), location: 0.24),
+                .init(color: Color(hex: "#EC6A8C"), location: 0.42),
+                .init(color: Self.nextRed, location: 0.70),
+                .init(color: Color(hex: "#971D42"), location: 1)
+            ], startPoint: UnitPoint(x: 0.5, y: top / height),
+               endPoint: UnitPoint(x: 0.5, y: bottom / height)))
+            .scaleEffect(x: travelsRight ? 1 : -1, y: 1)
+            .frame(width: width, height: height)
+        }
+    }
+
     private func orbCircle(stop: OrbStop, blinkWhite: Bool) -> some View {
         let isFocus = stop.role == .focus
-        let diameter: CGFloat = isFocus ? 42 : 31
+        let diameter = isFocus ? Self.focusDiameter : Self.passedDiameter
 
         let fill: Color = switch stop.role {
         case .passed: Self.nextRed
