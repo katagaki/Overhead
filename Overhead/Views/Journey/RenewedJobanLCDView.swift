@@ -67,7 +67,7 @@ struct RenewedJobanLCDView: View {
                     .background(.white, in: RoundedRectangle(cornerRadius: 1))
                     .offset(y: language == .ja ? 1.4 : 0)
                 if language.isLatin || language == .zh {
-                    LCDMapLabel(text: language.isLatin ? "for" : "开往", font: LCDFont.gothic(size: 8, weight: .bold),
+                    LCDMapLabel(text: language.isLatin ? "for" : "开往", font: LCDFont.label(language, size: 8, weight: .bold),
                                 color: .white, anchor: .leading).frame(height: 11)
                 }
                 let rows = language.isLatin ? destination.lcdRows(after: 10) : [destination]
@@ -90,7 +90,7 @@ struct RenewedJobanLCDView: View {
             Rectangle().fill(stop.map(accent) ?? lineColor).frame(width: 15, height: 56)
             VStack(spacing: 0) {
                 HStack(spacing: 0) {
-                    LCDMapLabel(text: label, font: LCDFont.gothic(size: 12, weight: .bold), color: .white, anchor: .leading)
+                    LCDMapLabel(text: label, font: LCDFont.label(language, size: 12, weight: .bold), color: .white, anchor: .leading)
                     Text(verbatim: LCDClock.formatter.string(from: clock.date))
                         .font(LCDFont.latin(size: 15)).foregroundStyle(.white)
                         .offset(y: 1.25)
@@ -115,7 +115,7 @@ struct RenewedJobanLCDView: View {
                     Text(verbatim: String(car))
                         .font(LCDFont.latin(size: 17, weight: .light)).italic()
                         .scaleEffect(x: 0.87, y: 1)
-                    Text(verbatim: language.carLabel).font(LCDFont.gothic(size: 6))
+                    Text(verbatim: language.carLabel).font(LCDFont.label(language, size: 6))
                 }
                 .foregroundStyle(.white).frame(width: 32)
             }
@@ -131,7 +131,7 @@ struct RenewedJobanLCDView: View {
             // Keep the white keyline visible over black without crowding the small route codes.
             let rim = size > 10 ? size * 0.018 : 0
             VStack(spacing: 0) {
-                Text(verbatim: "OH").font(LCDFont.latin(size: size * 0.27, weight: size > 10 ? .heavy : .bold)).frame(height: size * 0.24)
+                Text(verbatim: "OH").font(LCDFont.badge(size: size * 0.27, weight: size > 10 ? .heavy : .bold)).frame(height: size * 0.24)
                 Text(verbatim: String(station.stationCode.suffix(2)))
                     .font(.custom(size > 10 ? "AvenirNext-Bold" : "AvenirNext-DemiBold", fixedSize: size * 0.48)).frame(height: size * 0.42)
             }
@@ -278,7 +278,7 @@ struct RenewedJobanLCDView: View {
             ctx.translateBy(x: single ? 15.5 : 3, y: 58)
             ctx.rotate(by: .degrees(-60))
             let labels = rows.map {
-                ctx.resolve(Text(verbatim: $0).font(.custom("HelveticaNeue-Bold", fixedSize: 13)).foregroundColor(.black))
+                ctx.resolve(Text(verbatim: $0).font(LCDFont.latin(size: 13, weight: .bold)).foregroundColor(.black))
             }
             let widths = labels.map { $0.measure(in: CGSize(width: 1024, height: 24)).width }
             let leading: CGFloat = 13
@@ -319,7 +319,7 @@ private extension RenewedJobanLCDView {
                     HStack(spacing: 4) {
                         ForEach(gates.indices, id: \.self) { i in
                             LCDMapLabel(text: language.isLatin ? gates[i].en : gates[i].ja,
-                                        font: LCDFont.gothic(size: 7, weight: .bold))
+                                        font: LCDFont.label(language, size: 7, weight: .bold))
                                 .frame(height: 13).background(Color(hex: "#F8EE62"))
                         }
                     }
@@ -364,7 +364,7 @@ private extension RenewedJobanLCDView {
                     let outline = UnevenRoundedRectangle(topLeadingRadius: i == 1 ? 6 : 0.65, bottomLeadingRadius: i == 1 ? 6 : 0.65,
                                                          bottomTrailingRadius: i == 10 ? 6 : 0.65, topTrailingRadius: i == 10 ? 6 : 0.65)
                     Text(verbatim: String(number))
-                        .font(.custom("HelveticaNeue-MediumItalic", fixedSize: 12))
+                        .font(LCDFont.latin(size: 12, weight: .medium).italic())
                         .scaleEffect(x: 1.1, y: 1)
                         .offset(y: -0.35)
                         .foregroundStyle(number == car ? .white : Color.black)

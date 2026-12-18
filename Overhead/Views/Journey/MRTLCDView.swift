@@ -209,7 +209,7 @@ struct MRTLCDView: View {
         return VStack(spacing: 0) {
             ForEach(rows.indices, id: \.self) { i in
                 LCDMapLabel(text: rows[i],
-                            font: latin ? Font.custom("HelveticaNeue-Medium", fixedSize: isFocus ? 11 : 6)
+                            font: latin ? LCDFont.latin(size: isFocus ? 11 : 6, weight: .medium)
                                   : LCDFont.gothic(size: isFocus ? 11 : 6.5, weight: .regular),
                             color: isFocus ? .white : .white.opacity(0.82))
                     .frame(width: max(0, colWidth - 6), height: rows.count == 1 ? 11 : 9.5)
@@ -253,7 +253,7 @@ struct MRTLCDView: View {
         let hasPlate = station?.stationCode.isEmpty == false
         return VStack(spacing: language.isLatin ? -4.5 : 0) {
             Text(verbatim: phaseLabel(phase, language: language))
-                .font(language.isLatin ? Font.custom("HelveticaNeue-Medium", fixedSize: 11.5) : LCDFont.gothic(size: 11, weight: .bold))
+                .font(language.isLatin ? LCDFont.latin(size: 11.5, weight: .medium) : LCDFont.gothic(size: 11, weight: .bold))
                 .foregroundStyle(.white)
                 // The prompt is centered above the name, clear of the code tile.
                 .padding(.leading, hasPlate ? 40 : 0)
@@ -261,7 +261,7 @@ struct MRTLCDView: View {
                 HStack(spacing: 8) {
                     if hasPlate { stationPlate(station, height: 13.5) }
                     Text(verbatim: language.name(station).uppercased())
-                        .font(language.isLatin ? Font.custom("HelveticaNeue-Medium", fixedSize: 20.5) : LCDFont.gothic(size: 19, weight: .bold))
+                        .font(language.isLatin ? LCDFont.latin(size: 20.5, weight: .medium) : LCDFont.gothic(size: 19, weight: .bold))
                         .tracking(language.isLatin ? 0.15 : 0)
                         // Orchard uses wide capitals with a shorter cap height than the badge.
                         .scaleEffect(x: 1, y: language.isLatin ? 0.89 : 1)
@@ -382,7 +382,7 @@ struct MRTLCDView: View {
                             let shape = Path(roundedRect: rect, cornerRadius: 2)
                             layer.fill(shape, with: .color(plate.color))
                             layer.stroke(shape, with: .color(.white), lineWidth: 0.45)
-                            let label = layer.resolve(Text(verbatim: plate.code).font(LCDFont.latin(size: 4.95, weight: .bold)).foregroundColor(.white))
+                            let label = layer.resolve(Text(verbatim: plate.code).font(LCDFont.badge(size: 4.95, weight: .bold)).foregroundColor(.white))
                             let width = label.measure(in: CGSize(width: 400, height: 8)).width
                             layer.drawLayer { badge in
                                 badge.translateBy(x: x, y: y)
@@ -459,7 +459,7 @@ struct MRTLCDView: View {
                 }
             }
             Text(verbatim: display)
-                .font(latin ? Font.custom("HelveticaNeue-Light", fixedSize: 29.5) : LCDFont.gothic(size: 29))
+                .font(latin ? LCDFont.latin(size: 29.5, weight: .light) : LCDFont.gothic(size: 29))
                 .tracking(latin ? 2.1 : 0)
                 .foregroundStyle(Color(hex: "#272933"))
                 .lineLimit(1)
@@ -524,7 +524,7 @@ struct MRTLCDView: View {
     }
 
     private func codePlate(_ code: String, height: CGFloat, aspect: CGFloat = 2.3, color: Color) -> some View {
-        LCDMapLabel(text: code, font: LCDFont.latin(size: height * 0.76, weight: .bold), color: .white)
+        LCDMapLabel(text: code, font: LCDFont.badge(size: height * 0.76, weight: .bold), color: .white)
             .padding(.horizontal, height * 0.12)
             .frame(width: height * aspect, height: height)
             .background(color)

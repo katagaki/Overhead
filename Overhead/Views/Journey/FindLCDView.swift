@@ -56,7 +56,7 @@ struct FindLCDView: View {
             }
             Spacer(minLength: 0)
             Text(verbatim: String((journey.line.lineSymbol.isEmpty ? journey.line.nameEn : journey.line.lineSymbol).prefix(3)))
-                .font(LCDFont.latin(size: 31, weight: .bold))
+                .font(LCDFont.badge(size: 31, weight: .bold))
                 .foregroundStyle(bulletInk)
                 .frame(width: 40, height: 40)
                 .padding(3)

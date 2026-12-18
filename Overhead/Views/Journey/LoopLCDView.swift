@@ -4,7 +4,7 @@ import Backbone
 
 // MARK: - Loop LCD View
 
-/// Simulation of the E231-era loop-line LCD: stops ride a receding 3D arc as
+/// Simulation of the E235 loop-line LCD: stops ride a receding 3D arc as
 /// shrinking minute circles, with the next station's transfer guidance on the right.
 struct LoopLCDView: View {
     @Environment(\.lcdCar) private var lcdCar
@@ -129,7 +129,7 @@ struct LoopLCDView: View {
             HStack(alignment: .bottom, spacing: 4) {
                 VStack(alignment: .leading, spacing: 0) {
                     LCDMapLabel(text: latin ? "For " + destination : destination + (terminatesNext ? "行" : "方面"),
-                                font: LCDFont.gothic(size: 11, weight: .bold), anchor: .leading)
+                                font: LCDFont.label(language, size: 11, weight: .bold), anchor: .leading)
                         .frame(height: 15)
                     Spacer(minLength: 0)
                     if latin {
@@ -147,7 +147,7 @@ struct LoopLCDView: View {
                 HStack(spacing: 4) {
                     VStack(spacing: 0) {
                         Text(verbatim: Self.hubCodes[station.stationCode] ?? "")
-                            .font(LCDFont.latin(size: 7, weight: .bold)).foregroundStyle(.white)
+                            .font(LCDFont.badge(size: 7, weight: .bold)).foregroundStyle(.white)
                             .frame(height: 8)
                         StationNumberBadge(code: station.stationCode, color: lineColor, lineId: journey.line.id)
                             .scaleEffect(22.0 / 28).frame(width: 22, height: 22)
@@ -167,7 +167,7 @@ struct LoopLCDView: View {
                         .font(LCDFont.latin(size: 15, weight: .bold))
                         .frame(width: 21, height: 21).background(.white.opacity(0.75))
                     Text(verbatim: latin ? "Car No." : "号車")
-                        .font(LCDFont.gothic(size: 7, weight: .bold))
+                        .font(LCDFont.label(language, size: 7, weight: .bold))
                     Spacer(minLength: 0)
                 }
                 .frame(width: 28)
@@ -178,7 +178,7 @@ struct LoopLCDView: View {
             .background(silver)
             Rectangle().fill(.black.opacity(0.6)).frame(height: 1)
             Text(verbatim: latin ? "Transfer Guide" : "のりかえのご案内")
-                .font(LCDFont.gothic(size: 8, weight: .bold))
+                .font(LCDFont.label(language, size: 8, weight: .bold))
                 .frame(width: 90, height: 12)
                 .background(LinearGradient(colors: [Color(hex: "#5867AB"), Color(hex: "#C2D6FF"), Color(hex: "#4559A4")],
                                            startPoint: .top, endPoint: .bottom), in: Capsule())
@@ -205,7 +205,7 @@ struct LoopLCDView: View {
         HStack(spacing: 4) {
             if let code {
                 let border = RoundedRectangle(cornerRadius: 2)
-                LCDMapLabel(text: code, font: LCDFont.latin(size: 15, weight: .heavy))
+                LCDMapLabel(text: code, font: LCDFont.badge(size: 15, weight: .heavy))
                     .padding(.horizontal, 4)
                     .frame(width: 25, height: 25)
                     .background(.white, in: border)
@@ -385,7 +385,7 @@ struct LoopLCDView: View {
                                 color: .white, anchor: .trailing)
                         .frame(height: narrowSeparator ? 18 : 17)
                     Text(verbatim: language.directionSuffix)
-                        .font(LCDFont.gothic(size: narrowSeparator ? 8 : 6.5, weight: .bold))
+                        .font(LCDFont.label(language, size: narrowSeparator ? 8 : 6.5, weight: .bold))
                         .frame(height: narrowSeparator ? 9 : 7)
                 }
             }
@@ -508,7 +508,7 @@ struct LoopLCDView: View {
                         Text(verbatim: "\(lcdCar.number)")
                             .font(.system(size: original || movingJapanese ? 16 : 14, weight: .regular))
                         Text(verbatim: language.carLabel)
-                            .font(LCDFont.gothic(size: 6.5, weight: .regular))
+                            .font(LCDFont.label(language, size: 6.5, weight: .regular))
                     }
                 }
                 .foregroundColor(.white)
@@ -991,7 +991,7 @@ struct LoopLCDView: View {
                     Group {
                         if language.isLatin {
                             let rows = name.lcdRows(after: 13)
-                            let font = loop ? Font.custom(major ? "HelveticaNeue-Bold" : "HelveticaNeue-Medium", fixedSize: 8.1)
+                            let font = loop ? LCDFont.latin(size: 8.1, weight: major ? .bold : .medium)
                                             : LCDFont.latin(size: 7.7, weight: .bold)
                             // On the Shibuya overview the second line of Takanawa
                             // Gateway reaches the rail. Stagger along the text

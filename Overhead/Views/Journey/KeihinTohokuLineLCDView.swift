@@ -357,7 +357,7 @@ struct KeihinTohokuLineLCDView: View {
                 if badge == "09", language == .en || language == .ja {
                     VStack(spacing: 0) {
                         LCDMapLabel(text: name,
-                                    font: language == .en ? Font.custom("HelveticaNeue-Medium", fixedSize: 32) : LCDFont.gothic(size: 23, weight: .bold),
+                                    font: language == .en ? LCDFont.latin(size: 32, weight: .medium) : LCDFont.gothic(size: 23, weight: .bold),
                                     color: Self.stationGreen, tracking: language == .en ? -1.4 : 0)
                             .frame(height: 26)
                         LCDMapLabel(text: language == .en ? "( Motomachi・China Town )" : "（元町・中華街）",
@@ -387,7 +387,7 @@ struct KeihinTohokuLineLCDView: View {
                     let inset: CGFloat = originalEnglish && name.count > 11 ? 4 : 5
                     let modernSize: CGFloat = name.count > 11 ? 33 : descends ? 35.5 : 38
                     let latinFont = modern
-                        ? Font.custom("HelveticaNeue-Medium", fixedSize: modernSize)
+                        ? LCDFont.latin(size: modernSize, weight: .medium)
                         : LCDFont.latin(size: descends ? 35 : originalEnglish && !name.contains("Ō") ? 39 : 38, weight: .heavy)
                     // On the original panel, two kanji with a full-width space
                     // occupy the same three cells as 桜木町.
@@ -434,7 +434,7 @@ struct KeihinTohokuLineLCDView: View {
             }
             if language == .ja {
                 Text(verbatim: language.carLabel)
-                    .font(LCDFont.gothic(size: 6, weight: .bold))
+                    .font(LCDFont.label(language, size: 6, weight: .bold))
             }
             Spacer(minLength: 0)
             // The original Japanese departure hides the clock. The English
@@ -497,12 +497,12 @@ private struct KeihinNumberBadge: View {
         let hub = Self.hubs[number]
         VStack(spacing: 0) {
             if let hub {
-                Text(verbatim: hub).font(LCDFont.latin(size: 8, weight: .bold))
+                Text(verbatim: hub).font(LCDFont.badge(size: 8, weight: .bold))
                     .foregroundStyle(.white).frame(height: 9)
             }
             VStack(spacing: 0) {
-                Text(verbatim: "JK").font(LCDFont.latin(size: 8, weight: .bold)).frame(height: 8)
-                Text(verbatim: number).font(LCDFont.latin(size: 12, weight: .bold)).frame(height: 11)
+                Text(verbatim: "JK").font(LCDFont.badge(size: 8, weight: .bold)).frame(height: 8)
+                Text(verbatim: number).font(LCDFont.badge(size: 12, weight: .bold)).frame(height: 11)
             }
             .foregroundStyle(Color(hex: "#323438"))
             .frame(width: 26, height: 26)
@@ -726,7 +726,7 @@ struct KeihinConnections: View {
     }
 
     private func codeBadge(_ code: String, color: Color, size: CGFloat) -> some View {
-        LCDMapLabel(text: code, font: LCDFont.latin(size: size * 0.63, weight: .bold))
+        LCDMapLabel(text: code, font: LCDFont.badge(size: size * 0.63, weight: .bold))
             .padding(.horizontal, size * 0.14)
             .frame(width: size, height: size)
             .background(.white)

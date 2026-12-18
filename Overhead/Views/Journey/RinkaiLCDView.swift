@@ -1439,7 +1439,7 @@ struct RinkaiLCDView: View {
         default:
             // Fit the regular face into each fixed cell. The condensed face
             // leaves large gaps on both sides of the round lowercase glyphs.
-            LCDMapLabel(text: String(letter), font: .custom("AvenirNext-Regular", fixedSize: 42))
+            LCDMapLabel(text: String(letter), font: LCDFont.latin(size: 42, weight: .regular))
                 .offset(y: 0.5)
         }
     }
@@ -1515,7 +1515,7 @@ struct RinkaiLCDView: View {
         return VStack(spacing: 0) {
             if let hub {
                 Text(verbatim: hub)
-                    .font(LCDFont.latin(size: largeHub ? 10.5 : size * 0.21, weight: .bold))
+                    .font(LCDFont.badge(size: largeHub ? 10.5 : size * 0.21, weight: .bold))
                     .tracking(largeHub ? 0.3 : 0)
                     .fixedSize(horizontal: false, vertical: largeHub)
                     .frame(width: side, height: largeHub ? 10 : size * 0.22)
@@ -1705,9 +1705,8 @@ struct RinkaiLCDView: View {
     // between round letters. Apply the pair spacing before fitting long names.
     private func classicEnglishName(_ name: String) -> some View {
         Canvas { context, size in
-            // The classic panel has slightly thicker stems than Helvetica Bold.
             // Stroke before compression so small counters stay open on long names.
-            let font = UIFont(name: LCDFont.latinName(for: .bold), size: 37) ?? .boldSystemFont(ofSize: 37)
+            let font = UIFont.systemFont(ofSize: 37, weight: .bold)
             let title = NSMutableAttributedString(string: name, attributes: [
                 .font: font, .foregroundColor: UIColor.white, .strokeWidth: -0.8, .kern: 0
             ])
@@ -1787,7 +1786,7 @@ struct RinkaiLCDView: View {
         let serviceY: CGFloat = rapidEnglish ? 0.5 : classicEnglish ? 0.75 : 0
         let classicJapanese = classic && language == .ja
         let stoppedEnglish = classicEnglish && phase == .dwelling
-        let serviceFont = classicEnglish ? Font.custom("HelveticaNeue-Medium", fixedSize: 14.25)
+        let serviceFont = classicEnglish ? LCDFont.latin(size: 14.25, weight: .medium)
             : LCDFont.gothic(size: 14, weight: language == .ja ? .black : .heavy)
         return VStack(spacing: 1) {
             HStack(spacing: 0) {
@@ -1838,13 +1837,13 @@ struct RinkaiLCDView: View {
                             .padding(.leading, 1.5)
                     } else if classicEnglish {
                         // The Rapid panel uses lighter, slightly wider lettering than Local.
-                        let face = rapid ? "HelveticaNeue-Medium" : LCDFont.latinName(for: .bold)
+                        let weight: Font.Weight = rapid ? .medium : .bold
                         let prefix = Text(verbatim: change == nil ? "for " : "to ")
-                            .font(.custom(face, fixedSize: 12))
+                            .font(LCDFont.latin(size: 12, weight: weight))
                             .kerning(0.25)
                         let target = change.map { stationName($0, language) } ?? destinationText
                         let title = Text(verbatim: target)
-                            .font(.custom(face, fixedSize: 14.5))
+                            .font(LCDFont.latin(size: 14.5, weight: weight))
                             .kerning(rapid ? 0.25 : 0.2)
                         Canvas { context, size in
                             let label = context.resolve(Text("\(prefix)\(title)").foregroundColor(.black))
@@ -1885,7 +1884,7 @@ struct RinkaiLCDView: View {
             if classic {
                 HStack(spacing: 1) {
                     LCDMapLabel(text: label, font: language.isLatin
-                                ? .custom("HelveticaNeue-Medium", fixedSize: 7.75) : LCDFont.gothic(size: classicJapanese ? 11.25 : 10.5, weight: .heavy),
+                                ? LCDFont.latin(size: 7.75, weight: .medium) : LCDFont.gothic(size: classicJapanese ? 11.25 : 10.5, weight: .heavy),
                                 color: .white, tracking: stoppedEnglish ? -0.28 : 0, anchor: .leading)
                         .frame(width: 49, height: 12)
                         .scaleEffect(x: stoppedEnglish ? 1.015 : 1, y: 1)

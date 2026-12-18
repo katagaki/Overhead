@@ -131,7 +131,7 @@ struct TsukubaExpressLCDView: View {
                             let line = lines[index]
                             HStack(spacing: 5) {
                                 if line.hasLCDLineSymbol {
-                                    LCDMapLabel(text: line.lineSymbol, font: LCDFont.latin(size: size * 0.47, weight: .bold),
+                                    LCDMapLabel(text: line.lineSymbol, font: LCDFont.badge(size: size * 0.47, weight: .bold),
                                                 color: Self.ink)
                                         .padding(.horizontal, size * 0.16)
                                         .frame(width: size, height: size)
@@ -141,10 +141,10 @@ struct TsukubaExpressLCDView: View {
                                     Rectangle().fill(line.color).frame(width: size, height: size)
                                 }
                                 VStack(alignment: .leading, spacing: 0) {
-                                    LCDMapLabel(text: language.lineName(line), font: LCDFont.gothic(size: height * 0.41, weight: .bold),
+                                    LCDMapLabel(text: language.lineName(line), font: LCDFont.label(language, size: height * 0.41, weight: .bold),
                                                 color: Self.ink, anchor: .leading)
                                         .frame(height: height * 0.54)
-                                    LCDMapLabel(text: secondary.lineName(line), font: LCDFont.gothic(size: height * 0.28, weight: .bold),
+                                    LCDMapLabel(text: secondary.lineName(line), font: LCDFont.label(secondary, size: height * 0.28, weight: .bold),
                                                 color: Self.ink, anchor: .leading)
                                         .frame(height: height * 0.38)
                                 }
@@ -532,7 +532,7 @@ struct TsukubaExpressLCDView: View {
                             ForEach(lines.dropFirst(column * 2).prefix(2), id: \.id) { line in
                                 HStack(spacing: 3) {
                                     transferTrain(size: 13)
-                                    LCDMapLabel(text: language.lineName(line), font: LCDFont.gothic(size: 10, weight: .bold),
+                                    LCDMapLabel(text: language.lineName(line), font: LCDFont.label(language, size: 10, weight: .bold),
                                                 color: Self.ink, anchor: .leading).frame(height: 17)
                                 }
                             }
@@ -570,7 +570,7 @@ struct TsukubaExpressLCDView: View {
         let wide = name.count <= 4 && (language == .ja || language == .ko)
         return VStack(spacing: 0) {
             HStack(spacing: 5) {
-                LCDMapLabel(text: typeLabel(language), font: LCDFont.gothic(size: 13, weight: .bold),
+                LCDMapLabel(text: typeLabel(language), font: LCDFont.label(language, size: 13, weight: .bold),
                             color: .white, tracking: language == .ja || language == .zh ? 4 : 0)
                     .padding(.horizontal, 2)
                     .frame(width: 73, height: 16)
@@ -585,19 +585,19 @@ struct TsukubaExpressLCDView: View {
             .foregroundStyle(Self.ink)
             .background(Color(hex: "#C4D3EA"))
             HStack(spacing: 0) {
-                LCDMapLabel(text: prompt, font: LCDFont.gothic(size: language.isLatin ? 15 : 14, weight: .bold),
+                LCDMapLabel(text: prompt, font: LCDFont.label(language, size: language.isLatin ? 15 : 14, weight: .bold),
                             color: .white)
                     .frame(width: card.origin ? 60 : 78)
                 // The badge shifts right to make room for the next-stop prompt.
                 stationBadge(card.station, size: 28)
-                LCDMapLabel(text: name, font: LCDFont.gothic(size: language.isLatin ? 33 : 30, weight: .bold),
+                LCDMapLabel(text: name, font: LCDFont.label(language, size: language.isLatin ? 33 : 30, weight: .bold),
                             color: .white, tracking: wide ? 15 : 0)
                     .scaleEffect(x: language.isLatin && name.count < 10 ? 0.9 : 1, y: 1)
                     .padding(.horizontal, 9)
                     .frame(width: card.origin ? 226 : 216)
                     .offset(x: wide ? 6 : 0)
                 Text(verbatim: suffix)
-                    .font(LCDFont.gothic(size: 12, weight: .bold))
+                    .font(LCDFont.label(language, size: 12, weight: .bold))
                     .frame(width: card.origin ? 34 : 26)
                     .offset(y: 10)
             }
@@ -650,7 +650,7 @@ struct TsukubaExpressLCDView: View {
             HStack(spacing: 6) {
                 // Keep the same cap height when Commuter Rapid fills the plate.
                 LCDMapLabel(text: typeLabel(language),
-                            font: LCDFont.gothic(size: 13, weight: .bold), color: .white,
+                            font: LCDFont.label(language, size: 13, weight: .bold), color: .white,
                             tracking: language == .ja && typeLabel(language).count == 2 ? 4 : 0)
                     .padding(.horizontal, 3)
                     .frame(width: 73, height: 16)
@@ -716,7 +716,7 @@ struct TsukubaExpressLCDView: View {
                     .frame(width: 33, height: 11)
                     .offset(y: -3.5)
             } else if approaching && language == .ja {
-                LCDMapLabel(text: label, font: LCDFont.gothic(size: 8.5, weight: .bold), color: .white)
+                LCDMapLabel(text: label, font: LCDFont.label(language, size: 8.5, weight: .bold), color: .white)
                     .frame(width: 30, height: 10)
                     .padding(.leading, 3)
                     .offset(x: narrowApproach ? -1 : 0, y: narrowApproach ? -4.5 : -3.5)
@@ -738,7 +738,7 @@ struct TsukubaExpressLCDView: View {
                     }
                 }
                 let name = kana ? LCDStationReadings.tsukubaExpress[station.name]?.joined() : nil
-                LCDMapLabel(text: name ?? language.txName(station), font: LCDFont.gothic(size: stationSize, weight: .bold),
+                LCDMapLabel(text: name ?? language.txName(station), font: LCDFont.label(language, size: stationSize, weight: .bold),
                             color: .white, anchor: .leading)
                     .frame(height: 24)
                     .scaleEffect(x: 1, y: wideApproach && platformGuide && language == .ja ? 1.075 : 1)
@@ -747,7 +747,7 @@ struct TsukubaExpressLCDView: View {
                     .padding(.trailing, narrowApproach ? 10 : approaching ? 8 : 0)
             }
             Text(verbatim: typeLabel(language))
-                .font(LCDFont.gothic(size: twoRows ? 8 : 13, weight: .bold))
+                .font(LCDFont.label(language, size: twoRows ? 8 : 13, weight: .bold))
                 .tracking(language == .ja && typeLabel(language).count == 2 ? 3 : 0)
                 .lineLimit(twoRows ? 2 : 1)
                 .multilineTextAlignment(.center)
@@ -763,7 +763,7 @@ struct TsukubaExpressLCDView: View {
                 Text(verbatim: String(car))
                     .font(LCDFont.latin(size: 12, weight: .bold))
                 Text(verbatim: language.carLabel)
-                    .font(LCDFont.gothic(size: 6, weight: .bold))
+                    .font(LCDFont.label(language, size: 6, weight: .bold))
             }
             .frame(width: 18)
             .offset(x: narrowApproach ? 3 : 0, y: wideApproach ? 1.5 : narrowApproach ? 2.5 : approaching ? 3 : 0)
@@ -812,14 +812,14 @@ struct TsukubaExpressLCDView: View {
         return Group {
             if code.hasPrefix("TX") && code.count == 4 {
                 VStack(spacing: 0) {
-                    LCDMapLabel(text: "TX", font: LCDFont.latin(size: size * 0.32, weight: weight), color: .white)
+                    LCDMapLabel(text: "TX", font: LCDFont.badge(size: size * 0.32, weight: weight), color: .white)
                         .frame(height: size * 0.32)
-                    LCDMapLabel(text: String(code.suffix(2)), font: LCDFont.latin(size: size * numberScale, weight: weight), color: .white)
+                    LCDMapLabel(text: String(code.suffix(2)), font: LCDFont.badge(size: size * numberScale, weight: weight), color: .white)
                         .frame(height: size * 0.54)
                         .offset(y: platformHeader ? -0.35 : 0)
                 }
             } else {
-                LCDMapLabel(text: code, font: LCDFont.latin(size: size * 0.45, weight: .bold), color: .white)
+                LCDMapLabel(text: code, font: LCDFont.badge(size: size * 0.45, weight: .bold), color: .white)
             }
         }
         .padding(.horizontal, size * 0.08)
@@ -839,7 +839,7 @@ struct TsukubaExpressLCDView: View {
                 // Keep the TX-3000 header at a readable height even for long interchanges.
                 let label = language == .ja ? (name ?? destination) : language.changeLabel(language.txName(change))
                 let size: CGFloat = compact ? 11.5 : 13
-                LCDMapLabel(text: label, font: LCDFont.gothic(size: size, weight: .bold),
+                LCDMapLabel(text: label, font: LCDFont.label(language, size: size, weight: .bold),
                             color: .white, anchor: .leading)
                     .frame(maxWidth: language == .ja ? size * CGFloat(label.count) : nil)
                     .frame(height: size + 2)
@@ -857,7 +857,7 @@ struct TsukubaExpressLCDView: View {
                 Text(verbatim: label)
             }
         }
-        .font(LCDFont.gothic(size: compact ? (wideApproach ? 12 : 11.5) : 13, weight: .bold))
+        .font(LCDFont.label(language, size: compact ? (wideApproach ? 12 : 11.5) : 13, weight: .bold))
         .lineLimit(1).minimumScaleFactor(0.3)
     }
 
@@ -868,7 +868,7 @@ struct TsukubaExpressLCDView: View {
     private func classicHeader(_ station: Station, name: String, language: TrainLCDLanguage, kana: Bool, guide: Bool, phase: LCDPhase = .approaching) -> some View {
         HStack(spacing: 4) {
             Text(verbatim: typeLabel(language))
-                .font(LCDFont.gothic(size: 13, weight: .bold))
+                .font(LCDFont.label(language, size: 13, weight: .bold))
                 .foregroundStyle(.white)
                 .tracking(language == .ja || language == .zh ? 4 : 0)
                 .frame(width: 73, height: 16)
@@ -886,10 +886,10 @@ struct TsukubaExpressLCDView: View {
             Spacer(minLength: 0)
             if guide {
                 Text(verbatim: language.headline(phase) { $0 == .next ? "つぎは" : "まもなく" })
-                    .font(LCDFont.gothic(size: 9, weight: .bold))
+                    .font(LCDFont.label(language, size: 9, weight: .bold))
                     .offset(y: language == .zh || language == .ja ? 1.5 : 0)
                 stationBadge(station, size: 17)
-                Text(verbatim: name).font(LCDFont.gothic(size: 14, weight: .bold))
+                Text(verbatim: name).font(LCDFont.label(language, size: 14, weight: .bold))
             }
         }
         .lineLimit(1).minimumScaleFactor(0.3)
@@ -915,7 +915,7 @@ struct TsukubaExpressLCDView: View {
                         classicKana(name)
                             .offset(x: 2, y: -0.9)
                     } else {
-                        LCDMapLabel(text: name, font: LCDFont.gothic(size: 30, weight: .bold),
+                        LCDMapLabel(text: name, font: LCDFont.label(language, size: 30, weight: .bold),
                                     color: .white, tracking: language == .ja && name.count <= 4 ? 15 : 0)
                             .frame(width: min(265, CGFloat(name.count) * (language.isLatin ? 19 : name.count <= 4 ? 45 : 30)))
                     }
@@ -1388,7 +1388,7 @@ struct TsukubaExpressLCDView: View {
             HStack(spacing: 0) {
                 ForEach(columns) { col in
                     Text(col.station.lcdHyphenatedCode)
-                        .font(LCDFont.latin(size: 6, weight: .bold))
+                        .font(LCDFont.badge(size: 6, weight: .bold))
                         .foregroundColor(.white)
                         .lineLimit(1)
                         .minimumScaleFactor(0.4)

@@ -135,7 +135,7 @@ struct KeiseiLCDView: View {
 
     private func branchBadge(size: CGFloat, announcement: Bool = false) -> some View {
         Text(verbatim: "KS")
-            .font(LCDFont.latin(size: size * (announcement ? 0.54 : 0.44), weight: .bold))
+            .font(LCDFont.badge(size: size * (announcement ? 0.54 : 0.44), weight: .bold))
             .scaleEffect(x: announcement ? 0.72 : 1, y: 1)
             .foregroundStyle(badgeInk)
             .frame(width: size, height: size)
@@ -155,7 +155,7 @@ struct KeiseiLCDView: View {
                         .frame(height: 22)
                     // Each language is condensed independently on the longer second line.
                     HStack(spacing: gap) {
-                        LCDMapLabel(text: english, font: .custom("AvenirNext-Medium", fixedSize: 15),
+                        LCDMapLabel(text: english, font: LCDFont.latin(size: 15, weight: .medium),
                                     color: badgeInk, anchor: .leading)
                             .frame(width: widths.0)
                             .offset(x: 1, y: 0.5)
@@ -182,7 +182,7 @@ struct KeiseiLCDView: View {
                 // KS26 gives the three scripts distinct widths.
                 HStack(spacing: 16) {
                     LCDMapLabel(text: "An announcement for transfers",
-                                font: .custom("HelveticaNeue-Medium", fixedSize: 17.5), color: .white)
+                                font: LCDFont.latin(size: 17.5, weight: .medium), color: .white)
                         .frame(width: 240)
                     LCDMapLabel(text: "换车指南", font: LCDFont.gothic(size: 16, weight: .medium), color: .white)
                         .frame(width: 63)
@@ -352,17 +352,17 @@ struct KeiseiLCDView: View {
                     LCDMapLabel(text: "Car \(lcdCar.number)", font: LCDFont.latin(size: 14, weight: .bold), color: navy)
                 } else {
                     Text(verbatim: String(lcdCar.number)).font(LCDFont.latin(size: 19, weight: .bold))
-                    Text(verbatim: language.carLabel).font(LCDFont.gothic(size: 11, weight: .bold))
+                    Text(verbatim: language.carLabel).font(LCDFont.label(language, size: 11, weight: .bold))
                 }
             }
             .foregroundStyle(navy)
             .frame(width: 46, height: 23).background(Self.boardBackground).position(x: 324, y: 15)
             Rectangle().fill(red).frame(width: 58, height: 1).position(x: 29, y: 50)
-            LCDMapLabel(text: phaseLabel(.next, language: language), font: LCDFont.gothic(size: 14, weight: .bold), color: .white)
+            LCDMapLabel(text: phaseLabel(.next, language: language), font: LCDFont.label(language, size: 14, weight: .bold), color: .white)
                 .frame(width: 54, height: 18).position(x: 34, y: 68)
             junctionBadges(size: 42).position(x: 106, y: 58)
             LCDMapLabel(text: english ? "Oshiage" : language == .ko ? "오시아게" : "押　上",
-                        font: LCDFont.gothic(size: english ? 28 : 32, weight: .semibold), color: .white,
+                        font: LCDFont.label(language, size: english ? 28 : 32, weight: .semibold), color: .white,
                         tracking: language == .ja || language == .zh ? 2 : 0)
                 .frame(width: 136, height: 35).position(x: 222, y: english ? 43 : 44)
             LCDMapLabel(text: english ? "(SKYTREE)" : language == .ko ? "(스카이트리 앞)" : language == .zh ? "（晴空塔前）" : "（スカイツリー前）",
@@ -508,7 +508,7 @@ struct KeiseiLCDView: View {
             }
             VStack(spacing: 0) {
                 Text(verbatim: language.isLatin ? "京成本線経由 / via Keisei Main Line" : "京成本線経由 / けいせいほんせんけいゆ")
-                    .font(LCDFont.gothic(size: 10, weight: .bold))
+                    .font(LCDFont.label(language, size: 10, weight: .bold))
                     .frame(height: 13)
                     .offset(x: -14)
                 HStack(alignment: .lastTextBaseline, spacing: 8) {
@@ -591,7 +591,7 @@ struct KeiseiLCDView: View {
     private func hokusoDeparture(_ route: ServiceBoard, destination: Station, language: TrainLCDLanguage) -> some View {
         let blue = Color(hex: "#185A9B")
         let cyan = Color(hex: "#009BC6")
-        let font = LCDFont.gothic(size: 17, weight: .bold)
+        let font = LCDFont.label(language, size: 17, weight: .bold)
         return VStack(spacing: 0) {
             HStack(spacing: 2) {
                 LCDMapLabel(text: plateText(language), font: font, color: .white)
@@ -604,7 +604,7 @@ struct KeiseiLCDView: View {
                     }
                     Text(verbatim: String(lcdCar.number)).font(LCDFont.latin(size: 18))
                     if !language.isLatin {
-                        Text(verbatim: language.carLabel).font(LCDFont.gothic(size: 10, weight: .medium))
+                        Text(verbatim: language.carLabel).font(LCDFont.label(language, size: 10, weight: .medium))
                     }
                 }
                 .lineLimit(1).minimumScaleFactor(0.6)
@@ -790,7 +790,7 @@ struct KeiseiLCDView: View {
                 .frame(width: reading == nil ? nil : min(168, CGFloat(destination.count) * 42))
             if !language.isLatin {
                 Text(verbatim: language.destinationSuffix(japanese: change == nil ? "行" : "まで"))
-                    .font(LCDFont.gothic(size: 29, weight: .bold))
+                    .font(LCDFont.label(language, size: 29, weight: .bold))
                     .padding(.horizontal, reading == nil ? 0 : 6)
                     .offset(y: 5.5)
             }
@@ -853,7 +853,7 @@ struct KeiseiLCDView: View {
                     .offset(y: wideReading ? 1 : 0)
                 if !language.isLatin {
                     Text(verbatim: language.destinationSuffix(japanese: change == nil ? "行" : "まで"))
-                        .font(LCDFont.gothic(size: wideReading ? 22 : compactReading ? 21 : 20, weight: .semibold))
+                        .font(LCDFont.label(language, size: wideReading ? 22 : compactReading ? 21 : 20, weight: .semibold))
                         .fixedSize()
                         .foregroundColor(Self.boardInk)
                         .offset(y: wideReading ? 4 : compactReading ? 3.5 : 5)
@@ -1001,7 +1001,7 @@ struct KeiseiLCDView: View {
                     .font(LCDFont.latin(size: wide ? 20 : 18))
                 if !language.isLatin {
                     Text(verbatim: language.carLabel)
-                        .font(LCDFont.gothic(size: wide ? 10.5 : 9, weight: .medium))
+                        .font(LCDFont.label(language, size: wide ? 10.5 : 9, weight: .medium))
                 }
             }
         }
@@ -1813,12 +1813,12 @@ struct KeiseiLCDView: View {
             // when the footer is rasterized at a fractional screen scale.
             VStack(spacing: 0) {
                 if !prefix.isEmpty {
-                    LCDMapLabel(text: String(prefix), font: LCDFont.latin(size: dimension * prefixHeight, weight: .bold),
+                    LCDMapLabel(text: String(prefix), font: LCDFont.badge(size: dimension * prefixHeight, weight: .bold),
                                 color: badgeInk)
                         .frame(width: dimension * prefixWidth, height: rowHeight)
                 }
                 if !number.isEmpty {
-                    LCDMapLabel(text: String(number), font: LCDFont.latin(size: dimension * digitHeight, weight: .bold),
+                    LCDMapLabel(text: String(number), font: LCDFont.badge(size: dimension * digitHeight, weight: .bold),
                                 color: badgeInk)
                         .frame(width: dimension * (destinationKS ? 0.51 : 0.5), height: rowHeight)
                 }

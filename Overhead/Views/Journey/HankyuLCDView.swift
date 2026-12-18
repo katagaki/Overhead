@@ -255,10 +255,10 @@ struct HankyuLCDView: View {
             let tracking = size * 0.035
             let numberOffset = tracking / 2 + (code.hasSuffix("1") ? size * 0.045 : 0)
             ZStack {
-                Text(verbatim: "HK").font(LCDFont.latin(size: size * 0.34, weight: .bold))
+                Text(verbatim: "HK").font(LCDFont.badge(size: size * 0.34, weight: .bold))
                     .offset(y: -size * 0.235)
                 Text(verbatim: String(code.suffix(2)))
-                    .font(.custom("HelveticaNeue-Medium", fixedSize: size * 0.57))
+                    .font(LCDFont.badge(size: size * 0.57, weight: .medium))
                     .tracking(tracking)
                     .offset(x: numberOffset, y: size * 0.16)
             }
@@ -300,7 +300,7 @@ struct HankyuLCDView: View {
                     let stop = upcoming[index]
                     HStack(spacing: 4) {
                         Circle().fill(lineColor).frame(width: 5, height: 5)
-                        LCDMapLabel(text: language.name(stop), font: LCDFont.gothic(size: 10, weight: .bold),
+                        LCDMapLabel(text: language.name(stop), font: LCDFont.label(language, size: 10, weight: .bold),
                                     color: Self.inkBlack, anchor: .leading)
                         if journey.hasSchedule, index < calls.count,
                            let entry = calls.dropFirst(index).first, entry.stationId == stop.id,
@@ -733,7 +733,7 @@ struct HankyuLCDView: View {
                 // the pale station panel than between the tab and destination.
                 HStack(alignment: .center, spacing: language == .ja ? 2.5 : 4) {
                     Text(language.headline(phase, japanese: headlineLabel))
-                        .font(LCDFont.gothic(size: language == .ja ? 9 : 8.5, weight: .bold))
+                        .font(LCDFont.label(language, size: language == .ja ? 9 : 8.5, weight: .bold))
                         .foregroundColor(.white)
                         .offset(y: language == .ja ? 2.3 : 0)
                     HStack(spacing: 2) {
@@ -1047,7 +1047,7 @@ struct HankyuLCDView: View {
                 .offset(x: transfers.count > 1 ? -0.95 : 0)
                 .padding(.bottom, 1.5)
                 ForEach(transfers.prefix(2), id: \.id) { line in
-                    LCDMapLabel(text: language.isLatin ? line.english : line.name, font: LCDFont.gothic(size: 4.8, weight: .bold),
+                    LCDMapLabel(text: language.isLatin ? line.english : line.name, font: LCDFont.label(language, size: 4.8, weight: .bold),
                                 color: Color(hex: line.colorHex), anchor: .leading)
                         .frame(width: width, height: 5.25)
                         // The pin lines up with the middle of the first kanji.

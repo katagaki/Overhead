@@ -40,16 +40,17 @@ enum LCDFont {
         }
     }
 
-    static func latin(size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        .custom(latinName(for: weight), fixedSize: size)
+    /// Preserve the original lettering and metrics inside station and route badges.
+    static func badge(size: CGFloat, weight: Font.Weight = .bold) -> Font {
+        .custom(weight == .regular ? "Helvetica" : "Helvetica-Bold", fixedSize: size)
     }
 
-    static func latinName(for weight: Font.Weight) -> String {
-        switch weight {
-        case .medium, .semibold, .bold, .heavy, .black: return "Helvetica-Bold"
-        case .light, .thin, .ultraLight: return "Helvetica-Light"
-        default: return "Helvetica"
-        }
+    static func latin(size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        .system(size: size, weight: weight)
+    }
+
+    static func label(_ language: TrainLCDLanguage, size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        language.isLatin ? latin(size: size, weight: weight) : gothic(size: size, weight: weight)
     }
 }
 

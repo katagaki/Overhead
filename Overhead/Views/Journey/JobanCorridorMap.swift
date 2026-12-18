@@ -209,7 +209,7 @@ struct JobanCorridorMap: View {
                         let box = CGRect(x: cx - 7, y: codeY - codeHeight / 2, width: 14, height: codeHeight)
                         ctx.stroke(Path(roundedRect: box, cornerRadius: 1.5),
                                    with: .color(.black.opacity(passed ? 0.2 : 0.38)), lineWidth: 0.4)
-                        ctx.draw(Text(verbatim: stop.code).font(LCDFont.latin(size: 5, weight: .bold))
+                        ctx.draw(Text(verbatim: stop.code).font(LCDFont.badge(size: 5, weight: .bold))
                             .foregroundColor(passed ? .gray : .black), at: CGPoint(x: cx, y: codeY))
                     }
                     if active, i != focus || moving {

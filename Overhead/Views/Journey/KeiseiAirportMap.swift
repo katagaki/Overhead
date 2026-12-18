@@ -52,8 +52,8 @@ struct KeiseiAirportMap: View {
             HStack(spacing: 3) {
                 ForEach(["41", "42"], id: \.self) { number in
                     VStack(spacing: -3) {
-                        Text(verbatim: "KS").font(LCDFont.latin(size: 12, weight: .bold))
-                        Text(verbatim: number).font(LCDFont.latin(size: 15, weight: .bold))
+                        Text(verbatim: "KS").font(LCDFont.badge(size: 12, weight: .bold))
+                        Text(verbatim: number).font(LCDFont.badge(size: 15, weight: .bold))
                     }
                     .frame(width: 35, height: 35).foregroundStyle(blue)
                     .overlay(Circle().strokeBorder(blue, lineWidth: 2))

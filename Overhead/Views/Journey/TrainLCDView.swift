@@ -146,7 +146,7 @@ struct TrainLCDView: View {
                         }
                     } else {
                         Text(language.destinationLabel(displayDestination(language)))
-                            .font(LCDFont.gothic(size: 40, weight: .bold))
+                            .font(LCDFont.label(language, size: 40, weight: .bold))
                     }
                     if language.isLatin {
                         Text(verbatim: displayDestination(.ja))
@@ -303,12 +303,13 @@ struct TrainLCDView: View {
                 HStack(alignment: .top, spacing: 2) {
                     Text(verbatim: change == nil ? "for" : "to")
                         .font(LCDFont.latin(size: 9, weight: .bold))
+                        .fixedSize()
                         .padding(.top, 5)
                     VStack(spacing: 0) {
                         ForEach(rows.indices, id: \.self) { index in
                             LCDMapLabel(text: rows[index], font: LCDFont.latin(size: rows.count == 1 ? 15 : 14, weight: .bold),
                                         color: .white, anchor: index == 0 ? .leading : .trailing)
-                                .frame(width: twoLines ? 71 : 70, height: rows.count == 1 ? 18 : 15)
+                                .frame(height: rows.count == 1 ? 18 : 15)
                         }
                     }
                 }
@@ -323,7 +324,7 @@ struct TrainLCDView: View {
                 .offset(y: Self.destinationLift)
 
                 Text(verbatim: language.destinationSuffix(japanese: change == nil ? "ゆき" : "まで"))
-                    .font(LCDFont.gothic(size: 8, weight: .bold))
+                    .font(LCDFont.label(language, size: 8, weight: .bold))
                     .foregroundColor(.white)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
@@ -362,7 +363,7 @@ struct TrainLCDView: View {
                 VStack(alignment: .trailing, spacing: 2) {
                     numberBox
                     Text(verbatim: language.carLabel)
-                        .font(LCDFont.gothic(size: 8, weight: .bold))
+                        .font(LCDFont.label(language, size: 8, weight: .bold))
                         .foregroundColor(.white)
                 }
             }
@@ -686,10 +687,10 @@ struct TrainLCDView: View {
         if Self.isJobanTile(station) {
             // The onboard JL tile has a nearly square frame and two tight rows.
             VStack(spacing: 0) {
-                LCDMapLabel(text: "JL", font: LCDFont.latin(size: dimension * 0.32, weight: .bold))
+                LCDMapLabel(text: "JL", font: LCDFont.badge(size: dimension * 0.32, weight: .bold))
                     .frame(height: dimension * 0.28)
                 LCDMapLabel(text: String(station.stationCode.suffix(2)),
-                            font: LCDFont.latin(size: dimension * 0.47, weight: .bold))
+                            font: LCDFont.badge(size: dimension * 0.47, weight: .bold))
                     .frame(height: dimension * 0.39)
             }
             .frame(width: dimension, height: dimension)

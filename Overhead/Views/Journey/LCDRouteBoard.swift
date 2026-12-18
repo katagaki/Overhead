@@ -257,7 +257,7 @@ struct LCDRouteBoard: View {
             }
             HStack(spacing: 0) {
                 ForEach(ordered) { column in
-                    LCDMapLabel(text: column.station.lcdHyphenatedCode, font: LCDFont.latin(size: 6, weight: .bold))
+                    LCDMapLabel(text: column.station.lcdHyphenatedCode, font: LCDFont.badge(size: 6, weight: .bold))
                         .frame(width: pitch - 1, height: 8)
                         .frame(width: pitch)
                         .opacity(column.passed ? 0.45 : 1)
@@ -432,7 +432,7 @@ struct LCDRouteBoard: View {
                     }
                     if layout == .joban, col.station.stationCode.prefix(while: \.isLetter) == "C" {
                         ctx.draw(Text(verbatim: col.station.lcdHyphenatedCode)
-                            .font(LCDFont.latin(size: 5, weight: .bold))
+                            .font(LCDFont.badge(size: 5, weight: .bold))
                             .foregroundColor(col.passed ? .gray : .black),
                             at: CGPoint(x: x, y: band.maxY + 3.5))
                     }
@@ -569,7 +569,7 @@ struct LCDRouteBoard: View {
                 let unitOffset: CGFloat = closeUp ? (codes ? 0 : 3) : keihin ? 2 : 0
                 let numberedUnit = codes && state.currentStationIndex != nil
                 ctx.draw(Text(verbatim: metro ? "分" : (closeUp && language.isLatin ? "(min)" : "（分）"))
-                    .font(LCDFont.gothic(size: numberedUnit ? 7.5 : codes ? 5 : closeUp ? 6 : 4.5, weight: .bold))
+                    .font(LCDFont.label(language, size: numberedUnit ? 7.5 : codes ? 5 : closeUp ? 6 : 4.5, weight: .bold))
                     .foregroundColor(metro ? .black : .white),
                     at: CGPoint(x: unitX, y: metro ? 5 : band.midY + unitOffset))
             }
@@ -578,7 +578,7 @@ struct LCDRouteBoard: View {
                     VStack(spacing: 1) {
                         if metro {
                             Text(verbatim: col.station.lcdHyphenatedCode)
-                                .font(LCDFont.latin(size: 5.5, weight: .bold))
+                                .font(LCDFont.badge(size: 5.5, weight: .bold))
                                 .lineLimit(1).minimumScaleFactor(0.5)
                                 .frame(width: pitch - 1, height: 7)
                         }
@@ -606,7 +606,7 @@ struct LCDRouteBoard: View {
                         }
                         if codes, col.station.keihinNumber != nil {
                             Text(verbatim: col.station.lcdHyphenatedCode)
-                                .font(LCDFont.latin(size: 7.8, weight: .bold))
+                                .font(LCDFont.badge(size: 7.8, weight: .bold))
                                 .frame(height: 8)
                         }
                     }

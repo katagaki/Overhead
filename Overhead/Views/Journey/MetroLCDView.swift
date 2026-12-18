@@ -135,7 +135,7 @@ struct MetroLCDView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.18)
                     Text(verbatim: language.destinationSuffix(japanese: change == nil ? "ゆき" : "まで"))
-                        .font(LCDFont.gothic(size: ginza ? 14.6 : 15, weight: ginza ? .bold : .heavy))
+                        .font(LCDFont.label(language, size: ginza ? 14.6 : 15, weight: ginza ? .bold : .heavy))
                 }
             }
             .foregroundColor(.black)
@@ -496,7 +496,7 @@ struct MetroLCDView: View {
                         .tracking(chiyodaCode ? 0.4 : ginza ? 0.12 : 0)
                         .lineLimit(1).minimumScaleFactor(0.4)
                         .font(ginza || chiyodaCode ? .custom("Futura-Bold", fixedSize: ginza ? 9.5 : 10)
-                                    : chiyoda ? LCDFont.latin(size: 10, weight: .bold) : .system(size: 9, weight: .bold))
+                                    : chiyoda ? LCDFont.badge(size: 10, weight: .bold) : .system(size: 9, weight: .bold))
                         // G09 single monitor: codes occupy 56% of each
                         // eight-stop column and sit just above the rule.
                         .scaleEffect(x: ginza ? 1.21 : 1, y: ginza ? 1.22 : 1)

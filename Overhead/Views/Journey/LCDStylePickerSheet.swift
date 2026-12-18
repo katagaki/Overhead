@@ -72,11 +72,9 @@ struct LCDStylePickerSheet: View {
     private static let spacing: CGFloat = 12
     private static let horizontalPadding: CGFloat = 16
     private static let cellPadding: CGFloat = 12
-    /// Breathing room either side of the title, inside the card's own padding.
-    private static let titleInset: CGFloat = 4
     private static let cornerRadius: CGFloat = 24
     /// Room the title takes under the preview, spacing included.
-    private static let titleAllowance: CGFloat = 46
+    private static let titleAllowance: CGFloat = 66
 
     /// A 4:3 window, so styles of that shape use the full card width.
     private static func previewHeight(cellWidth: CGFloat) -> CGFloat {
@@ -186,16 +184,18 @@ struct LCDStylePickerSheet: View {
                     .frame(maxHeight: .infinity)
                     .allowsHitTesting(false)
 
-                // Long names squash on one line rather than wrapping.
-                HorizontallySquashed(
-                    maxWidth: width - (Self.cellPadding + Self.titleInset) * 2
-                ) {
-                    Text(verbatim: style.label)
-                        .font(.subheadline)
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
+                VStack(spacing: 2) {
+                    Text(verbatim: style.displayName.model)
+                        .font(.subheadline.weight(.semibold))
+                    if let line = style.displayName.line {
+                        Text(verbatim: "（\(line)）")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
-                .frame(maxWidth: .infinity)
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+                .frame(maxWidth: .infinity, minHeight: 36)
             }
             .padding(Self.cellPadding)
             .frame(width: width,

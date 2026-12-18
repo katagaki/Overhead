@@ -138,7 +138,7 @@ struct GinzaServiceInformation: View {
                 if !english.isEmpty {
                     VStack(spacing: 0) {
                         ForEach(english.indices, id: \.self) { i in
-                            LCDMapLabel(text: english[i], font: .custom("HelveticaNeue-Medium", fixedSize: 9.6),
+                            LCDMapLabel(text: english[i], font: LCDFont.latin(size: 9.6, weight: .medium),
                                         anchor: english.count > 1 ? .leading : .center)
                                 .frame(height: 8.8)
                                 .scaleEffect(x: (column == .status || column == .cause) && english.count == 1 ? 0.95 : 1, y: 1)

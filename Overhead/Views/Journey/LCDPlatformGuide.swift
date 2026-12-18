@@ -362,7 +362,7 @@ struct JobanGateNames: View {
                 let gate = guide.gates[i]
                 let ja = compactJapanese ? gate.ja.replacingOccurrences(of: "・", with: "･") : gate.ja
                 LCDMapLabel(text: language.isLatin ? gate.en : ja,
-                            font: LCDFont.gothic(size: compactJapanese ? 6.8 : renewed ? 7 : 8, weight: .bold))
+                            font: LCDFont.label(language, size: compactJapanese ? 6.8 : renewed ? 7 : 8, weight: .bold))
                     .frame(width: boxes[i].width, height: boxes[i].height)
                     .background(renewed ? Color(hex: "#F8EE62") : Color.clear)
                     .position(x: boxes[i].midX, y: boxes[i].midY)
@@ -382,7 +382,7 @@ struct LCDDirectGates: View {
         GeometryReader { geo in
             ForEach(centers.indices, id: \.self) { i in
                 LCDMapLabel(text: language.isLatin ? "Gate" : "改札",
-                            font: LCDFont.gothic(size: 8, weight: .bold))
+                            font: LCDFont.label(language, size: 8, weight: .bold))
                     .foregroundStyle(.black)
                     .frame(width: 22, height: 12)
                     .background(Color(hex: "#F8EE62"))
@@ -635,7 +635,7 @@ struct LCDPlatformGuide: View {
         let compact = !secondRow && width - 4 < max(CGFloat(gate.ja.count) * 6, CGFloat(gate.en.count) * 2) ? gate.compact : nil
         return VStack(spacing: 0) {
             LCDMapLabel(text: formation.keihin && language.isLatin ? gate.en : (compact?.ja ?? gate.ja),
-                        font: LCDFont.gothic(size: formation.keihin ? 8 : 7.5, weight: .bold))
+                        font: LCDFont.label(language, size: formation.keihin ? 8 : 7.5, weight: .bold))
                 .frame(height: formation.keihin ? 9 : 8)
             if !formation.keihin {
                 LCDMapLabel(text: compact?.en ?? gate.en, font: LCDFont.latin(size: 5, weight: .bold))
@@ -1337,11 +1337,11 @@ struct LCDPlatformConnections: View {
                 }.frame(width: side, height: side)
             } else if let code = item.icon, code.hasPrefix("J") {
                 // Shinjuku's two-letter codes leave white space inside a thin square.
-                Text(verbatim: code).font(LCDFont.latin(size: board == .shinjuku ? 4.5 : 5.8, weight: .bold))
+                Text(verbatim: code).font(LCDFont.badge(size: board == .shinjuku ? 4.5 : 5.8, weight: .bold))
                     .frame(width: side, height: side)
                     .overlay(Rectangle().strokeBorder(item.color, lineWidth: board == .shinjuku ? 0.8 : 1.2))
             } else if let code = item.icon {
-                Text(verbatim: code).font(LCDFont.latin(size: large ? 5 : 4.5, weight: .bold))
+                Text(verbatim: code).font(LCDFont.badge(size: large ? 5 : 4.5, weight: .bold))
                     .frame(width: side, height: side)
                     .overlay(Circle().strokeBorder(item.color, lineWidth: large ? 2 : 1.6))
             } else {

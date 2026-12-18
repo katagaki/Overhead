@@ -136,7 +136,7 @@ struct MRTNetworkMap: View {
             let width = min(105, right ? 350 - originPoint.x : originPoint.x - 10)
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 Text(verbatim: originCode)
-                    .font(LCDFont.latin(size: 5, weight: .bold))
+                    .font(LCDFont.badge(size: 5, weight: .bold))
                 Text(verbatim: language.name(origin).uppercased())
                     .font(LCDFont.latin(size: 7.2, weight: .bold))
             }
@@ -152,7 +152,7 @@ struct MRTNetworkMap: View {
                     .foregroundStyle(Self.yellow)
                     .padding(.leading, endsAtJurong ? 38 : 27)
                 HStack(alignment: .center, spacing: 3) {
-                    LCDMapLabel(text: destinationCode, font: LCDFont.latin(size: 8, weight: .bold),
+                    LCDMapLabel(text: destinationCode, font: LCDFont.badge(size: 8, weight: .bold),
                                 color: .white, anchor: .trailing)
                         .frame(width: 19, height: 11)
                     LCDMapLabel(text: language.name(destination).uppercased(),

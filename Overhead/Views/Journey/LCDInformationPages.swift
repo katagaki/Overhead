@@ -791,7 +791,7 @@ struct LCDConnectionStack: View {
             let capacity = Int((height / (fontSize * pitch)).rounded())
             guard rows < capacity else { return [] }
             let available = columnWidth - 3 - fontSize * pitch * 0.93
-            let font = UIFont(name: LCDFont.latinName(for: .bold), size: fontSize) ?? .boldSystemFont(ofSize: fontSize)
+            let font = UIFont.systemFont(ofSize: fontSize, weight: .bold)
             let candidates = captions.indices.compactMap { i -> (Int, CGFloat)? in
                 guard viaNames[displayed[i].id] == nil, captions[i].lcdRows(after: 0).count > 1 else { return nil }
                 let width = (captions[i] as NSString).size(withAttributes: [.font: font]).width

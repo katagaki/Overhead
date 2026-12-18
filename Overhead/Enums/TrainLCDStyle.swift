@@ -58,33 +58,38 @@ enum TrainLCDStyle: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Japanese aesthetic label, shown verbatim.
-    var label: String {
+    /// Keep the equipment name and route separate so cards can wrap between them.
+    var displayName: (model: String, line: String?) {
         switch self {
-        case .joban: return "常磐線"
-        case .jobanRenewed: return "常磐線（更新型）"
-        case .keihinTohoku: return "京浜東北線（旧型）"
-        case .keihinTohokuNumbered: return "京浜東北線（駅番号付き）"
-        case .yamanote: return "山手線"
-        case .yamanoteClassic: return "山手線（旧型曲線図）"
-        case .tokyoMetro: return "メトロ"
-        case .ledMatrix: return "3色LED"
-        case .kivotos: return "キヴォトス広域都市鉄道"
-        case .shinkansen: return "新幹線テロップ"
-        case .hankyu: return "阪急"
-        case .tube: return "ロンドン地下鉄"
-        case .find: return "NY地下鉄FIND"
-        case .neon: return "近未来メトロ"
-        case .galaxy: return "銀河急行"
-        case .rinkai: return "りんかい線"
-        case .rinkaiClassic: return "りんかい線（駅番号なし）"
-        case .tsukubaExpress: return "つくばエクスプレス"
-        case .tsukubaExpressFullWidth: return "つくばエクスプレス（全幅）"
-        case .tsukubaExpressClassic: return "つくばエクスプレス（旧型）"
-        case .keisei: return "京成（15インチ）"
-        case .keiseiWide: return "京成（17インチ）"
-        case .mrt: return "シンガポールMRT"
+        case .joban: return ("E233系2000番台", "常磐線")
+        case .jobanRenewed: return ("E233系2000番台", "常磐線・更新型")
+        case .keihinTohoku: return ("E233系1000番台", "京浜東北線・旧型")
+        case .keihinTohokuNumbered: return ("E233系1000番台", "京浜東北線・駅番号付き")
+        case .yamanote: return ("E235系", "山手線")
+        case .yamanoteClassic: return ("E235系", "山手線・旧型曲線図")
+        case .tokyoMetro: return ("16000系・1000系", "千代田線・銀座線")
+        case .ledMatrix: return ("E233系3000番台", "東海道線・3色LED")
+        case .shinkansen: return ("E5系", "東北新幹線")
+        case .hankyu: return ("1000系", "阪急神戸線・宝塚線")
+        case .tube: return ("S Stock", "ロンドン地下鉄")
+        case .find: return ("R160", "NY地下鉄・FIND")
+        case .rinkai: return ("70-000形", "りんかい線")
+        case .rinkaiClassic: return ("70-000形", "りんかい線・駅番号なし")
+        case .tsukubaExpress: return ("TX-3000系", "つくばエクスプレス")
+        case .tsukubaExpressFullWidth: return ("TX-3000系", "つくばエクスプレス・全幅")
+        case .tsukubaExpressClassic: return ("TX-2000系", "つくばエクスプレス")
+        case .keisei: return ("3000形", "京成本線・15インチ")
+        case .keiseiWide: return ("3000形", "京成本線・17インチ")
+        case .mrt: return ("C151B・C151C", "シンガポールMRT")
+        case .kivotos: return ("キヴォトス広域都市鉄道", nil)
+        case .neon: return ("近未来メトロ", nil)
+        case .galaxy: return ("銀河急行", nil)
         }
+    }
+
+    var label: String {
+        let (model, line) = displayName
+        return line.map { "\(model)（\($0)）" } ?? model
     }
 }
 
