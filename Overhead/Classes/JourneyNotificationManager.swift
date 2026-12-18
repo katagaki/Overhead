@@ -193,7 +193,7 @@ final class JourneyNotificationManager: NSObject, UNUserNotificationCenterDelega
     /// time settles it where the platform depends on the train.
     private func boardingPlatform(at station: Station, next: Station?, departingAt date: Date) -> String? {
         guard let next,
-              let line = StaticTrainData.line(containingStationId: station.id)
+              let line = StaticTrainData.line(containingStationId: station.id, on: date)
         else { return nil }
         return line.boardingPlatform(atStationId: station.id, nextStationId: next.id,
                                      departureAt: date)

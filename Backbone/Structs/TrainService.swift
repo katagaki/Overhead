@@ -4,6 +4,8 @@ public struct TrainService: Identifiable, Codable {
     public let id: String              // Train number / service ID
     public let lineId: String
     public let trainType: TrainType
+    /// On a through train, timetable indices where the departure type changes.
+    public private(set) var typeChanges: [Int: TrainType]?
     public let direction: Direction
     public let timetable: [TimetableEntry]
     public let destinationStationId: String
@@ -38,6 +40,88 @@ public struct TrainService: Identifiable, Codable {
         self.throughDestination = throughDestination
     }
 
+    /// One train across consecutive runs: a loop's next circuit, or the
+    /// partner line's run it carries on as. The joining stop keeps the
+    /// first run's station ID, as composite lines do.
+    public static func joining(_ services: [TrainService], lineId: String,
+                               direction: Direction) -> TrainService? {
+        guard let first = services.first, let last = services.last,
+              services.allSatisfy({ !$0.timetable.isEmpty }) else { return nil }
+        var entries: [TimetableEntry] = []
+        var changes: [Int: TrainType] = [:]
+        var previous = first.trainType
+        for service in services {
+            var timetable = service.timetable[...]
+            if let last = entries.last, let joining = timetable.first {
+                if service.trainType != previous {
+                    changes[entries.count - 1] = service.trainType
+                    previous = service.trainType
+                }
+                entries[entries.count - 1] = TimetableEntry(
+                    id: last.id,
+                    stationId: last.stationId,
+                    arrivalTime: last.arrivalTime ?? last.departureTime,
+                    departureTime: joining.departureTime ?? joining.arrivalTime,
+                    arrivalDoorSide: last.arrivalDoorSide
+                )
+                timetable = timetable.dropFirst()
+            }
+            entries.append(contentsOf: timetable)
+        }
+        var train = TrainService(
+            id: services.map(\.id).joined(separator: "+"),
+            lineId: lineId,
+            trainType: first.trainType,
+            direction: direction,
+            timetable: entries,
+            destinationStationId: entries.last?.stationId ?? last.destinationStationId,
+            originatesAtStart: first.originatesAtStart,
+            throughDestination: last.throughDestination
+        )
+        if !changes.isEmpty { train.typeChanges = changes }
+        return train
+    }
+
+    /// The Negishi section records a Yokohama Line handoff at Higashi-Kanagawa.
+    /// A train starting or terminating locally there is not a through service.
+    public var isYokohamaThroughService: Bool {
+        let junction = "Station:JR-East.KeihinTohoku.HigashiKanagawa"
+        guard lineId == "Railway:JR-East.KeihinTohoku", timetable.count > 1 else { return false }
+        return (timetable.last?.stationId == junction && (throughDestination != nil || timetable.last?.departureTime != nil))
+            || (timetable.first?.stationId == junction && !originatesAtStart)
+    }
+
+    /// The early local shuttle starts at Higashi-Kanagawa with an eight-car set.
+    public var usesYokohamaFormation: Bool {
+        isYokohamaThroughService || (lineId == "Railway:JR-East.KeihinTohoku"
+            && timetable.first?.stationId == "Station:JR-East.KeihinTohoku.HigashiKanagawa"
+            && timetable.last?.stationId == "Station:JR-East.KeihinTohoku.Sakuragicho")
+    }
+
+    /// Odakyu locals also run in shorter formations. The ten-car commuter
+    /// diagram applies to Chiyoda through services, including a single-line
+    /// timetable that records the handoff only at Yoyogi-Uehara.
+    public var isOdakyuChiyodaCommuter: Bool {
+        let junction = "Station:Odakyu.Odawara.YoyogiUehara"
+        guard timetable.count > 1 else { return false }
+        func commuter(_ type: TrainType) -> Bool {
+            switch type {
+            case .local, .semiExpress, .commuterSemiExpress, .express, .rapidExpress: true
+            default: false
+            }
+        }
+        guard commuter(trainType), typeChanges?.values.allSatisfy(commuter) != false else { return false }
+        if timetable.first?.stationId == junction && !originatesAtStart { return true }
+        if timetable.last?.stationId == junction && throughDestination != nil { return true }
+
+        // A joined timetable keeps the junction ID of the incoming line.
+        return zip(timetable, timetable.dropFirst()).contains { a, b in
+            (a.stationId == "Station:TokyoMetro.Chiyoda.YoyogiUehara" &&
+             b.stationId.hasPrefix("Station:Odakyu.Odawara.")) ||
+            (a.stationId == junction && b.stationId.hasPrefix("Station:TokyoMetro.Chiyoda."))
+        }
+    }
+
     public enum TrainType: String, Codable, Sendable, CaseIterable {
         case local = "Local"
         case semiExpress = "SemiExpress"
@@ -61,6 +145,13 @@ public struct TrainService: Identifiable, Codable {
         public init(from decoder: Decoder) throws {
             let raw = try decoder.singleValueContainer().decode(String.self)
             self = TrainType(rawValue: raw) ?? .other
+        }
+
+        /// The Sky Access feed uses both limited-express codes for the
+        /// orange service. The same codes on the Main Line have other names.
+        public func isAccessExpress(on lineId: String) -> Bool {
+            guard self == .limitedExpress || self == .rapidLimitedExpress else { return false }
+            return lineId.split(separator: "+").contains("Railway:Keisei.NaritaSkyAccess")
         }
 
         public var displayName: String { rawValue }

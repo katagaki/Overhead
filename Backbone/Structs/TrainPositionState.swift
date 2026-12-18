@@ -5,7 +5,7 @@ public struct TrainPositionState: Codable, Equatable {
     public let segmentFrom: Int           // Index into journeyStations
     public let segmentTo: Int
     public let segmentProgress: Double    // 0.0 ... 1.0 within current segment
-    public let currentStationIndex: Int?  // Non-nil if dwelling at a station
+    public internal(set) var currentStationIndex: Int?  // Non-nil if dwelling at a station
     public let nextStationName: String
     public let nextStationNameEn: String
     public let delayMinutes: Int

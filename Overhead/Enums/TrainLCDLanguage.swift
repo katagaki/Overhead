@@ -44,6 +44,15 @@ extension TrainLCDLanguage {
     /// Station name in this language, falling back to Japanese.
     func name(_ station: Station) -> String { text(station.names) }
 
+    var jrLinesLabel: String {
+        switch self {
+        case .ja: return "JR線"
+        case .en: return "JR Lines"
+        case .zh: return "JR线"
+        case .ko: return "JR선"
+        }
+    }
+
     func lineName(_ line: TrainLine) -> String {
         switch self {
         case .ja: return line.name
@@ -58,24 +67,14 @@ extension TrainLCDLanguage {
         text(journey.destinationNames)
     }
 
-    /// Train type. The data carries ja/en only; the Japanese kanji read the
-    /// same in Chinese (快速, 急行, 特急…), so Chinese reuses them, and Korean
-    /// signage sets those same words in hangul.
-    func typeName(ja: String, en: String) -> String {
+    /// Use the timetable's translations even when a display abbreviates the Japanese label.
+    func typeName(_ type: TrainService.TrainType, local: String = "各駅停車", english: String? = nil) -> String {
         switch self {
-        case .en: return en
-        case .ko: return Self.koreanType(ja)
-        default: return ja
+        case .ja: return type == .local ? local : type.displayNameJa
+        case .en: return english ?? type.displayNameEn
+        case .ko: return type.displayNameKo
+        case .zh: return type.displayNameZhHans
         }
-    }
-
-    /// Word by word, so composites (通勤快速 → 통근쾌속) come out for free.
-    private static func koreanType(_ ja: String) -> String {
-        let readings = [("各駅停車", "각역정차"), ("各停", "각역정차"), ("区間", "구간"),
-                        ("通勤", "통근"), ("特別", "특별"), ("快速", "쾌속"),
-                        ("準急", "준급"), ("急行", "급행"), ("快特", "쾌특"),
-                        ("特急", "특급"), ("ライナー", "라이너"), ("列車", "열차")]
-        return readings.reduce(ja) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
     }
 
     /// 号車
@@ -125,6 +124,16 @@ extension TrainLCDLanguage {
         case .en: return "for \(name)"
         case .zh: return "开往\(name)"
         case .ko: return "\(name) 방면"
+        }
+    }
+
+    /// The passenger changes here, but the train can continue beyond this stop.
+    func changeLabel(_ name: String) -> String {
+        switch self {
+        case .ja: return "\(name)まで"
+        case .en: return "to \(name)"
+        case .zh: return "至\(name)"
+        case .ko: return "\(name)까지"
         }
     }
 
@@ -211,10 +220,19 @@ enum LCDLanguageRotation {
     static func selected(
         _ defaults: UserDefaults = .standard
     ) -> [TrainLCDLanguage] {
-        guard let stored = defaults.string(forKey: storageKey) else { return `default` }
-        let picked = Set(stored.split(separator: ",").map(String.init))
+        selected(raw: defaults.string(forKey: storageKey) ?? "")
+    }
+
+    static func selected(raw: String) -> [TrainLCDLanguage] {
+        let picked = Set(raw.split(separator: ",").map(String.init))
         let languages = TrainLCDLanguage.allCases.filter { picked.contains($0.rawValue) }
         return languages.isEmpty ? `default` : languages
+    }
+
+    /// JR East dot matrices have Japanese and English pages only.
+    static func tickerLanguages(raw: String) -> [TrainLCDLanguage] {
+        let supported = selected(raw: raw).filter { $0 == .ja || $0 == .en }
+        return supported.isEmpty ? [.ja] : supported
     }
 
     static func store(_ languages: [TrainLCDLanguage],
@@ -227,11 +245,22 @@ enum LCDLanguageRotation {
     /// Reduce Motion holds each language twice as long.
     static let reducedMotionFlipSeconds = 8.0
 
+    /// Hold each information page longer under Reduce Motion. Blink state
+    /// stays steady, but the alternate page still needs to be shown.
+    static func secondHalf(at date: Date, reduceMotion: Bool) -> Bool {
+        let period = reduceMotion ? reducedMotionFlipSeconds : flipSeconds
+        return Int(date.timeIntervalSinceReferenceDate / (period / 2)) % 2 != 0
+    }
+
     /// The language on screen at `date`. A single selection never flips.
     static func current(at date: Date,
                         reduceMotion: Bool = false,
                         defaults: UserDefaults = .standard) -> TrainLCDLanguage {
-        let languages = selected(defaults)
+        current(at: date, reduceMotion: reduceMotion, languages: selected(defaults))
+    }
+
+    static func current(at date: Date, reduceMotion: Bool, languages: [TrainLCDLanguage]) -> TrainLCDLanguage {
+        guard !languages.isEmpty else { return .ja }
         guard languages.count > 1 else { return languages[0] }
         let seconds = reduceMotion ? reducedMotionFlipSeconds : flipSeconds
         let step = Int(date.timeIntervalSinceReferenceDate / seconds)

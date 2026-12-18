@@ -12,6 +12,8 @@ struct CustomStation: Identifiable, Codable, Hashable {
     var nameEn: String = ""
     var latitude: Double?
     var longitude: Double?
+    var findConnections: String?
+    var wheelchairAccessible: Bool?
 
     var hasCoordinates: Bool { latitude != nil && longitude != nil }
 
@@ -93,7 +95,9 @@ struct CustomLine: Identifiable, Codable, Hashable {
                 nameEn: station.nameEn.isEmpty ? station.name : station.nameEn,
                 stationCode: stationCode(at: index),
                 latitude: station.latitude,
-                longitude: station.longitude
+                longitude: station.longitude,
+                findConnections: station.findConnections,
+                wheelchairAccessible: station.wheelchairAccessible
             )
         }
     }

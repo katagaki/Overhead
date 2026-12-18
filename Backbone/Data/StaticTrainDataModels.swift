@@ -324,6 +324,8 @@ public struct ScheduleRevision: Codable, Hashable {
     public var stopPatterns: [TrainService.TrainType: Set<Int>]? = nil
     /// Platforms move at 改正 and during 工事, so they revise like the timetable.
     public var platforms: [String: String]? = nil
+    /// Station ID and track separated by |. @A/@D share a layout by direction, * across the station.
+    public var platformGuides: [String: PlatformGuide]? = nil
     public var runPlatforms: [String: [String: String]]? = nil
 
     /// `validFrom` as a JST day number (yyyyMMdd), or nil if unparseable.
@@ -365,9 +367,12 @@ public struct StaticTrainLine: Codable, Hashable {
     /// no track is usual, this is absent and `runPlatforms` carries every train.
     /// nil is an ordinary answer, not missing data to be filled in later.
     public var platforms: [String: String]? = nil
+    /// Station ID and track separated by |. @A/@D share a layout by direction, * across the station.
+    public var platformGuides: [String: PlatformGuide]? = nil
     /// Platforms that depend on the train rather than the direction, keyed like
     /// `exactStationTimes` — `"<calendar>|<A|D>|<stationId>"` — and then by the
-    /// train's departure time there.
+    /// train's departure time there. At JK13 the additional |Yokohama suffix
+    /// distinguishes through departures sharing a minute with the main line.
     ///
     /// Where the station-direction also has a `platforms` entry that is the
     /// usual track and this lists only the trains leaving from somewhere else;
@@ -460,6 +465,7 @@ public struct StaticTrainLine: Codable, Hashable {
             if let v = rev.timetableRuns { line.timetableRuns = v }
             if let v = rev.stopPatterns { line.stopPatterns = v }
             if let v = rev.platforms { line.platforms = v }
+            if let v = rev.platformGuides { line.platformGuides = v }
             if let v = rev.runPlatforms { line.runPlatforms = v }
         }
         return line
@@ -477,11 +483,21 @@ public struct StaticTrainLine: Codable, Hashable {
                          calendar: ScheduleCalendar? = nil) -> String? {
         let suffix = ascending ? "A" : "D"
         if let departure, let calendar,
-           let byTrain = runPlatforms?["\(calendar.rawValue)|\(suffix)|\(stationId)"],
-           let platform = byTrain[departure] {
+           let platform = runPlatform(board: "\(calendar.rawValue)|\(suffix)|\(stationId)", departure: departure) {
             return platform
         }
         return platforms?["\(stationId)|\(suffix)"]
+    }
+
+    /// Timetable entries may use clock time for a service-day departure.
+    /// Keep the supplied calendar and board, including the Yokohama branch.
+    private func runPlatform(board: String, departure: String) -> String? {
+        guard let times = runPlatforms?[board] else { return nil }
+        if let exact = times[departure] { return exact }
+        guard let seconds = TimetableEntry.parseRailTime(departure),
+              seconds >= 0, seconds < ServiceDay.rolloverHour * 3600,
+              StaticTimetableGenerator.timeString(seconds / 60) == departure else { return nil }
+        return times[StaticTimetableGenerator.timeString(seconds / 60 + 1440)]
     }
 
     /// The platform to board at, for someone riding on toward `nextStationId`.
@@ -490,7 +506,7 @@ public struct StaticTrainLine: Codable, Hashable {
     public func boardingPlatform(atStationId stationId: String, nextStationId: String,
                                  departure: String? = nil,
                                  calendar: ScheduleCalendar? = nil) -> String? {
-        guard platforms != nil || runPlatforms != nil,
+        guard stationId != nextStationId, platforms != nil || runPlatforms != nil,
               let ascending = ascends(from: stationId, to: nextStationId)
         else { return nil }
         return platform(atStationId: stationId, ascending: ascending,
@@ -504,7 +520,7 @@ public struct StaticTrainLine: Codable, Hashable {
     /// both readings of the clock are tried before the direction's usual track.
     public func boardingPlatform(atStationId stationId: String, nextStationId: String,
                                  departureAt date: Date) -> String? {
-        guard platforms != nil || runPlatforms != nil,
+        guard stationId != nextStationId, platforms != nil || runPlatforms != nil,
               let ascending = ascends(from: stationId, to: nextStationId)
         else { return nil }
         for (departure, calendar) in Self.railTimes(at: date) {
@@ -525,6 +541,25 @@ public struct StaticTrainLine: Codable, Hashable {
         // one a service actually takes.
         let forward = (to - from + stations.count) % stations.count
         return forward != 0 && forward <= stations.count / 2
+    }
+
+    /// Joined timetables keep the incoming line's ID at a shared junction.
+    /// Only translate it when both lines identify the same handoff.
+    public func arrivalAscends(from previous: String, to stop: String,
+                               incomingLine: @autoclosure () -> StaticTrainLine?) -> Bool? {
+        guard previous != stop else { return nil }
+        if let direction = ascends(from: previous, to: stop) { return direction }
+        guard let incoming = incomingLine(), incoming.id != id,
+              incoming.throughServices.contains(where: {
+                  $0.junctionStationId == previous && $0.connectingLineId == id
+              }),
+              let junction = incoming.stations.first(where: { $0.id == previous }),
+              let local = throughServices.first(where: { link in
+                  link.connectingLineId == incoming.id && stations.contains {
+                      $0.id == link.junctionStationId && $0.name == junction.name
+                  }
+              }), local.junctionStationId != stop else { return nil }
+        return ascends(from: local.junctionStationId, to: stop)
     }
 
     /// The "HH:mm" a departure could be filed under, with the timetable each
@@ -2291,5 +2326,224 @@ public enum StaticTimetableGenerator {
             collect(runs, from: idx)
         }
         return result
+    }
+}
+
+/// Access points are measured in car lengths from the car 1 end, independent of screen orientation.
+public struct PlatformGuide: Codable, Hashable {
+    public enum Facility: String, Codable { case stairs, elevator, escalator, stairsAndEscalator }
+    public struct Access: Codable, Hashable {
+        public fileprivate(set) var position: Double
+        public let facility: Facility
+        /// Schematic center on Yamanote, Ginza, renewed Jōban, Keihin–Tōhoku and TX-3000 displays, in car lengths.
+        /// Keep the physical position for door guidance and older diagrams.
+        public var onboardPosition: Double? = nil
+        public var onboardCenter: Double {
+            guard let onboardPosition, onboardPosition >= 0,
+                  abs(onboardPosition - position) <= 0.5 else { return position }
+            return onboardPosition
+        }
+        /// Keihin–Tōhoku draws end stairs in the margins beside the train.
+        public func keihinCenter(cars: Int) -> Double {
+            guard let onboardPosition, abs(onboardPosition - position) <= 0.5,
+                  facility == .stairs || (0..<Double(cars)).contains(onboardPosition) else { return position }
+            return onboardPosition
+        }
+        /// Single gate or multiple gates served by the same physical facility.
+        public var gateIndex: Int? = nil
+        /// Leads to a gate via a connecting platform.
+        public var toConnectingGate: Bool? = nil
+        public var sharedGateIndices: [Int]? = nil
+        /// Physical slope along the train, independent of escalator operation.
+        public enum LowerEnd: String, Codable { case firstCar, lastCar }
+        public var lowerEnd: LowerEnd? = nil
+        public enum EscalatorDirection: String, Codable { case up, down }
+        public var escalatorDirection: EscalatorDirection? = nil
+
+        public func slopesDownToRight(reversed: Bool) -> Bool {
+            guard facility != .elevator else { return false }
+            return (lowerEnd == .lastCar) != reversed
+        }
+    }
+    public struct Gate: Codable, Hashable {
+        public let ja: String
+        public let en: String
+        public let exits: String?
+        /// Optional bilingual caption for narrow platform banners.
+        public struct Caption: Codable, Hashable {
+            public let ja: String
+            public let en: String
+        }
+        public var compact: Caption? = nil
+        /// Direct access from the platform, measured from the car 1 end.
+        public let position: Double?
+    }
+    public private(set) var cars: Int
+    public private(set) var access: [Access]
+    /// Same facilities in car order, measured against the shorter Yokohama train.
+    public var eightCarPositions: [Double]? = nil
+
+    func forFormation(cars requested: Int) -> PlatformGuide? {
+        if cars == requested { return self }
+        guard cars == 10, requested == 8, let positions = eightCarPositions,
+              positions.count == access.count, positions == positions.sorted(),
+              positions.allSatisfy({ (0..<8).contains($0) }),
+              gates.allSatisfy({ $0.position == nil }),
+              rampPositions?.isEmpty != false, restroomPositions?.isEmpty != false else { return nil }
+        var result = self
+        result.cars = requested
+        for i in access.indices {
+            result.access[i].position = positions[i]
+            result.access[i].onboardPosition = nil
+        }
+        return result
+    }
+
+    public let gates: [Gate]
+    /// Applies only between two same-direction calls, never at a turnback.
+    public enum IntermediateDirection: String, Codable { case ascending = "A", descending = "D" }
+    public var intermediateDirection: IntermediateDirection? = nil
+    /// Odakyu types with a verified platform on a Chiyoda through service.
+    public var chiyodaThroughTypesA: [String]? = nil
+    public var chiyodaThroughTypesD: [String]? = nil
+    public var connectingGate: Gate? = nil
+
+    public var connectingAccess: [Int] {
+        guard connectingGate != nil else { return [] }
+        return access.indices.filter {
+            let point = access[$0]
+            return point.toConnectingGate == true && point.gateIndex == nil && point.sharedGateIndices == nil
+        }
+    }
+
+    /// Platform-level toilets measured from the car 1 end, like access points.
+    public var restroomPositions: [Double]? = nil
+    /// Step-free ramps, in car lengths from car 1. Older clients can ignore these.
+    public var rampPositions: [Double]? = nil
+
+    /// Use the older ungrouped layout for incomplete or invalid associations.
+    public var hasGateGroups: Bool {
+        // The Yamanote connector layout requires disjoint access groups.
+        guard access.allSatisfy({ $0.sharedGateIndices == nil }) else { return false }
+        let indices = access.compactMap(\.gateIndex)
+        return !indices.isEmpty && indices == indices.sorted() && Set(indices) == Set(gates.indices)
+    }
+    /// Midpoints of the access groups, in car units. Direct gates can be
+    /// interspersed with stairs or lifts, or be the only exits on a platform.
+    public var gateCenters: [Double]? {
+        guard !gates.isEmpty else { return nil }
+        var groups = gates.map { $0.position.map { [$0] } ?? [] }
+        for point in access {
+            if let shared = point.sharedGateIndices {
+                guard point.gateIndex == nil, shared.count >= 2,
+                      shared == Set(shared).sorted() else { return nil }
+                for index in shared {
+                    guard groups.indices.contains(index) else { return nil }
+                    groups[index].append(point.position)
+                }
+            } else if let index = point.gateIndex {
+                guard groups.indices.contains(index) else { return nil }
+                groups[index].append(point.position)
+            }
+        }
+        var centers: [Double] = []
+        for group in groups {
+            guard let first = group.min(), let last = group.max(),
+                  first >= 0, last < Double(cars) else { return nil }
+            let center = (first + last) / 2
+            guard center >= (centers.last ?? 0) else { return nil }
+            centers.append(center)
+        }
+        return centers
+    }
+
+    public let source: String
+    public let checked: String
+    public enum DoorSide: String, Codable { case left, right }
+    /// Relative to forward travel. The opposite direction is independent.
+    public var doorSideA: DoorSide? = nil
+    public var doorSideD: DoorSide? = nil
+}
+
+extension StaticTrainLine {
+    /// Departure tracks can describe an intermediate call, never a terminating arrival.
+    public func doorSide(for stop: TimetableEntry, ascending: Bool, calendar: ScheduleCalendar,
+                         service: TrainService? = nil) -> PlatformGuide.DoorSide? {
+        if let side = stop.arrivalDoorSide { return side }
+        guard stop.departureTime != nil || (ascending && stop.stationId == "Station:JR-East.KeihinTohoku.HigashiKanagawa"
+            && service?.isYokohamaThroughService == true && service?.timetable.last?.id == stop.id) else { return nil }
+        let guide = resolvedGuide(atStationId: stop.stationId, ascending: ascending,
+                                  departure: stop.departureTime, calendar: calendar, service: service)
+        return ascending ? guide?.doorSideA : guide?.doorSideD
+    }
+
+    private func resolvedGuide(atStationId stationId: String, ascending: Bool,
+                               departure: String?, calendar: ScheduleCalendar,
+                               service: TrainService? = nil, incomingLine: StaticTrainLine? = nil) -> PlatformGuide? {
+        guard let platformGuides else { return nil }
+        // The last local call stores the junction minute as arrival only.
+        // The JR Yokohama board has its own tracks, including simultaneous
+        // departures with the Keihin-Tohoku board. Never fall back to track 4.
+        if ascending, stationId == "Station:JR-East.KeihinTohoku.HigashiKanagawa",
+           let service, service.isYokohamaThroughService, service.timetable.last?.stationId == stationId {
+            guard let time = departure ?? service.timetable.last?.arrivalTime,
+                  let track = runPlatform(board: "\(calendar.rawValue)|A|\(stationId)|Yokohama", departure: time),
+                  track == "3" || track == "4" else { return nil }
+            return platformGuides[stationId + "|" + track]
+        }
+        let track = platform(atStationId: stationId, ascending: ascending, departure: departure, calendar: calendar)
+        if let track, let exact = platformGuides[stationId + "|" + track] { return exact }
+        // At a turnback station the regular arrival diagram is usable only
+        // for a train that continues past the station on the same line.
+        if track == nil, let departure, let calls = service?.timetable,
+           let index = calls.firstIndex(where: { $0.stationId == stationId && $0.departureTime == departure }),
+           index > 0, index + 1 < calls.count,
+           calls[index - 1].stationId != stationId, calls[index + 1].stationId != stationId,
+           // A Chiba train retains its own KS26 ID before Shin-Tsudanuma.
+           arrivalAscends(from: calls[index - 1].stationId, to: stationId, incomingLine: incomingLine) == ascending,
+           ascends(from: stationId, to: calls[index + 1].stationId) == ascending {
+            let direction: PlatformGuide.IntermediateDirection = ascending ? .ascending : .descending
+            let matches = platformGuides.filter { key, guide in
+                guide.intermediateDirection == direction && key.hasPrefix(stationId + "|")
+            }
+            if matches.count == 1 { return matches.first?.value }
+        }
+        // At Shimokitazawa two trains can depart in the same minute from
+        // different levels. A through-service rule needs an actual call
+        // and the type on the Odakyu side of the junction.
+        if track == nil, stationId == "Station:Odakyu.Odawara.ShimoKitazawa",
+           let service, service.isOdakyuChiyodaCommuter,
+           let index = service.timetable.firstIndex(where: { $0.stationId == stationId }),
+           let junction = service.timetable.firstIndex(where: {
+               $0.stationId == "Station:Odakyu.Odawara.YoyogiUehara" ||
+               $0.stationId == "Station:TokyoMetro.Chiyoda.YoyogiUehara"
+           }), (junction < index) == ascending {
+            let change = service.typeChanges?.keys.filter { $0 <= index }.max()
+            let type = change.flatMap { service.typeChanges?[$0] } ?? service.trainType
+            let matches = platformGuides.filter { key, guide in
+                let types = ascending ? guide.chiyodaThroughTypesA : guide.chiyodaThroughTypesD
+                return key.hasPrefix(stationId + "|") && types?.contains(type.rawValue) == true
+            }
+            if matches.count == 1 { return matches.first?.value }
+        }
+        // A directional guide describes features common to every possible track
+        // in that direction. Never choose one track from a list such as 1・2.
+        let directional = platformGuides[stationId + (ascending ? "|@A" : "|@D")]
+        return directional ?? platformGuides[stationId + "|*"]
+    }
+
+    public func platformGuide(atStationId stationId: String, ascending: Bool, cars: Int,
+                              departure: String?, calendar: ScheduleCalendar,
+                              service: TrainService? = nil, incomingLine: StaticTrainLine? = nil) -> PlatformGuide? {
+        guard let guide = resolvedGuide(atStationId: stationId, ascending: ascending,
+                                        departure: departure, calendar: calendar, service: service,
+                                        incomingLine: incomingLine)?.forFormation(cars: cars),
+              cars > 0,
+              !guide.access.isEmpty || guide.rampPositions?.isEmpty == false || guide.gates.contains(where: { $0.position != nil }),
+              (guide.rampPositions ?? []).allSatisfy({ $0 >= 0 && $0 < Double(cars) }),
+              guide.gates.compactMap(\.position).allSatisfy({ $0 >= 0 && $0 < Double(cars) }),
+              guide.access.allSatisfy({ $0.position >= 0 && $0.position < Double(cars) })
+        else { return nil }
+        return guide
     }
 }

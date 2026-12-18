@@ -363,8 +363,11 @@ extension JourneySession {
             state: state,
             lineColor: currentLineColor,
             orientation: defaults.string(forKey: TrainLCDOrientation.storageKey)
-                .flatMap(TrainLCDOrientation.init) ?? .left
+                .flatMap(TrainLCDOrientation.init) ?? .left,
+            selectedCar: lcdCarNumber
         )
+        .environment(\.metroReports, metroReports)
+        .environment(\.rinkaiReports, rinkaiReports)
         .frame(width: 360)
 
         // Unpadded (PiP) frames drop the bezel and the screen rounding: the

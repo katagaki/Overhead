@@ -62,6 +62,15 @@ enum StationNameScript {
 extension String {
     /// The name split at kanji/katakana boundaries (see `StationNameScript`).
     var scriptSegments: [String] { StationNameScript.segments(of: self) }
+
+    /// On a vertical route map the parenthesized secondary name occupies
+    /// its own column to the left of the main name.
+    var lcdStationColumns: [String] {
+        if self == "さいたま新都心" { return ["さいたま", "新都心"] }
+        guard let opening = firstIndex(where: { $0 == "（" || $0 == "(" }), opening != startIndex,
+              last == (self[opening] == "（" ? "）" : ")") else { return scriptSegments }
+        return [String(self[..<opening]), String(self[opening...])]
+    }
 }
 
 // MARK: - Horizontal: squash to fit one line (no wrap)
@@ -170,7 +179,7 @@ struct SpreadSquashName: View {
     let size: CGFloat
     var weight: Font.Weight = .heavy
     var color: Color = .black
-    /// The JR/Metro LCDs set their Japanese text in the bundled gothic.
+    /// The JR/Metro LCDs set their Japanese text in the LCD gothic face.
     var gothic: Bool = false
     @State private var packedWidth: CGFloat = 0
 
@@ -284,17 +293,26 @@ struct VerticalStationName: View {
     /// justifies first/last chars; the Joban family packs them).
     var justifiedSingle: Bool = false
     var columnSpacing: CGFloat = 1
-    /// The JR/Metro LCDs set their Japanese text in the bundled gothic.
+    /// The JR/Metro LCDs set their Japanese text in the LCD gothic face.
     var gothic: Bool = false
+    var splitQualifier = false
+    var justifySplit = true
+    var customColumns: [String]? = nil
 
     /// Glyphs that rotate 90° in vertical writing (chōonpu, wave/long dashes).
     private static let rotatedGlyphs: Set<Character> = ["ー", "ｰ", "〜", "～", "−", "－", "-"]
 
+    private func rotation(for character: Character) -> Angle {
+        if Self.rotatedGlyphs.contains(character) { return .degrees(90) }
+        if splitQualifier && "（）()".contains(character) { return .degrees(90) }
+        return .zero
+    }
+
     var body: some View {
-        let segments = name.scriptSegments
+        let segments = customColumns ?? (splitQualifier ? name.lcdStationColumns : name.scriptSegments)
         let maxCount = segments.map(\.count).max() ?? 1
         let natural = charBox * CGFloat(max(maxCount, 1))
-        let justify = justifiedSingle || segments.count > 1
+        let justify = justifiedSingle || (justifySplit && segments.count > 1)
         // Justified single names fill the whole area; split names size to the
         // tallest column so both columns share a height.
         let target = (justifiedSingle && segments.count == 1)
@@ -315,7 +333,7 @@ struct VerticalStationName: View {
                         Text(String(chars[j]))
                             .font(gothic ? LCDFont.gothic(size: fontSize, weight: weight)
                                          : .system(size: fontSize, weight: weight))
-                            .rotationEffect(Self.rotatedGlyphs.contains(chars[j]) ? .degrees(90) : .zero)
+                            .rotationEffect(rotation(for: chars[j]))
                             .frame(height: charBox)
                     }
                 }

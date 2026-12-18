@@ -169,6 +169,23 @@ struct CustomStationDetailView: View {
             }
 
             Section {
+                LabeledContent("CustomLine.FindConnections") {
+                    TextField("", text: Binding(
+                        get: { station.findConnections ?? "" },
+                        set: { station.findConnections = $0.isEmpty ? nil : $0 }
+                    ), prompt: Text(verbatim: "A-C-F"))
+                    .multilineTextAlignment(.trailing)
+                    .autocorrectionDisabled()
+                }
+                Toggle("CustomLine.FindWheelchair", isOn: Binding(
+                    get: { station.wheelchairAccessible == true },
+                    set: { station.wheelchairAccessible = $0 ? true : nil }
+                ))
+            } header: {
+                Text(verbatim: "FIND")
+            }
+
+            Section {
                 Button {
                     location.requestLocation { coordinate in
                         if let coordinate {

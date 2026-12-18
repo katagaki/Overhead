@@ -5,12 +5,14 @@ import Combine
 public enum LineDataError: LocalizedError {
     case badResponse(Int)
     case checksumMismatch(String)
+    case invalidLine(String)
     case schemaTooNew(Int)
 
     public var errorDescription: String? {
         switch self {
         case .badResponse(let code): return "Server returned \(code)"
         case .checksumMismatch(let file): return "\(file) did not match its checksum"
+        case .invalidLine(let folder): return "Could not read the expected line in \(folder)/Line.json"
         case .schemaTooNew(let v): return "Data format \(v) is newer than this app understands"
         }
     }
@@ -478,10 +480,19 @@ public final class LineDataInstaller: ObservableObject {
             for (item, result) in fetched {
                 switch result {
                 case .success(let (lineData, badgeData)):
-                    try write(item.line, lineData: lineData, badgeData: badgeData)
-                    if badgeData != nil { badgesChanged = true }
-                    if let lineData {
-                        installed.append(contentsOf: LineStore.decode(lineData, folder: item.line.folder) ?? [])
+                    do {
+                        let dir = LineDataStore.installedDirectory(folder: item.line.folder)
+                        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                        if let lineData {
+                            let lines = try LineStore.install(lineData, expectedID: item.line.id, in: dir)
+                            installed.append(contentsOf: lines)
+                        }
+                        if let badgeData {
+                            try badgeData.write(to: dir.appendingPathComponent("Badge.json"), options: .atomic)
+                            badgesChanged = true
+                        }
+                    } catch {
+                        failures.append(error)
                     }
                 case .failure(let error):
                     failures.append(error)
@@ -603,17 +614,6 @@ public final class LineDataInstaller: ObservableObject {
             badgeData = data
         }
         return (item, lineData, badgeData)
-    }
-
-    private func write(_ line: CatalogLine, lineData: Data?, badgeData: Data?) throws {
-        let dir = LineDataStore.installedDirectory(folder: line.folder)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        if let lineData {
-            try lineData.write(to: dir.appendingPathComponent("Line.json"), options: .atomic)
-        }
-        if let badgeData {
-            try badgeData.write(to: dir.appendingPathComponent("Badge.json"), options: .atomic)
-        }
     }
 
     // MARK: - Helpers

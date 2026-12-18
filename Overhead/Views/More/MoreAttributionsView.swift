@@ -16,6 +16,11 @@ struct MoreAttributionsView: View {
                     accurate or current; it does not represent the views of the \
                     operators or the ODPT center.
 
+                    When configured, the Ginza Line display uses Tokyo Metro \
+                    train status information from the Public Transportation \
+                    Open Data Center under the Public Transportation Open Data \
+                    Basic License. The app condenses service reports for display.
+
                     https://www.odpt.org
                     """)
             } header: {

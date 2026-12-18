@@ -17,6 +17,27 @@ struct JourneyView: View {
     /// The tapped stop, held while the rider says what they want to do there.
     @State private var replanChoice: ReplanChoice?
 
+    private var serviceNetwork: MetroServiceReport.Network? {
+        guard scenePhase == .active, !parentClockPaused, session.isUnderWay else { return nil }
+        switch TrainLCDStyle(stored: lcdStyleRaw) {
+        case .tokyoMetro where session.journey.line.id == "Railway:TokyoMetro.Ginza": return .tokyoMetro
+        case .rinkai, .rinkaiClassic, .keihinTohoku, .keihinTohokuNumbered: return .rinkai
+        default: return nil
+        }
+    }
+
+    private struct StatusRequest: Equatable {
+        let lineID: String
+        let network: MetroServiceReport.Network?
+    }
+
+    private var statusRequest: StatusRequest? {
+        guard scenePhase == .active, !parentClockPaused, session.isUnderWay,
+              let state = session.positionState, !session.journey.line.isCustom else { return nil }
+        let leg = session.journey.displayLeg(at: state)?.journey ?? session.journey
+        return StatusRequest(lineID: leg.line.id, network: serviceNetwork)
+    }
+
     private struct ReplanTarget: Identifiable {
         let stationIndex: Int
         let mode: ReplanSheet.Mode
@@ -44,6 +65,27 @@ struct JourneyView: View {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical, showsIndicators: false) {
                         VStack(spacing: 0) {
+                            if !session.operatorReports.isEmpty {
+                                TimelineView(.periodic(from: .now, by: 15)) { clock in
+                                    ForEach(MetroServiceReport.active(session.operatorReports, at: clock.date), id: \.lineID) { report in
+                                        if let name = report.lineName, let status = report.disruption,
+                                           let page = StaticTrainData.delayCheckInfo(forLineId: report.lineID),
+                                           let url = URL(string: page.localizedStatusPageURL) {
+                                            let rule = Catalog.line(id: report.lineID).flatMap {
+                                                Catalog.operatorInfo(id: $0.operatorId)?.serviceRule(for: report.lineID)
+                                            }
+                                            let attribution = rule?.sourceName.map { " · " + $0 } ?? ""
+                                            let source = rule?.sourceName == nil ? nil : rule?.source(statusPage: page.statusPageURL, lineID: report.lineID)
+                                            Link(destination: source ?? url) {
+                                                Label(name.localized + " · " + status.localized + attribution,
+                                                      systemImage: "exclamationmark.triangle.fill")
+                                                    .font(.subheadline.bold())
+                                            }
+                                            .padding(.top, 12)
+                                        }
+                                    }
+                                }
+                            }
                             if state.delayMinutes > 0 {
                                 journeyHeader(state: state)
                                     .padding(.top, 12)
@@ -82,8 +124,17 @@ struct JourneyView: View {
                             journey: journey,
                             state: state,
                             lineColor: lineColor,
-                            orientation: TrainLCDOrientation(rawValue: lcdOrientationRaw) ?? .left
+                            orientation: TrainLCDOrientation(rawValue: lcdOrientationRaw) ?? .left,
+                            selectedCar: session.lcdCarNumber
                         )
+                        .environment(\.metroReports, session.metroReports)
+                        .environment(\.rinkaiReports, session.rinkaiReports)
+                        .task(id: statusRequest) {
+                            session.operatorReports = []
+                            if let request = statusRequest {
+                                await session.watchOperatorStatus(lineID: request.lineID, network: request.network)
+                            }
+                        }
                         .environment(\.lcdClockPaused, parentClockPaused || scenePhase != .active)
                         // PiP docks here so restoring animates into the LCD.
                         .overlay {

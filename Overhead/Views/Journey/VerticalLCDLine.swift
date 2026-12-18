@@ -600,7 +600,7 @@ struct VerticalLCDLine: View {
     /// depends on which train turns up, that is what picks it.
     private func boardingPlatform(at station: Station, next: Station?) -> String? {
         guard let next,
-              let line = StaticTrainData.line(containingStationId: station.id)
+              let line = StaticTrainData.line(containingStationId: station.id, on: journey.serviceDay.midday)
         else { return nil }
         let departure = journey.journeyTimetable
             .first { $0.stationId == station.id }?.departureTime

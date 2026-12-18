@@ -6,21 +6,28 @@ public struct TimetableEntry: Identifiable, Codable {
     public let arrivalTime: String?   // "HH:mm" — may be >24:00
     public let departureTime: String? // "HH:mm"
 
-    public init(id: String, stationId: String, arrivalTime: String?, departureTime: String?) {
+    /// Explicit information for this arrival, including turnbacks without a departure.
+    public let arrivalDoorSide: PlatformGuide.DoorSide?
+
+    public init(id: String, stationId: String, arrivalTime: String?, departureTime: String?,
+                arrivalDoorSide: PlatformGuide.DoorSide? = nil) {
+        self.arrivalDoorSide = arrivalDoorSide
         self.id = id
         self.stationId = stationId
         self.arrivalTime = arrivalTime
         self.departureTime = departureTime
     }
 
+    /// Compare calls with Journey.railSeconds on the same service day.
+    /// A saved 00:15 call follows 23:55 just as a generated 24:15 call does.
     public func arrivalSeconds() -> Int? {
         guard let t = arrivalTime else { return nil }
-        return Self.parseRailTime(t)
+        return Self.railMinutes(t).map { $0 * 60 }
     }
 
     public func departureSeconds() -> Int? {
         guard let t = departureTime else { return nil }
-        return Self.parseRailTime(t)
+        return Self.railMinutes(t).map { $0 * 60 }
     }
 
     /// HH can exceed 23 (Japanese rail convention).

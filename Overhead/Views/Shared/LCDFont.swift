@@ -1,19 +1,42 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 // MARK: - LCD Fonts
 
-/// Faces for the JR / Tokyo Metro LCD simulations. The real displays set
-/// Japanese in 新ゴ — BIZ UDPGothic is Morisawa's own free UD stand-in — and
-/// romaji in Helvetica.
+/// Use the system Japanese gothic weights for the flat-panel displays.
+/// The dot-matrix panels have their own raster fonts.
 enum LCDFont {
+    #if canImport(UIKit)
+    private static let systemWeights = Set(UIFont.fontNames(forFamilyName: "Hiragino Sans"))
+    #endif
+
     static func gothic(size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        .custom(gothicName(for: weight), fixedSize: size)
+        // Dense transfer lists and minute labels need open counters.
+        return fixedGothic(size: size, weight: size <= 12 && weight == .bold ? .semibold : weight)
     }
 
-    static func gothicName(for weight: Font.Weight) -> String {
+    /// Keep a single stroke weight across different optical sizes on a route map.
+    static func fixedGothic(size: CGFloat, weight: Font.Weight) -> Font {
+        let face = gothicName(for: weight)
+        #if canImport(UIKit)
+        if !systemWeights.contains(face) {
+            let fallback = weight == .regular || weight == .light ? "BIZUDPGothic-Regular" : "BIZUDPGothic-Bold"
+            return .custom(fallback, fixedSize: size)
+        }
+        #endif
+        return .custom(face, fixedSize: size)
+    }
+
+    private static func gothicName(for weight: Font.Weight) -> String {
         switch weight {
-        case .medium, .semibold, .bold, .heavy, .black: return "BIZUDPGothic-Bold"
-        default: return "BIZUDPGothic-Regular"
+        case .black: return "HiraginoSans-W8"
+        case .heavy: return "HiraginoSans-W7"
+        case .bold: return "HiraginoSans-W6"
+        case .semibold: return "HiraginoSans-W5"
+        case .medium: return "HiraginoSans-W4"
+        default: return "HiraginoSans-W3"
         }
     }
 

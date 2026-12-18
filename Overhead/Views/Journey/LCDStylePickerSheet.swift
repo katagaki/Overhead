@@ -7,6 +7,7 @@ import Backbone
 /// Every cell shows the same fixed sample line so the previews stay cheap.
 struct LCDStylePickerSheet: View {
     @Binding var styleRaw: String
+    @ObservedObject var session: JourneySession
     @AppStorage(TrainLCDOrientation.storageKey)
     private var orientationRaw = TrainLCDOrientation.left.rawValue
     @AppStorage(LCDLanguageRotation.storageKey)
@@ -15,14 +16,40 @@ struct LCDStylePickerSheet: View {
 
     private var selectedStyle: TrainLCDStyle { TrainLCDStyle(stored: styleRaw) }
 
+    private var carCount: Int? {
+        guard let state = session.positionState else { return nil }
+        let journey = session.journey
+        let passenger = journey.passengerPosition(state)
+        let leg = journey.displayLeg(at: passenger)
+        return selectedStyle.carCount(journey: leg?.journey ?? journey, state: leg?.state ?? passenger)
+    }
+
+    private func carPicker(count: Int) -> some View {
+        let selection = Binding<Int?>(
+            get: { session.lcdCarNumber.flatMap { (1...count).contains($0) ? $0 : nil } },
+            set: { session.lcdCarNumber = $0 }
+        )
+        return HStack {
+            Label("LCD.Car.Number", systemImage: "tram.fill")
+            Spacer()
+            Picker("LCD.Car.Number", selection: selection) {
+                Text("LCD.Car.Simulated").tag(nil as Int?)
+                ForEach(1...count, id: \.self) { number in
+                    Text(verbatim: String(number)).tag(Optional(number))
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+        }
+        .padding(.horizontal, Self.horizontalPadding)
+    }
+
     private var orientation: TrainLCDOrientation {
         TrainLCDOrientation(rawValue: orientationRaw) ?? .left
     }
 
     private var languages: [TrainLCDLanguage] {
-        let picked = Set(languagesRaw.split(separator: ",").map(String.init))
-        let selected = TrainLCDLanguage.allCases.filter { picked.contains($0.rawValue) }
-        return selected.isEmpty ? LCDLanguageRotation.default : selected
+        LCDLanguageRotation.selected(raw: languagesRaw)
     }
 
     /// Toggling off the last language would leave the LCDs with nothing to show.
@@ -64,6 +91,7 @@ struct LCDStylePickerSheet: View {
                 let cellWidth = geo.size.width * Self.cellWidthFraction
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 6) {
+                        if let carCount { carPicker(count: carCount) }
                         ForEach(TrainLCDStyleCategory.allCases) { category in
                             Section {
                                 ScrollView(.horizontal, showsIndicators: false) {
@@ -106,7 +134,9 @@ struct LCDStylePickerSheet: View {
                                 }
                             }
                         } header: {
-                            if !selectedStyle.followsLanguageSelection {
+                            if selectedStyle == .ledMatrix || selectedStyle == .shinkansen {
+                                Text("LCD.Languages.Ticker")
+                            } else if !selectedStyle.followsLanguageSelection {
                                 Text("LCD.Languages.FixedStyle \(selectedStyle.label)")
                             }
                         }

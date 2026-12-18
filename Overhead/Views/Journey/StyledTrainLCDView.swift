@@ -37,9 +37,13 @@ extension EnvironmentValues {
     }
 }
 
-/// The screen clip every LCD style applies inside its bezel, with a subtle
-/// recessed glass finish so panels read as backlit hardware behind acrylic.
+/// Only the Millennium design adds a reflection over the display artwork.
+extension EnvironmentValues {
+    @Entry var lcdGlassReflection = false
+}
+
 struct LCDScreenClip: ViewModifier {
+    @Environment(\.lcdGlassReflection) private var reflection
     @Environment(\.lcdScreenCornerRadius) private var radius
 
     func body(content: Content) -> some View {
@@ -47,26 +51,28 @@ struct LCDScreenClip: ViewModifier {
         content
             .overlay {
                 ZStack {
-                    // Subtle anti-glare acrylic reflection across the upper-left corner.
-                    LinearGradient(
-                        stops: [
-                            .init(color: .white.opacity(0.055), location: 0.0),
-                            .init(color: .white.opacity(0.015), location: 0.32),
-                            .init(color: .clear, location: 0.52),
-                            .init(color: .black.opacity(0.03), location: 1.0),
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                    // Recessed top-edge inner shadow from the bezel lip.
-                    VStack(spacing: 0) {
+                    if reflection {
+                        // Subtle anti-glare acrylic reflection across the upper-left corner.
                         LinearGradient(
-                            colors: [.black.opacity(0.18), .clear],
-                            startPoint: .top,
-                            endPoint: .bottom
+                            stops: [
+                                .init(color: .white.opacity(0.055), location: 0.0),
+                                .init(color: .white.opacity(0.015), location: 0.32),
+                                .init(color: .clear, location: 0.52),
+                                .init(color: .black.opacity(0.03), location: 1.0),
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
                         )
-                        .frame(height: 3)
-                        Spacer(minLength: 0)
+                        // Recessed top-edge inner shadow from the bezel lip.
+                        VStack(spacing: 0) {
+                            LinearGradient(
+                                colors: [.black.opacity(0.18), .clear],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                            .frame(height: 3)
+                            Spacer(minLength: 0)
+                        }
                     }
                     // Crisp inner seating hairline.
                     shape
@@ -98,23 +104,127 @@ struct LCDBezel: ViewModifier {
     }
 }
 
+/// The formation depicted by the chosen screen, not a live consist report.
+extension TrainLCDStyle {
+    func carCount(journey: Journey, state: TrainPositionState) -> Int? {
+        switch self {
+        case .keihinTohoku, .keihinTohokuNumbered:
+            return !journey.line.isCustom && journey.service.usesYokohamaFormation ? 8 : 10
+        case .joban, .jobanRenewed, .rinkai, .rinkaiClassic: return 10
+        case .neon, .galaxy:
+            // Use the line's formation when its guides agree. Otherwise simulate ten cars.
+            if !journey.line.isCustom,
+               let guides = StaticTrainData.line(withId: journey.line.id, on: journey.serviceDay.midday)?.platformGuides,
+               let count = guides.values.first?.cars, count > 0,
+               guides.values.allSatisfy({ $0.cars == count }) {
+                return count
+            }
+            return 10
+        case .yamanote, .yamanoteClassic: return 11
+        case .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressClassic: return 6
+        case .tokyoMetro:
+            return !journey.line.isCustom && journey.line.id == "Railway:TokyoMetro.Ginza" ? 6 : 10
+        case .keisei, .keiseiWide:
+            let type = journey.activeTransfer(at: state)?.trainType ?? journey.displayTrainType(at: state)
+            return type == .local ? 6 : 8
+        case .hankyu:
+            // Orientation mirrors the drawing without changing the number of cars.
+            return HankyuPlatform.resolve(journey: journey, state: state, orientation: .left)?.guide.cars
+        default: return nil
+        }
+    }
+}
+
+struct LCDCar {
+    let number: Int
+    let simulated: Bool
+}
+
+extension EnvironmentValues {
+    @Entry var lcdCar = LCDCar(number: 1, simulated: true)
+}
+
 /// The single switch over `TrainLCDStyle`, shared by every LCD consumer.
 struct StyledTrainLCDView: View {
+    @Environment(\.rinkaiReports) private var rinkaiReports
+    @Environment(\.metroReports) private var reports
     let style: TrainLCDStyle
     let journey: Journey
     let state: TrainPositionState
     let lineColor: Color
     let orientation: TrainLCDOrientation
+    var selectedCar: Int? = nil
 
     var body: some View {
-        display
+        let passenger = passengerState
+        let leg = usesDisplayLeg ? journey.displayLeg(at: passenger) : nil
+        let ride = leg?.journey ?? journey
+        let position = leg?.state ?? passenger
+        let count = style.carCount(journey: ride, state: position) ?? 1
+        let choice = selectedCar.flatMap { (1...count).contains($0) ? $0 : nil }
+        let car = LCDCar(number: choice ?? Int(ride.id.uuid.0) % count + 1, simulated: choice == nil)
+        return display(journey: ride, passengerState: position, lineColor: leg?.journey.line.color ?? lineColor)
+            .environment(\.lcdCar, car)
+            .environment(\.lcdGlassReflection, style == .kivotos)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: accessibilitySummary))
+            .accessibilityLabel(Text(verbatim: accessibilitySummary(journey: ride, state: position)))
     }
 
-    private var accessibilitySummary: String {
+    private var usesDisplayLeg: Bool {
+        switch style {
+        case .neon, .galaxy: true
+        case .tokyoMetro, .joban, .jobanRenewed, .yamanote, .yamanoteClassic, .keihinTohoku, .keihinTohokuNumbered,
+             .keisei, .keiseiWide, .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressClassic, .rinkai, .rinkaiClassic, .hankyu: true
+        default: false
+        }
+    }
+
+    private var followsScheduledCalls: Bool {
+        switch style {
+        case .neon, .galaxy: true
+        case .joban, .jobanRenewed, .keihinTohoku, .keihinTohokuNumbered, .yamanote, .yamanoteClassic, .rinkai, .rinkaiClassic, .shinkansen, .find, .mrt, .hankyu, .tube, .ledMatrix, .tokyoMetro, .keisei, .keiseiWide, .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressClassic: true
+        default: false
+        }
+    }
+
+    private var passengerState: TrainPositionState {
+        guard followsScheduledCalls else { return state }
+        let showOrigin: Bool = switch style {
+        case .ledMatrix, .shinkansen, .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressClassic: true
+        default: false
+        }
+        return journey.passengerPosition(state, showOriginBeforeDeparture: showOrigin)
+    }
+
+    // The displayed leg has only the arriving train's timetable. Resolve the
+    // next boarding station from the original itinerary, before changing legs.
+    private var walkingChange: (arrivalID: String, line: TrainLine)? {
+        guard let departures = journey.transferDepartures,
+              let arrival = journey.lcdNextChange(passengerState),
+              let index = journey.transferStationIds.firstIndex(of: arrival.id),
+              departures.indices.contains(index) else { return nil }
+        let next = departures[index]
+        guard next.station.id != arrival.id,
+              let line = StaticTrainData.trainLines(atStationId: next.station.id)
+                .first(where: { $0.id == next.lineId }) else { return nil }
+        return (arrival.id, line)
+    }
+
+    private func accessibilitySummary(journey: Journey, state: TrainPositionState) -> String {
         let lineName = journey.line.localizedName
-        let type = journey.service.trainType.localizedDisplayName
+        let serviceType = usesDisplayLeg ? journey.displayTrainType(at: state) : journey.service.trainType
+        var type = serviceType.localizedDisplayName
+        let keisei = style == .keisei || style == .keiseiWide
+        if keisei {
+            let route = journey.airportServiceLine(at: state)
+            if journey.isKeiseiSkyliner {
+                type = "Skyliner"
+            } else if serviceType.isAccessExpress(on: route) {
+                type = String(localized: "LCD.Service.AccessExpress")
+            } else if serviceType == .rapidLimitedExpress && route == "Railway:Toei.Asakusa" {
+                type = String(localized: "LCD.Service.AirportLimitedExpress")
+            }
+        }
         let destination = journey.destinationNames.localized
         let service = String(localized: "LCD.A11y.Service \(lineName) \(type) \(destination)")
         let stations = journey.journeyStations
@@ -124,50 +234,80 @@ struct StyledTrainLCDView: View {
         } else if let index = state.currentStationIndex, stations.indices.contains(index) {
             position = String(localized: "LCD.A11y.NowAt \(stations[index].localizedName)")
         } else if stations.indices.contains(state.segmentTo) {
-            position = String(localized: "LCD.A11y.Next \(stations[state.segmentTo].localizedName)")
+            var next = followsScheduledCalls ? journey.scheduledCall(from: state.segmentTo) : nil
+            if keisei, let call = journey.skylinerCall(), next?.id == call.before,
+               journey.railSeconds(at: RailClock.now) < call.seconds + state.delayMinutes * 60 {
+                next = call.station
+            }
+            position = String(localized: "LCD.A11y.Next \((next ?? stations[state.segmentTo]).localizedName)")
         } else {
             return service
         }
-        return String(localized: "LCD.A11y.Summary \(service) \(position)")
+        let summary = String(localized: "LCD.A11y.Summary \(service) \(position)")
+        if style == .rinkai || style == .rinkaiClassic {
+            let notices = RinkaiLCDView.bulletins(rinkaiReports, at: RailClock.now).map(\.text)
+            return ([summary] + [state.lcdServiceStatus?.localizedJaEn].compactMap { $0 } + notices).joined(separator: ". ")
+        }
+        if style == .keihinTohoku || style == .keihinTohokuNumbered {
+            let alerts = MetroServiceReport.jrEastNotices(rinkaiReports, at: RailClock.now).map { notice in
+                [notice.line, notice.direction, notice.status, notice.cause]
+                    .compactMap { $0?.localizedJaEn }.filter { !$0.isEmpty }.joined(separator: ", ")
+            }
+            return ([summary] + [state.lcdServiceStatus?.localizedJaEn].compactMap { $0 } + alerts).joined(separator: ". ")
+        }
+        if (style == .neon || style == .galaxy || style == .ledMatrix), let status = state.lcdServiceStatus {
+            return summary + ". " + status.localizedJaEn
+        }
+        guard style == .tokyoMetro, journey.line.id == "Railway:TokyoMetro.Ginza" else { return summary }
+        let rows = GinzaServiceInformation.rows(reports, at: RailClock.now, journey: journey, state: state)
+        let alerts = rows.map { row in
+            row.cells.compactMap { $0?.localizedJaEn }.filter { !$0.isEmpty }.joined(separator: ", ")
+        }
+        return ([summary] + alerts).joined(separator: ". ")
     }
 
     @ViewBuilder
-    private var display: some View {
+    private func display(journey: Journey, passengerState: TrainPositionState, lineColor: Color) -> some View {
         switch style {
+        case .jobanRenewed:
+            RenewedJobanLCDView(journey: journey, state: passengerState, lineColor: lineColor, orientation: orientation)
         case .joban:
-            TrainLCDView(journey: journey, state: state, lineColor: lineColor, orientation: orientation)
-        case .keihinTohoku:
-            KeihinTohokuLineLCDView(journey: journey, state: state, lineColor: lineColor, orientation: orientation)
-        case .yamanote:
-            LoopLCDView(journey: journey, state: state, lineColor: lineColor, orientation: orientation)
+            TrainLCDView(journey: journey, state: passengerState, lineColor: lineColor, orientation: orientation)
+        case .keihinTohoku, .keihinTohokuNumbered:
+            KeihinTohokuLineLCDView(journey: journey, state: passengerState, lineColor: lineColor,
+                                    orientation: orientation, numbered: style == .keihinTohokuNumbered)
+        case .yamanote, .yamanoteClassic:
+            LoopLCDView(journey: journey, state: passengerState, lineColor: lineColor,
+                        orientation: orientation, classicArc: style == .yamanoteClassic)
         case .tokyoMetro:
-            MetroLCDView(journey: journey, state: state, lineColor: lineColor, orientation: orientation)
+            MetroLCDView(journey: journey, state: passengerState, lineColor: lineColor, orientation: orientation)
         case .ledMatrix:
-            LEDMatrixView(journey: journey, state: state, lineColor: lineColor)
+            LEDMatrixView(journey: journey, state: passengerState, lineColor: lineColor)
         case .kivotos:
             MillenniumLCDView(journey: journey, state: state, lineColor: lineColor, orientation: orientation)
         case .shinkansen:
-            ShinkansenTickerView(journey: journey, state: state, lineColor: lineColor)
+            ShinkansenTickerView(journey: journey, state: passengerState, lineColor: lineColor)
         case .hankyu:
-            HankyuLCDView(journey: journey, state: state, lineColor: lineColor, orientation: orientation)
+            HankyuLCDView(journey: journey, state: passengerState, lineColor: lineColor, orientation: orientation)
         case .tube:
-            TubeLCDView(journey: journey, state: state, lineColor: lineColor)
+            TubeLCDView(journey: journey, state: passengerState, lineColor: lineColor)
         case .find:
-            FindLCDView(journey: journey, state: state, lineColor: lineColor, orientation: orientation)
+            FindLCDView(journey: journey, state: passengerState, lineColor: lineColor, orientation: orientation)
         case .neon:
-            NeonLCDView(journey: journey, state: state, lineColor: lineColor, orientation: orientation)
+            NeonLCDView(journey: journey, state: passengerState, lineColor: lineColor, orientation: orientation)
         case .galaxy:
-            GalaxyLCDView(journey: journey, state: state, lineColor: lineColor, orientation: orientation)
-        case .rinkai:
-            RinkaiLCDView(journey: journey, state: state, lineColor: lineColor, orientation: orientation)
-        case .tsukubaExpress:
-            TsukubaExpressLCDView(journey: journey, state: state, lineColor: lineColor,
-                                  orientation: orientation)
-        case .keisei:
-            KeiseiLCDView(journey: journey, state: state, lineColor: lineColor,
-                          orientation: orientation)
+            GalaxyLCDView(journey: journey, state: passengerState, lineColor: lineColor, orientation: orientation)
+        case .rinkai, .rinkaiClassic:
+            RinkaiLCDView(journey: journey, state: passengerState, lineColor: lineColor,
+                          orientation: orientation, classic: style == .rinkaiClassic)
+        case .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressClassic:
+            TsukubaExpressLCDView(journey: journey, state: passengerState, lineColor: lineColor,
+                                  orientation: orientation, style: style)
+        case .keisei, .keiseiWide:
+            KeiseiLCDView(journey: journey, state: passengerState, transfer: journey.activeTransfer(at: passengerState),
+                          walkingChange: walkingChange, orientation: orientation, wide: style == .keiseiWide)
         case .mrt:
-            MRTLCDView(journey: journey, state: state, lineColor: lineColor,
+            MRTLCDView(journey: journey, state: passengerState, lineColor: lineColor,
                        orientation: orientation)
         }
     }
