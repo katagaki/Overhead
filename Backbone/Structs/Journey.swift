@@ -435,14 +435,14 @@ public struct Journey: Identifiable, Codable {
     }
 
     /// Calls on the current train. An early alighting choice does not shorten
-    /// the onboard map. An actual transfer does, until the rider changes trains.
-    public func remainingServiceCalls(from state: TrainPositionState) -> [Station] {
+    /// the onboard map. Only itinerary maps opt into calls on connecting trains.
+    public func remainingServiceCalls(from state: TrainPositionState, includingTransfers: Bool = false) -> [Station] {
         let index = state.currentStationIndex ?? state.segmentTo
         let path = journeyStations
         guard path.indices.contains(index) else { return [] }
         let changes = Set(transferStationIds)
         let pivot = index + (state.currentStationIndex == nil ? 0 : 1)
-        let change = changes.isEmpty ? nil : path[pivot...].firstIndex { changes.contains($0.id) }
+        let change = includingTransfers || changes.isEmpty ? nil : path[pivot...].firstIndex { changes.contains($0.id) }
         guard hasSchedule, !service.timetable.isEmpty else {
             let end = change ?? path.count - 1
             return Array(path[index...end])

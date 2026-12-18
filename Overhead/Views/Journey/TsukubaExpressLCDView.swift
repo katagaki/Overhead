@@ -36,6 +36,7 @@ private extension TrainLCDLanguage {
 /// The older narrow strip uses angled bilingual labels. The newer screen
 /// adds a service header and vertical Japanese names.
 struct TsukubaExpressLCDView: View {
+    @Environment(\.lcdItinerary) private var itinerary
     @Environment(\.lcdCar) private var lcdCar
     @AppStorage(LCDLanguageRotation.storageKey) private var languagesRaw = ""
     private var car: Int { lcdCar.number }
@@ -332,7 +333,7 @@ struct TsukubaExpressLCDView: View {
 
     // The narrow panel shades the lower edge. TX-3000 uses solid service colours.
     private func runFill(_ base: Color) -> AnyShapeStyle {
-        let base = serviceColor ?? base
+        let base = itinerary == nil ? (serviceColor ?? base) : base
         guard classic else { return AnyShapeStyle(base) }
         return AnyShapeStyle(LinearGradient(colors: [base.lcdTint(saturation: 1.5, brightness: 0.90),
                                 base.lcdTint(saturation: 1.6, brightness: 0.70)],
@@ -349,7 +350,7 @@ struct TsukubaExpressLCDView: View {
                 let guide = Int(seconds / (context.reduceMotion ? 6 : 3)) % 2 != 0
                 let kana = language == .ja && journey.line.id == "Railway:MIR.TsukubaExpress"
                     && LCDLanguageRotation.secondHalf(at: context.date, reduceMotion: context.reduceMotion)
-                let route = journey.lcdLinearRoute(state, operatorPrefix: "Railway:MIR.")
+                let route = (itinerary?.journey ?? journey).lcdLinearRoute(itinerary?.state ?? state, operatorPrefix: "Railway:MIR.")
                 let station = journey.scheduledCall(from: state.currentStationIndex ?? state.segmentTo)
                 let phase = LCDPhase.of(journey: journey, state: state, now: context.date, nextStop: station)
                 // The classic strip flashes only the selected car, leaving
@@ -1661,6 +1662,8 @@ struct TsukubaExpressLCDView: View {
     }
 
     private func stops(stations: [Station], focus: Int, now: Date) -> ([LCDStop], CGFloat) {
+        let journey = itinerary?.journey ?? self.journey
+        let state = itinerary?.state ?? self.state
         guard stations.indices.contains(focus) else { return ([], 0) }
         let entries = Dictionary(
             journey.service.timetable.map { ($0.stationId, $0) },

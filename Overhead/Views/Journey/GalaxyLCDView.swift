@@ -69,8 +69,8 @@ struct GalaxyLCDView: View {
                     .frame(height: 13)
                     ZStack {
                         HStack(spacing: 0) {
-                            Rectangle().fill(index == indices.first ? .clear : gold)
-                            Rectangle().fill(index == indices.last ? .clear : gold)
+                            Rectangle().fill(index == indices.first && !(index == 0 && board.multileg) ? .clear : board.incomingColor(left ? index + 1 : index, fallback: gold))
+                            Rectangle().fill(index == indices.last && !(index == 0 && board.multileg) ? .clear : board.incomingColor(left ? index : index + 1, fallback: gold))
                         }
                         .frame(height: 3)
                         if index == 0 {

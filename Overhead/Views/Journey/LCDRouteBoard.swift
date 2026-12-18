@@ -591,7 +591,7 @@ struct LCDRouteBoard: View {
                         let labelHeight: CGFloat = closeUp ? (codes ? 48 : tallNames ? 65 : 55) : (metro ? 35 : layout == .joban ? 34 : 40)
                         if closeUp && language.isLatin {
                             angledName(name, pitch: pitch, height: labelHeight,
-                                       trailingSpace: keihin && col.id == ordered.last?.id ? panelWidth - width - inset : nil)
+                                       trailingSpace: layout == .keihin && col.id == ordered.last?.id ? panelWidth - width - inset : nil)
                         } else {
                             // On both Keihin maps 横浜 and 桜木町 share a three-cell
                             // block above the band. Only longer names reach higher.
@@ -640,7 +640,7 @@ struct LCDRouteBoard: View {
     private func angledName(_ name: String, pitch: CGFloat, height: CGFloat, trailingSpace: CGFloat?) -> some View {
         let rows = name.lcdRows(after: 11)
         return Canvas { context, size in
-            let stacked = keihin && rows.count == 2
+            let stacked = layout == .keihin && rows.count == 2
             // On the original E233, Higashi- and Kanagawa straddle the
             // station center. The second row ends just above the strip.
             let inset: CGFloat = tallNames ? (stacked ? 3.6 : 2.2) : (rows.count == 2 ? 5 : 1)
@@ -669,6 +669,9 @@ struct LCDRouteBoard: View {
                 }
             }
         }
+        // Angled names extend into the unused space above the next column.
+        // Keep the station pitch while giving the canvas room to draw them.
+        .frame(width: pitch + height * 2, height: height)
         .frame(width: pitch, height: height)
     }
 

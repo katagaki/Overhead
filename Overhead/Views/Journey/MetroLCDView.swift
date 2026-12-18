@@ -7,6 +7,7 @@ import UIKit
 // MARK: - Metro LCD View
 
 struct MetroLCDView: View {
+    @Environment(\.lcdItinerary) private var itinerary
     @Environment(\.lcdCar) private var lcdCar
     let journey: Journey
     let state: TrainPositionState
@@ -67,7 +68,7 @@ struct MetroLCDView: View {
                 VStack(spacing: 0) {
                     // One information monitor. Connections sit above the local map,
                     // and both map scales keep the same service and station header.
-                    let route = journey.lcdLinearRoute(state, operatorPrefix: "Railway:TokyoMetro.")
+                    let route = (itinerary?.journey ?? journey).lcdLinearRoute(itinerary?.state ?? state, operatorPrefix: "Railway:TokyoMetro.")
                     let showNotice = ginza && phase == .next
                     let incidents = ginza ? GinzaServiceInformation.rows(reports, at: context.date, journey: journey, state: state) : []
                     let capacity = GinzaServiceInformation.capacity
@@ -89,7 +90,7 @@ struct MetroLCDView: View {
                     } else if page == .notice {
                         GinzaSafetyNotice()
                     } else if page == .overview {
-                        LCDRouteBoard(layout: .metro, journey: journey, state: state, lineColor: lineColor,
+                        LCDRouteBoard(layout: .metro, journey: itinerary?.journey ?? journey, state: itinerary?.state ?? state, lineColor: lineColor,
                                       orientation: orientation, language: language, now: context.date,
                                       markerLit: phase == .dwelling || context.isLit(period: 0.5))
                     } else {
@@ -457,7 +458,7 @@ struct MetroLCDView: View {
                                                      travelsForward: !mirrored),
                         fallback: lineColor
                     ) { color in
-                        if ginza {
+                        if ginza && itinerary == nil {
                             Rectangle().fill(Self.ginzaBand)
                         } else {
                             Rectangle().fill(mapGradient(color))
@@ -711,6 +712,8 @@ struct MetroLCDView: View {
     }
 
     private func columns(route: (stations: [Station], focus: Int), now: Date) -> ([MetroColumn], CGFloat) {
+        let journey = itinerary?.journey ?? self.journey
+        let state = itinerary?.state ?? self.state
         let (stations, focus) = route
         guard stations.indices.contains(focus) else { return ([], 0) }
         let served = Set(journey.serviceCallIDs)

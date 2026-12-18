@@ -155,7 +155,17 @@ extension EnvironmentValues {
     @Entry var lcdCar = LCDCar(number: 1, simulated: true)
 }
 
-/// The single switch over `TrainLCDStyle`, shared by every LCD consumer.
+/// Only map layers follow the complete itinerary. Announcements, doors,
+/// destination and formation stay with the active train.
+struct LCDItinerary {
+    let journey: Journey
+    let state: TrainPositionState
+}
+
+extension EnvironmentValues {
+    @Entry var lcdItinerary: LCDItinerary? = nil
+}
+
 struct StyledTrainLCDView: View {
     @Environment(\.rinkaiReports) private var rinkaiReports
     @Environment(\.metroReports) private var reports
@@ -174,6 +184,8 @@ struct StyledTrainLCDView: View {
         let count = style.carCount(journey: ride, state: position) ?? 1
         let car = LCDCar.resolve(ride: ride, count: count, selected: selectedCar)
         return display(journey: ride, passengerState: position, lineColor: leg?.journey.line.color ?? lineColor)
+            .environment(\.lcdItinerary, journey.transferStationIds.isEmpty ? nil :
+                         LCDItinerary(journey: journey, state: passenger))
             .environment(\.lcdCar, car)
             .environment(\.lcdGlassReflection, style == .kivotos)
             .accessibilityElement(children: .ignore)

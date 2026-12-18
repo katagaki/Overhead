@@ -5,6 +5,7 @@ import Backbone
 
 /// Simulation of the E233-1000 series in-car LCD (16:9), two-tier travel times.
 struct KeihinTohokuLineLCDView: View {
+    @Environment(\.lcdItinerary) private var itinerary
     @Environment(\.lcdCar) private var lcdCar
     @Environment(\.rinkaiReports) private var reports
     let journey: Journey
@@ -36,7 +37,8 @@ struct KeihinTohokuLineLCDView: View {
                     let lines = journey.lcdTransfers(at: headlineStation)
                     let formation = LCDFormation(journey: journey, state: state, orientation: orientation)
                     let notices = informationRows(language: language, at: context.date)
-                    let page = context.informationPage(overview: journey.line.id == "Railway:JR-East.KeihinTohoku" || journey.journeyStations.count > 8,
+                    let route = itinerary?.journey ?? journey
+                    let page = context.informationPage(overview: route.line.id == "Railway:JR-East.KeihinTohoku" || route.journeyStations.count > 8,
                                                        transfers: !lines.isEmpty || formation?.platform != nil,
                                                        disruptionPages: notices.count)
                     if let side = formation?.arrivalSide, showingDoorNotice(at: context.date) {
@@ -49,7 +51,7 @@ struct KeihinTohokuLineLCDView: View {
                                          car: lcdCar.number,
                                          formation: formation)
                     } else {
-                        LCDRouteBoard(layout: .keihin, journey: journey, state: state, lineColor: lineColor,
+                        LCDRouteBoard(layout: .keihin, journey: route, state: itinerary?.state ?? state, lineColor: lineColor,
                                       orientation: orientation, language: language, now: context.date, markerLit: markerLit,
                                       closeUp: page == .local, numbered: numbered)
                             .frame(maxHeight: .infinity)

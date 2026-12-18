@@ -267,14 +267,7 @@ struct MRTLCDView: View {
     private var serviceStations: [Station] {
         let stations = Dictionary(journey.line.stations.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let served = journey.service.timetable.compactMap { stations[$0.stationId] }
-        let route = served.isEmpty ? journey.journeyStations : served
-        guard !journey.transferStationIds.isEmpty, let station = headlineStation,
-              let focus = route.firstIndex(where: { $0.id == station.id }) else { return route }
-        let pivot = focus + (state.currentStationIndex == nil ? 0 : 1)
-        let changes = Set(journey.transferStationIds)
-        let first = route[..<pivot].lastIndex { changes.contains($0.id) } ?? 0
-        let last = route[pivot...].firstIndex { changes.contains($0.id) } ?? route.count - 1
-        return Array(route[first...last])
+        return served.isEmpty ? journey.journeyStations : served
     }
 
     private var orbStops: [OrbStop] {
@@ -377,6 +370,7 @@ struct MRTLCDView: View {
                 // Stroke each continuous run once. Separate antialiased caps
                 // leave dark seams at the stations, especially on the bend.
                 var activeTrack = Path()
+                var activeColor = color
                 var inactiveTrack = Path()
                 for i in window.indices.dropFirst() {
                     let center = point(i)
@@ -394,10 +388,21 @@ struct MRTLCDView: View {
                             track.addLine(to: center)
                         }
                     }
-                    if active { extend(&activeTrack) } else { extend(&inactiveTrack) }
+                    if active {
+                        if !journey.transferStationIds.isEmpty {
+                            let incoming = LCDBandSegments.color(window[i], fallback: color)
+                            if incoming != activeColor {
+                                ctx.stroke(activeTrack, with: .color(activeColor), lineWidth: 4.5)
+                                activeTrack = Path()
+                                activeTrack.move(to: point(i - 1))
+                                activeColor = incoming
+                            }
+                        }
+                        extend(&activeTrack)
+                    } else { extend(&inactiveTrack) }
                 }
                 ctx.stroke(inactiveTrack, with: .color(color.opacity(0.18)), lineWidth: 4.5)
-                ctx.stroke(activeTrack, with: .color(color), lineWidth: 4.5)
+                ctx.stroke(activeTrack, with: .color(activeColor), lineWidth: 4.5)
                 for (i, station) in window.enumerated() {
                     let center = point(i)
                     let onSide = i >= top && i < top + side

@@ -6,6 +6,7 @@ import Backbone
 /// 京成 3000/3100 series in-car LCD: a white destination strip over a deep blue
 /// headline band, then a board of every remaining stop above a blue run bar.
 struct KeiseiLCDView: View {
+    @Environment(\.lcdItinerary) private var itinerary
     @Environment(\.lcdCar) private var lcdCar
     let journey: Journey
     let state: TrainPositionState
@@ -1186,7 +1187,11 @@ struct KeiseiLCDView: View {
                       markerLit: Bool, insetOrigin: Bool) -> some View {
         ZStack {
             // The airport service departure strip ends half a column beyond the train.
-            Rectangle().fill(Color(hex: wide ? "#102878" : "#123164"))
+            let base = Color(hex: wide ? "#102878" : "#123164")
+            let segments = itinerary == nil ? [] : LCDBandSegments.of(
+                columns.map(\.station), fallback: base, columnWidth: colWidth,
+                origin: boardInset, travelsForward: orientation == .right)
+            SegmentedBand(segments: segments, fallback: base) { Rectangle().fill($0) }
                 .padding(orientation == .right ? .leading : .trailing, insetOrigin ? boardInset : 0)
             HStack(spacing: 0) {
                 ForEach(Array(columns.enumerated()), id: \.element.id) { index, col in
@@ -1578,6 +1583,8 @@ struct KeiseiLCDView: View {
     }
 
     private func serviceBoard(uenoAccess: Bool, now: Date) -> ServiceBoard {
+        let journey = itinerary?.journey ?? self.journey
+        let state = itinerary?.state ?? self.state
         // Keep the train's stops past the passenger's destination even
         // when the selected display is used on a different operator.
         var (stations, focus) = journey.lcdLinearRoute(state, expand: !journey.line.isCustom)
@@ -1628,8 +1635,7 @@ struct KeiseiLCDView: View {
             }
         }
 
-        // The board stops at the next change. At the interchange itself the
-        // new board starts on the departing leg with the arriving station ID.
+        // Resolve the riding line independently of the map window.
         let legs = journey.line.id.split(separator: "+")
         let changes = journey.transferStationIds
         let activeLine: String?

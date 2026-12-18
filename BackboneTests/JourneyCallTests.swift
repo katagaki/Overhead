@@ -501,6 +501,8 @@ struct JourneyCallTests {
         let trip = journey(scheduled: scheduled, change: true)
         let moving = trip.passengerPosition(position(1))
         let before = trip.remainingServiceCalls(from: moving)
+        let route = trip.remainingServiceCalls(from: moving, includingTransfers: true)
+        #expect(route.map(\.id) == (scheduled ? ["station-2", "station-4"] : ["station-1", "station-2", "station-3", "station-4"]))
         #expect(before.map(\.id) == (scheduled ? ["station-2"] : ["station-1", "station-2"]))
         #expect(trip.remainingServiceCalls(from: position(2)).last?.id == "station-4")
     }

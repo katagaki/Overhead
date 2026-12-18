@@ -1,7 +1,7 @@
 import SwiftUI
 import Backbone
 
-/// Both operators show the current train's calls, independent of the rider's alighting stop.
+/// The route follows connections while the header describes the active train.
 struct FictionalServiceBoard {
     let calls: [Station]
     let phase: LCDPhase
@@ -9,12 +9,22 @@ struct FictionalServiceBoard {
     let times: [Int?]
     let now: Date
 
-    init(journey: Journey, state: TrainPositionState, now: Date) {
-        let stops = journey.remainingServiceCalls(from: state)
-        self.state = state
+    let multileg: Bool
+
+    func incomingColor(_ index: Int, fallback: Color) -> Color {
+        guard multileg, calls.indices.contains(index) else { return fallback }
+        return LCDBandSegments.color(calls[index], fallback: fallback)
+    }
+
+    init(journey ride: Journey, state position: TrainPositionState, now: Date, itinerary: LCDItinerary?) {
+        let journey = itinerary?.journey ?? ride
+        let state = itinerary?.state ?? position
+        multileg = itinerary != nil
+        let stops = journey.remainingServiceCalls(from: state, includingTransfers: true)
+        self.state = position
         self.now = now
         calls = stops
-        phase = LCDPhase.of(journey: journey, state: state, now: now, nextStop: stops.first)
+        phase = LCDPhase.of(journey: ride, state: position, now: now, nextStop: stops.first)
         let seconds = journey.railSeconds(at: now) - state.delayMinutes * 60
         var entries = journey.upcomingTimetable(from: state)
         times = stops.prefix(5).enumerated().map { index, stop in
@@ -43,12 +53,13 @@ struct FictionalPanel<Content: View>: View {
     let accent: Color
     let background: Color
     @ViewBuilder let content: (FictionalServiceBoard) -> Content
+    @Environment(\.lcdItinerary) private var itinerary
     @Environment(\.lcdCar) private var car
 
     var body: some View {
         GeometryReader { geo in
             LCDTimeline(every: 1) { context in
-                let board = FictionalServiceBoard(journey: journey, state: state, now: context.date)
+                let board = FictionalServiceBoard(journey: journey, state: state, now: context.date, itinerary: itinerary)
                 VStack(spacing: 0) {
                     header(board)
                     Rectangle().fill(accent).frame(height: 1.5)

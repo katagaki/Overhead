@@ -7,6 +7,7 @@ import Backbone
 /// Simulation of the E235 loop-line LCD: stops ride a receding 3D arc as
 /// shrinking minute circles, with the next station's transfer guidance on the right.
 struct LoopLCDView: View {
+    @Environment(\.lcdItinerary) private var itinerary
     @Environment(\.lcdCar) private var lcdCar
     let journey: Journey
     let state: TrainPositionState
@@ -83,7 +84,7 @@ struct LoopLCDView: View {
                 VStack(spacing: 0) {
                     let lines = journey.lcdTransfers(at: headlineStation)
                     let formation = LCDFormation(journey: journey, state: state, orientation: orientation)
-                    let page = context.informationPage(overview: journey.serviceCallIDs.count > Self.maxStops,
+                    let page = context.informationPage(overview: (itinerary?.journey ?? journey).serviceCallIDs.count > Self.maxStops,
                                                        transfers: !lines.isEmpty || formation?.platform != nil)
                     if page == .transfers, phase == .dwelling, !journey.line.isCustom,
                        journey.line.id == "Railway:JR-East.Yamanote",
@@ -610,7 +611,7 @@ struct LoopLCDView: View {
                     let t0 = run.range.lowerBound == 0 ? 0 : boundaryT(run.range.lowerBound) - 0.004
                     let t1 = run.range.upperBound >= stops.count - 1
                         ? 1 : boundaryT(run.range.upperBound + 1)
-                    if early && runs.count == 1 {
+                    if early && runs.count == 1 && itinerary == nil {
                         // The original edges converge at different rates. Drawing
                         // them independently keeps the distant labels clear.
                         var edge = Path()
@@ -858,6 +859,8 @@ struct LoopLCDView: View {
 
     /// The overview follows the direction of travel around both sides of the oval.
     private func loopOverview(now: Date, language: TrainLCDLanguage) -> some View {
+        let journey = itinerary?.journey ?? self.journey
+        let state = itinerary?.state ?? self.state
         let path = journey.journeyStations
         let focus = state.currentStationIndex ?? state.segmentTo
         let loop = journey.line.id == "Railway:JR-East.Yamanote"
@@ -882,7 +885,7 @@ struct LoopLCDView: View {
         let entries = Dictionary((journey.hasSchedule ? journey.upcomingTimetable(from: state) : []).map { ($0.stationId, $0) },
                                  uniquingKeysWith: { first, _ in first })
         let seconds = journey.railSeconds(at: now) - state.delayMinutes * 60
-        let remaining = journey.remainingServiceCalls(from: state)
+        let remaining = journey.remainingServiceCalls(from: state, includingTransfers: true)
         // Both sides of the loop retain their station dots beyond the
         // roughly half-hour countdown shown on the onboard overview.
         let timedStops = remaining.filter { station in
@@ -910,7 +913,28 @@ struct LoopLCDView: View {
             let pitch = (size.width - 58) / CGFloat(half)
             let mid = size.height / 2 + centerShift
             let oval = CGRect(x: 13, y: mid - railOffset, width: size.width - 26, height: railOffset * 2)
-            ctx.stroke(Path(roundedRect: oval, cornerRadius: 14), with: .color(displayColor), lineWidth: railWidth)
+            let track = Path(roundedRect: oval, cornerRadius: 14)
+            if itinerary == nil {
+                ctx.stroke(track, with: .color(displayColor), lineWidth: railWidth)
+            } else {
+                // Split the oval at station centers. The lower row runs back
+                // across the panel, so its first segment owns the bend.
+                for upper in [true, false] {
+                    let row = upper ? Array(stations.prefix(half)) : Array(stations.dropFirst(half))
+                    guard !row.isEmpty else { continue }
+                    let forward = upper == left
+                    let ordered = forward ? row : Array(row.reversed())
+                    let origin = forward ? 29 : size.width - 29 - CGFloat(row.count) * pitch
+                    for run in LCDBandSegments.of(ordered, fallback: displayColor, columnWidth: pitch,
+                                                  origin: origin, travelsForward: forward) {
+                        var layer = ctx
+                        let clip = CGRect(x: run.start, y: upper ? 0 : mid,
+                                          width: (run.end ?? size.width) - run.start, height: mid + 2)
+                        layer.clip(to: Path(clip))
+                        layer.stroke(track, with: .color(run.color), lineWidth: railWidth)
+                    }
+                }
+            }
             // Carry the white direction mark across the entire green band.
             let span: CGFloat = loop ? railWidth / 2 : 6
             for edge in [13.0, size.width - 13] {
@@ -1172,7 +1196,9 @@ struct LoopLCDView: View {
     /// Nearest first; while dwelling the current station leads ("ただいま"),
     /// else the nearest upcoming stop leads ("次は").
     private func arcStops(now: Date, stopped: Bool) -> [ArcStop] {
-        let stops = journey.remainingServiceCalls(from: state).prefix(Self.maxStops)
+        let journey = itinerary?.journey ?? self.journey
+        let state = itinerary?.state ?? self.state
+        let stops = journey.remainingServiceCalls(from: state, includingTransfers: true).prefix(Self.maxStops)
         let entries = Dictionary((journey.hasSchedule ? journey.upcomingTimetable(from: state) : []).map { ($0.stationId, $0) },
                                  uniquingKeysWith: { first, _ in first })
         let seconds = journey.railSeconds(at: now) - state.delayMinutes * 60

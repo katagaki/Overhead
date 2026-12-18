@@ -140,12 +140,16 @@ struct MillenniumLCDView: View {
                 }
                 .padding(.top, -1)
 
-                HStack(spacing: 0) {
-                    Rectangle()
-                        .fill(mirrored ? Self.bandBlue : Self.passedGray)
-                        .frame(width: max(0, markerX))
-                    Rectangle()
-                        .fill(mirrored ? Self.passedGray : Self.bandBlue)
+                let segments = journey.transferStationIds.isEmpty ? [] : LCDBandSegments.of(
+                    cols.map(\.station), fallback: Self.bandBlue, columnWidth: colWidth, travelsForward: !mirrored)
+                SegmentedBand(segments: segments, fallback: Self.bandBlue) { color in
+                    HStack(spacing: 0) {
+                        Rectangle()
+                            .fill(mirrored ? color : Self.passedGray)
+                            .frame(width: max(0, markerX))
+                        Rectangle()
+                            .fill(mirrored ? Self.passedGray : color)
+                    }
                 }
                 .frame(height: 2.5)
                 .offset(y: Self.lineY - 1.25)

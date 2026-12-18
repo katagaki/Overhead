@@ -8,6 +8,7 @@ extension EnvironmentValues {
 
 /// 70-000 series over-door strip, with a four-stop perspective map.
 struct RinkaiLCDView: View {
+    @Environment(\.lcdItinerary) private var itinerary
     @Environment(\.lcdCar) private var lcdCar
     @Environment(\.rinkaiReports) private var reports
     let journey: Journey
@@ -21,8 +22,9 @@ struct RinkaiLCDView: View {
     private static let blue = Color(hex: "#2724C8")
 
     var body: some View {
-        let remaining = journey.remainingServiceCalls(from: state)
-        let stops = mapStops(remaining)
+        let remaining = (itinerary?.journey ?? journey).remainingServiceCalls(
+            from: itinerary?.state ?? state, includingTransfers: true)
+        let stops = itinerary == nil ? mapStops(remaining) : Array(remaining.prefix(4))
         let showsTerminus = remaining.count == stops.count && journey.isServiceTerminus(stationId: stops.last?.id)
         let accent = classic && stops.first.map(jrSection) == true ? Color(hex: "#00BCD1") : Self.blue
         LCDTimeline(every: 0.5) { context in
@@ -2003,6 +2005,15 @@ struct RinkaiLCDView: View {
             track.closeSubpath()
             ctx.drawLayer { layer in
                 layer.addFilter(.shadow(color: Self.blue.opacity(0.24), radius: 1.4, x: mirrored ? -2 : 2))
+                if itinerary != nil {
+                    layer.clip(to: track)
+                    for run in LCDBandSegments.runs(stops, fallback: accent) {
+                        let bottom = run.range.lowerBound == 0 ? h : heights[run.range.lowerBound - 1] * h
+                        let top = run.range.upperBound == stops.count - 1 ? 0 : heights[run.range.upperBound] * h
+                        layer.fill(Path(CGRect(x: 0, y: top, width: size.width, height: bottom - top)), with: .color(run.color))
+                    }
+                    return
+                }
                 if classic {
                     layer.fill(track, with: .color(accent))
                     return

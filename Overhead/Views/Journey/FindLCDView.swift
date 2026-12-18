@@ -203,7 +203,7 @@ struct FindLCDView: View {
 
     private func strip(pixelScale: CGFloat) -> some View {
         let symbols = pixelScale * 0.8 >= 2 ? Self.detailed : Self.compact
-        let stops = journey.remainingServiceCalls(from: state)
+        let stops = journey.remainingServiceCalls(from: state, includingTransfers: true)
         let mirrored = orientation == .left
         let dwelling = state.currentStationIndex != nil
         let fixedCount = 10

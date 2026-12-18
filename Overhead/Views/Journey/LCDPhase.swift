@@ -38,8 +38,7 @@ extension Journey {
         return Dictionary(service.timetable.map { ($0.stationId, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
-    /// Keep the active train's route, including skipped stations. A change
-    /// ends the map, whereas alighting early does not.
+    /// Keep skipped stations and the full route supplied by the map layer.
     func lcdLinearRoute(_ state: TrainPositionState, operatorPrefix: String) -> (stations: [Station], focus: Int) {
         lcdLinearRoute(state, expand: line.id.split(separator: "+").contains { $0.hasPrefix(operatorPrefix) })
     }
@@ -61,11 +60,7 @@ extension Journey {
             remaining = remaining[(stop + 1)...]
         }
         guard let index = ordered.firstIndex(where: { $0.id == path[focus].id }) else { return (path, focus) }
-        let changes = Set(transferStationIds)
-        let pivot = index + (state.currentStationIndex == nil ? 0 : 1)
-        let lower = ordered[..<pivot].lastIndex { changes.contains($0.id) } ?? 0
-        let upper = ordered[pivot...].firstIndex { changes.contains($0.id) } ?? (ordered.count - 1)
-        return (Array(ordered[lower...upper]), index - lower)
+        return (ordered, index)
     }
 
     // A Chiyoda through train can run in either direction, so Jōban

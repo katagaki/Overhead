@@ -64,6 +64,7 @@ struct HankyuPlatform {
 
 /// Hankyu 1000-series half-size ultra-wide LCD with a split header and tinted map.
 struct HankyuLCDView: View {
+    @Environment(\.lcdItinerary) private var itinerary
     @Environment(\.lcdCar) private var lcdCar
     @Environment(\.self) private var environment
     let journey: Journey
@@ -282,7 +283,7 @@ struct HankyuLCDView: View {
                                 language: TrainLCDLanguage, kana: Bool) -> some View {
         let secondary = subtitle(next, language: language)
         // Match this occurrence on loop services and repeated station IDs.
-        let calls = journey.upcomingTimetable(from: state).prefix(upcoming.count)
+        let calls = (itinerary?.journey ?? journey).upcomingTimetable(from: itinerary?.state ?? state).prefix(upcoming.count)
         let korean = language == .ko && !next.nameKo.isEmpty
         let chinese = language == .zh && !next.nameZhHans.isEmpty
         let title: String = switch language {
@@ -299,7 +300,7 @@ struct HankyuLCDView: View {
                 ForEach(upcoming.indices, id: \.self) { index in
                     let stop = upcoming[index]
                     HStack(spacing: 4) {
-                        Circle().fill(lineColor).frame(width: 5, height: 5)
+                        Circle().fill(LCDBandSegments.color(stop, fallback: lineColor)).frame(width: 5, height: 5)
                         LCDMapLabel(text: language.name(stop), font: LCDFont.label(language, size: 10, weight: .bold),
                                     color: Self.inkBlack, anchor: .leading)
                         if journey.hasSchedule, index < calls.count,
@@ -937,10 +938,9 @@ struct HankyuLCDView: View {
                     // A run per line ridden, so the track changes colour at a
                     // 乗り換え or a 直通 junction.
                     ForEach(Array(runs.enumerated()), id: \.offset) { _, run in
-                        let from = run.range.lowerBound == 0
-                            ? x0 : centerX(CGFloat(run.range.lowerBound) - 1)
-                        let to = run.range.upperBound == count - 1
-                            ? x1 : centerX(CGFloat(run.range.upperBound))
+                        let shift = orientation == .right ? 0 : 1
+                        let from = centerX(CGFloat(max(0, run.range.lowerBound - 1 + shift)))
+                        let to = centerX(CGFloat(min(count - 1, run.range.upperBound + shift)))
                         Rectangle()
                             .fill(lineGradient(run.color))
                             .frame(width: to - from, height: Self.lineHeight)
@@ -949,16 +949,17 @@ struct HankyuLCDView: View {
                     let end = orientation == .right ? x1 : x0
                     let direction: CGFloat = orientation == .right ? 1 : -1
                     if model.showsContinuation {
+                        let endColor = (orientation == .right ? runs.last : runs.first)?.color ?? lineColor
                         // On the Mukonoso map the four dashes fill the margin
                         // beyond the final pin, with a narrow gap at the bezel.
                         ForEach(1...4, id: \.self) { i in
                             Rectangle()
-                                .fill(lineGradient(lineColor))
+                                .fill(lineGradient(endColor))
                                 .frame(width: 1.75, height: Self.lineHeight)
                                 .position(x: end + direction * (3.25 + CGFloat(i) * 3.65), y: y)
                         }
                     }
-                    if let trainPos = model.trainPos {
+                    if itinerary == nil, let trainPos = model.trainPos {
                         let markerX = centerX(CGFloat(trainPos))
                         Rectangle()
                             .fill(lineGradient(lineColor.hsbScaled(saturation: 0.84, brightness: 1.06)))
@@ -1114,6 +1115,8 @@ struct HankyuLCDView: View {
     }
 
     private var mapModel: MapModel {
+        let journey = itinerary?.journey ?? self.journey
+        let state = itinerary?.state ?? self.state
         let (stations, focus) = journey.lcdLinearRoute(state, expand: true)
         guard stations.indices.contains(focus) else {
             return MapModel(stops: [], trainPos: nil, showsContinuation: false)

@@ -4,6 +4,7 @@ import Backbone
 // MARK: - Train LCD View
 
 struct TrainLCDView: View {
+    @Environment(\.lcdItinerary) private var itinerary
     @Environment(\.lcdCar) private var lcdCar
     let journey: Journey
     let state: TrainPositionState
@@ -58,17 +59,17 @@ struct TrainLCDView: View {
                     let lines = journey.lcdTransfers(at: headlineStation)
                     let formation = phase == .approaching || (phase == .dwelling && !atOrigin)
                         ? LCDFormation(joban: journey, state: state, orientation: orientation) : nil
-                    let page = context.informationPage(overview: journey.jobanRoute(state).stations.count > 7,
+                    let page = context.informationPage(overview: (itinerary?.journey ?? journey).jobanRoute(itinerary?.state ?? state).stations.count > 7,
                                                        transfers: !lines.isEmpty || formation != nil)
                     if page == .transfers {
                         LCDTransferGuide(station: headlineStation, lines: lines, language: language, car: lcdCar.number,
                                          formation: formation, joban: true)
                     } else if page == .overview {
-                        if let map = JobanCorridorMap(journey: journey, state: state, orientation: orientation,
+                        if itinerary == nil, let map = JobanCorridorMap(journey: journey, state: state, orientation: orientation,
                                                       now: context.date, markerLit: markerLit) {
                             map
                         } else {
-                            LCDRouteBoard(layout: .joban, journey: journey, state: state, lineColor: lineColor,
+                            LCDRouteBoard(layout: .joban, journey: itinerary?.journey ?? journey, state: itinerary?.state ?? state, lineColor: lineColor,
                                           orientation: orientation, language: language, now: context.date, markerLit: markerLit)
                         }
                     } else if atOrigin {
@@ -567,6 +568,8 @@ struct TrainLCDView: View {
     }
 
     private func stops(now: Date) -> ([LCDStop], CGFloat) {
+        let journey = itinerary?.journey ?? self.journey
+        let state = itinerary?.state ?? self.state
         let (stations, focus) = journey.jobanRoute(state)
         guard stations.indices.contains(focus) else { return ([], 0) }
         let served = Set(journey.serviceCallIDs)

@@ -4,6 +4,7 @@ import Backbone
 /// E233-2000 renewal, set 7. The headline and local strip change languages
 /// separately. On Odakyu the blue station symbol sits above a green route bar.
 struct RenewedJobanLCDView: View {
+    @Environment(\.lcdItinerary) private var itinerary
     @Environment(\.lcdCar) private var lcdCar
     private var car: Int { lcdCar.number }
     let journey: Journey
@@ -148,8 +149,10 @@ struct RenewedJobanLCDView: View {
     }
 
     // Preserve passed stops as small dots, including when the rider boarded
-    // midway through a service. Stop at the next train change.
+    // midway through a service.
     private var window: (stations: [Station], focus: Int) {
+        let journey = itinerary?.journey ?? self.journey
+        let state = itinerary?.state ?? self.state
         let route = journey.lcdLinearRoute(state, expand: !journey.line.isCustom)
         guard let stop, let focus = route.stations.indices.first(where: {
             $0 >= route.focus && route.stations[$0].id == stop.id
@@ -214,7 +217,17 @@ struct RenewedJobanLCDView: View {
                 let bounds = CGRect(x: 180 - (left ? head : tail), y: 0,
                                     width: head + tail, height: 21)
                 let rail = terminal ? Path(bounds) : LCDPositionArrow(left: left, moving: false, depth: 5 / bounds.width).path(in: bounds)
-                context.fill(rail, with: .color(green))
+                if itinerary != nil {
+                    var layer = context
+                    layer.clip(to: rail)
+                    for run in LCDBandSegments.of(stations, fallback: green, columnWidth: pitch,
+                                                  origin: (360 - span) / 2, travelsForward: !left) {
+                        layer.fill(Path(CGRect(x: run.start, y: 0, width: (run.end ?? 360) - run.start, height: 21)),
+                                   with: .color(run.color))
+                    }
+                } else {
+                    context.fill(rail, with: .color(green))
+                }
                 let passed = CGRect(x: left ? marker : bounds.minX, y: 0,
                                     width: left ? bounds.maxX - marker : marker - bounds.minX, height: 21)
                 if !first {

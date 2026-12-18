@@ -62,8 +62,11 @@ struct NeonLCDView: View {
                     let station = calls[index]
                     HStack(spacing: 5) {
                         ZStack {
-                            Rectangle().fill(mint).frame(width: 3, height: index == 0 || index == calls.count - 1 ? 14 : 28)
-                                .offset(y: index == 0 ? 7 : index == calls.count - 1 ? -7 : 0)
+                            VStack(spacing: 0) {
+                                Rectangle().fill(index == 0 && !board.multileg ? .clear : board.incomingColor(index, fallback: mint))
+                                Rectangle().fill(index == calls.count - 1 ? .clear : board.incomingColor(index + 1, fallback: mint))
+                            }
+                            .frame(width: 3, height: 28)
                             if index == 0 {
                                 LCDPositionArrow(left: false, moving: board.phase != .dwelling)
                                     .fill(pink).frame(width: 13, height: 15).rotationEffect(.degrees(90))
