@@ -326,13 +326,17 @@ struct RootView: View {
             }
             .navigationDestination(for: JourneyDestination.self) { destination in
                 if let session = viewModel.session(id: destination.sessionID) {
-                    JourneyPageView(viewModel: viewModel, session: session)
-                        .tabPage(pathToken: AppPathToken.journey(session.id))
-                        .onAppear {
-                            journeyTabs.mountedPages.insert(session.id)
-                            tabStore.setPageIdentity(journeyIdentity(for: session), for: tab.id)
-                        }
-                        .onDisappear { journeyTabs.mountedPages.remove(session.id) }
+                    // Keep LCD and timeline layout from changing the page bounds
+                    // while the navigation stack measures its bar insets.
+                    GeometryReader { _ in
+                        JourneyPageView(viewModel: viewModel, session: session)
+                    }
+                    .tabPage(pathToken: AppPathToken.journey(session.id))
+                    .onAppear {
+                        journeyTabs.mountedPages.insert(session.id)
+                        tabStore.setPageIdentity(journeyIdentity(for: session), for: tab.id)
+                    }
+                    .onDisappear { journeyTabs.mountedPages.remove(session.id) }
                 }
             }
             .navigationDestination(for: CustomLineRoute.self) { route in

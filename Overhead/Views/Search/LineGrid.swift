@@ -58,12 +58,10 @@ struct LineGridCell: View {
     }
 }
 
-/// The line's plate, or its colour as a stripe when the line has no numbering.
+/// Use operator artwork or a train in the line colour for unnumbered lines.
 struct LineLeadingBadge: View {
     let line: TrainLine
     var dimension: CGFloat = 38
-
-    @ObservedObject private var favicons = OperatorFavicons.shared
 
     @ViewBuilder var body: some View {
         if !line.lineSymbol.isEmpty {
@@ -74,13 +72,8 @@ struct LineLeadingBadge: View {
                 styleOverride: line.badgeStyleId,
                 lineId: line.id
             )
-        } else if let icon = favicons.icon(for: line.operatorId) {
-            OperatorIconPlate(icon: icon, size: dimension)
         } else {
-            RoundedRectangle(cornerRadius: 4)
-                .fill(line.color)
-                .frame(width: 7, height: dimension * 0.74)
-                .frame(width: dimension, height: dimension)
+            OperatorIcon(operatorId: line.operatorId, fallbackColor: line.color, size: dimension)
         }
     }
 }

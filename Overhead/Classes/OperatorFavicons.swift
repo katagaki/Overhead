@@ -7,7 +7,7 @@ import Backbone
 
 /// Fetches each operator's favicon from its website (`website` in the
 /// catalog's operator data) and keeps it on disk, so the operator rows can
-/// show the company mark instead of a bare colour circle.
+/// show the company mark when available.
 @MainActor
 final class OperatorFavicons: ObservableObject {
     static let shared = OperatorFavicons()
@@ -27,7 +27,7 @@ final class OperatorFavicons: ObservableObject {
     /// A site that had no usable icon is retried, but not on every launch.
     private static let missRetryInterval: TimeInterval = 7 * 24 * 3600
     /// Stored icons are capped; list rows never need more.
-    private static let maxPixelSize: CGFloat = 256
+    private nonisolated static let maxPixelSize: CGFloat = 256
 
     private static var cacheDirectory: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory,
@@ -74,12 +74,12 @@ final class OperatorFavicons: ObservableObject {
             // Curated marks (rasterised from Wikimedia Commons, shipped in the
             // seed) cover the companies whose sites have no usable favicon,
             // and beat a scraped one when both exist.
-            if let bundled = Self.bundledIcon(for: operatorId) {
-                icons[operatorId] = Self.classified(bundled)
+            if let bundled = Self.bundledIcon(for: operatorId), let icon = Self.usable(bundled) {
+                icons[operatorId] = icon
                 return
             }
-            if let data = try? Data(contentsOf: iconURL), let image = UIImage(data: data) {
-                icons[operatorId] = Self.classified(image)
+            if let data = try? Data(contentsOf: iconURL), let icon = Self.usable(UIImage(data: data)) {
+                icons[operatorId] = icon
                 return
             }
             if let attributes = try? FileManager.default.attributesOfItem(atPath: missURL.path),
@@ -101,8 +101,8 @@ final class OperatorFavicons: ObservableObject {
                 try? Data().write(to: missURL)
                 return
             }
-            icons[operatorId] = Self.classified(fetched)
-            if let data = fetched.pngData() {
+            icons[operatorId] = fetched
+            if let data = fetched.image.pngData() {
                 try? data.write(to: iconURL, options: .atomic)
             }
         }
@@ -204,10 +204,10 @@ final class OperatorFavicons: ObservableObject {
     }
 
     /// Some sites 403 non-browser agents, so every request wears Safari's.
-    private static let userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) "
+    private nonisolated static let userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) "
         + "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
 
-    private nonisolated static func fetch(_ url: URL) async -> UIImage? {
+    private nonisolated static func fetch(_ url: URL) async -> Icon? {
         if let image = await fetchViaFinder(url) { return image }
         // Sites that name no icon in their HTML often still serve one at the
         // well-known paths (and some serve PNG bytes as favicon.ico).
@@ -217,7 +217,7 @@ final class OperatorFavicons: ObservableObject {
         return await fetchFromHTML(url)
     }
 
-    private nonisolated static func fetchViaFinder(_ url: URL) async -> UIImage? {
+    private nonisolated static func fetchViaFinder(_ url: URL) async -> Icon? {
         let configuration = FaviconFinder.Configuration(
             checkForMetaRefreshRedirect: true,
             httpHeaders: ["User-Agent": userAgent])
@@ -231,7 +231,7 @@ final class OperatorFavicons: ObservableObject {
         return usable(best)
     }
 
-    private nonisolated static func fetchWellKnown(_ url: URL) async -> UIImage? {
+    private nonisolated static func fetchWellKnown(_ url: URL) async -> Icon? {
         guard var root = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
         root.path = ""
         root.query = nil
@@ -250,7 +250,7 @@ final class OperatorFavicons: ObservableObject {
 
     /// Fetches the homepage and scans the markup for icon links itself, with
     /// a case-insensitive rel match.
-    private nonisolated static func fetchFromHTML(_ url: URL) async -> UIImage? {
+    private nonisolated static func fetchFromHTML(_ url: URL) async -> Icon? {
         var request = URLRequest(url: url)
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         guard let (data, response) = try? await URLSession.shared.data(for: request),
@@ -297,10 +297,15 @@ final class OperatorFavicons: ObservableObject {
         return UIImage(data: data)
     }
 
-    private nonisolated static func usable(_ image: UIImage?) -> UIImage? {
-        // A 1px tracking-pixel-grade icon is worse than the colour circle.
-        guard let image, image.size.width * image.scale >= 16 else { return nil }
-        return downscaled(image)
+    /// Check the visible artwork after cropping. Full-bleed plates fill the
+    /// 46pt grid tile, while inset marks occupy 64% of it on a 3x display.
+    private nonisolated static func usable(_ image: UIImage?) -> Icon? {
+        guard let image else { return nil }
+        let icon = classified(downscaled(image))
+        let size = icon.image.size
+        let pixels = (icon.fillsEdges ? min(size.width, size.height) : max(size.width, size.height)) * icon.image.scale
+        guard pixels >= ceil(OperatorIcon.gridSize * 3 * (icon.fillsEdges ? 1 : 0.64)) else { return nil }
+        return icon
     }
 
     private nonisolated static func downscaled(_ image: UIImage) -> UIImage {
@@ -309,7 +314,7 @@ final class OperatorFavicons: ObservableObject {
         let longest = max(pixelWidth, pixelHeight)
         guard longest > maxPixelSize else { return image }
         let scale = maxPixelSize / longest
-        let target = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let target = CGSize(width: pixelWidth * scale, height: pixelHeight * scale)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         return UIGraphicsImageRenderer(size: target, format: format).image { _ in
@@ -320,23 +325,40 @@ final class OperatorFavicons: ObservableObject {
 
 // MARK: - Operator icon view
 
-/// The operator's favicon on a white plate; the brand-colour circle until
-/// one is available (or when the site has none).
 struct OperatorIcon: View {
+    nonisolated static let gridSize: CGFloat = 46
     let operatorId: String
     var fallbackColor: Color = .secondary
     var size: CGFloat = 30
 
     @ObservedObject private var store = OperatorFavicons.shared
+    @Environment(\.self) private var environment
+
+    // Keep the white glyph at 3:1 contrast even on bright line colours.
+    private var plateColor: Color {
+        let c = fallbackColor.resolve(in: environment)
+        let luminance = 0.2126 * c.linearRed + 0.7152 * c.linearGreen + 0.0722 * c.linearBlue
+        guard luminance > 0.30 else { return fallbackColor }
+        let factor = Double(0.30 / luminance)
+        return Color(.sRGBLinear, red: Double(c.linearRed) * factor,
+                     green: Double(c.linearGreen) * factor, blue: Double(c.linearBlue) * factor)
+    }
 
     var body: some View {
         if let icon = store.icon(for: operatorId) {
             OperatorIconPlate(icon: icon, size: size)
         } else {
-            Circle()
-                .fill(fallbackColor)
-                .frame(width: size * 0.6, height: size * 0.6)
+            RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+                .fill(plateColor)
                 .frame(width: size, height: size)
+                .overlay {
+                    Image(systemName: "train.side.front.car")
+                        .resizable()
+                        .scaledToFit()
+                        .foregroundStyle(.white)
+                        .frame(width: size * 0.6, height: size * 0.5)
+                        .accessibilityHidden(true)
+                }
         }
     }
 }

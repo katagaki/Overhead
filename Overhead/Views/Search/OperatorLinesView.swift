@@ -24,7 +24,7 @@ struct OperatorLinesView: View {
                                 .foregroundStyle(.secondary)
                                 .padding(.horizontal, 6)
                         }
-                        LineGrid(lines: group.lines) { line in
+                        LineGrid(lines: CatalogSearch.mostUsed(group.lines)) { line in
                             onOpenLine(line.id)
                         }
                     }

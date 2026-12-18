@@ -69,10 +69,27 @@ struct OperatorSearchHit: Identifiable {
 /// Operator and line matching. Station matching stays in `StationSearch`.
 enum CatalogSearch {
 
+    // Installed catalogs pre-dating ridership metadata use the release snapshot.
+    private static let snapshot: CatalogRidership? = {
+        guard let url = Bundle.main.url(forResource: "Ridership", withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(CatalogRidership.self, from: data)
+    }()
+
+    private static var ridership: CatalogRidership? { Catalog.current.ridership ?? snapshot }
+
+    static func mostUsed(_ lines: [TrainLine]) -> [TrainLine] {
+        guard let counts = ridership?.lines else { return lines }
+        return lines.sorted { counts[$0.id, default: 0] > counts[$1.id, default: 0] }
+    }
+
     static func operators(in lines: [TrainLine], query: String) -> [OperatorSearchHit] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let sections = OperatorSections.companies(for: lines)
-        return sections.compactMap { section in
+        let counts = ridership?.operators ?? [:]
+        return sections.sorted {
+            counts[$0.operatorId, default: 0] > counts[$1.operatorId, default: 0]
+        }.compactMap { section in
             guard trimmed.isEmpty || OperatorSections.matches(operatorId: section.operatorId, query: trimmed)
             else { return nil }
             return OperatorSearchHit(
@@ -89,6 +106,7 @@ enum CatalogSearch {
         let lowered = trimmed.lowercased()
         let phoneticKey = JapaneseSearch.searchKey(trimmed)
 
+        let counts = ridership?.lines ?? [:]
         let orderIndex = Dictionary(
             uniqueKeysWithValues: OperatorSections.order.enumerated().map { ($0.element, $0.offset) }
         )
@@ -102,6 +120,9 @@ enum CatalogSearch {
             }
             .sorted { left, right in
                 if left.rank != right.rank { return left.rank < right.rank }
+                let leftCount = counts[left.line.id, default: 0]
+                let rightCount = counts[right.line.id, default: 0]
+                if leftCount != rightCount { return leftCount > rightCount }
                 let leftOrder = orderIndex[left.line.operatorId] ?? .max
                 let rightOrder = orderIndex[right.line.operatorId] ?? .max
                 if leftOrder != rightOrder { return leftOrder < rightOrder }
