@@ -52,7 +52,7 @@ struct LoopLCDView: View {
         (145, 49, 16, 0.427, 9), (184, 25, 14, 0.53, 8.2), (222, 9.5, 12, 0.62, 7.9)
     ]
     // Hitachi Review, January 2017, fig. 5. Coordinates are measured
-    // from the edge of the 360-point panel beneath the 62-point header.
+    // from the edge of the 360-point map panel.
     private static let earlyStops: [(circle: CGPoint, radius: CGFloat, label: CGPoint)] = [
         (CGPoint(x: 135, y: 106), 12, CGPoint(x: 102, y: 107)),
         (CGPoint(x: 157, y: 79.5), 10, CGPoint(x: 125, y: 78)),
@@ -86,25 +86,24 @@ struct LoopLCDView: View {
                     let formation = LCDFormation(journey: journey, state: state, orientation: orientation)
                     let page = context.informationPage(overview: (itinerary?.journey ?? journey).serviceCallIDs.count > Self.maxStops,
                                                        transfers: !lines.isEmpty || formation?.platform != nil)
-                    if page == .transfers, phase == .dwelling, !journey.line.isCustom,
-                       journey.line.id == "Railway:JR-East.Yamanote",
-                       let station = headlineStation, station.id == "Station:JR-East.Yamanote.Shinagawa",
-                       language == .ja || language == .en {
-                        shinagawaCard(station, language: language)
-                    } else {
-                        header(language: language, phase: phase, now: context.date, page: page,
-                               mapped: formation?.platform != nil)
-                        if page == .transfers {
+                    header(language: language, phase: phase, now: context.date)
+                    Group {
+                        if page == .transfers, phase == .dwelling, !journey.line.isCustom,
+                           journey.line.id == "Railway:JR-East.Yamanote",
+                           headlineStation?.id == "Station:JR-East.Yamanote.Shinagawa",
+                           language == .ja || language == .en {
+                            shinagawaCard(language: language)
+                        } else if page == .transfers {
                             LCDTransferGuide(station: headlineStation, lines: lines, language: language,
-                                             car: lcdCar.number,
-                                             formation: formation)
+                                             car: lcdCar.number, formation: formation)
                         } else if page == .overview {
                             loopOverview(now: context.date, language: language)
                         } else {
                             arcBody(now: context.date, language: language.isLatin ? .ja : language, markerLit: markerLit)
-                                .frame(maxHeight: .infinity)
                         }
                     }
+                    .frame(width: Self.designWidth, height: Self.designHeight - Self.headerHeight)
+                    .clipped()
                 }
                 .frame(width: Self.designWidth, height: Self.designHeight)
                 .scaleEffect(scale, anchor: .topLeading)
@@ -115,69 +114,9 @@ struct LoopLCDView: View {
         }
     }
 
-    /// The first-generation transfer card has a 4:3 composition. Extend its
-    /// background to the wide panel while keeping the original badge proportions.
-    private func shinagawaCard(_ station: Station, language: TrainLCDLanguage) -> some View {
+    private func shinagawaCard(language: TrainLCDLanguage) -> some View {
         let latin = language.isLatin
-        let green = Color(hex: "#649644")
-        let silver = LinearGradient(colors: [Color(hex: "#A4ADB9"), Color(hex: "#EEF1F4"), Color(hex: "#939AA6")],
-                                    startPoint: .leading, endPoint: .trailing)
-        let calls = journey.upcomingTimetable(from: state)
-        let terminatesNext = calls.count == 2 && journey.isServiceTerminus(stationId: calls.last?.stationId)
-        let destination = terminatesNext ? displayName(language.destinationName(journey), language: language)
-            : directionName(language).replacingOccurrences(of: "\n", with: " ")
         return VStack(spacing: 0) {
-            HStack(alignment: .bottom, spacing: 4) {
-                VStack(alignment: .leading, spacing: 0) {
-                    LCDMapLabel(text: latin ? "For " + destination : destination + (terminatesNext ? "行" : "方面"),
-                                font: LCDFont.label(language, size: 11, weight: .bold), anchor: .leading)
-                        .frame(height: 15)
-                    Spacer(minLength: 0)
-                    if latin {
-                        ForEach(["Now", "stopping at"], id: \.self) { text in
-                            LCDMapLabel(text: text, font: LCDFont.latin(size: 11, weight: .bold), anchor: .leading)
-                                .frame(height: 12)
-                        }
-                    } else {
-                        LCDMapLabel(text: headlineLabel(language: language, phase: .dwelling),
-                                    font: LCDFont.gothic(size: 15, weight: .bold), anchor: .leading)
-                            .frame(height: 20)
-                    }
-                }
-                .frame(width: 54)
-                HStack(spacing: 4) {
-                    VStack(spacing: 0) {
-                        Text(verbatim: Self.hubCodes[station.stationCode] ?? "")
-                            .font(LCDFont.badge(size: 7, weight: .bold)).foregroundStyle(.white)
-                            .frame(height: 8)
-                        StationNumberBadge(code: station.stationCode, color: lineColor, lineId: journey.line.id)
-                            .scaleEffect(22.0 / 28).frame(width: 22, height: 22)
-                    }
-                    .padding(2)
-                    .background(.black, in: RoundedRectangle(cornerRadius: 4))
-                    LCDMapLabel(text: language.name(station),
-                                font: latin ? LCDFont.latin(size: 34, weight: .bold) : LCDFont.gothic(size: 42, weight: .heavy),
-                                color: green)
-                }
-                .padding(.horizontal, 5)
-                .frame(width: 166, height: 46)
-                .background(Color(hex: "#F9FBFF"))
-                .overlay(Rectangle().strokeBorder(.black.opacity(0.45), lineWidth: 1))
-                VStack(spacing: 1) {
-                    Text(verbatim: String(lcdCar.number))
-                        .font(LCDFont.latin(size: 15, weight: .bold))
-                        .frame(width: 21, height: 21).background(.white.opacity(0.75))
-                    Text(verbatim: latin ? "Car No." : "号車")
-                        .font(LCDFont.label(language, size: 7, weight: .bold))
-                    Spacer(minLength: 0)
-                }
-                .frame(width: 28)
-                .padding(.leading, 6)
-            }
-            .padding(.top, 3).padding(.bottom, 2)
-            .frame(maxWidth: .infinity).frame(height: 64)
-            .background(silver)
-            Rectangle().fill(.black.opacity(0.6)).frame(height: 1)
             Text(verbatim: latin ? "Transfer Guide" : "のりかえのご案内")
                 .font(LCDFont.label(language, size: 8, weight: .bold))
                 .frame(width: 90, height: 12)
@@ -196,6 +135,7 @@ struct LoopLCDView: View {
             .padding(.top, 13)
             Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity)
         .foregroundStyle(.black)
         .background(LinearGradient(colors: [Color(hex: "#EEF5FF"), Color(hex: "#B5C6DF")],
                                    startPoint: .top, endPoint: .bottom))
@@ -310,222 +250,128 @@ struct LoopLCDView: View {
 
     // MARK: - Header
 
-    private func header(language: TrainLCDLanguage, phase: LCDPhase, now: Date, page: LCDInformationPage,
-                        mapped: Bool) -> some View {
-        let yamanote = journey.line.id == "Railway:JR-East.Yamanote"
-        let platform = page == .transfers && yamanote
-        // The platform page uses four points of the space above the gate banners.
-        let platformMap = platform && mapped
-        let inlineCar = (yamanote || page == .overview) && language.isLatin
-        // The stopped equipment guide carries the station number and hub
-        // code (Hitachi Review, 2021, figure 6). The approach uses the full name area.
-        let numbered = (yamanote && (page == .overview || (platformMap && phase == .dwelling)))
-            || (page == .local && numberedArc)
-        let early = page == .local && earlyArc
-        // The Tamachi panel places the stripe at x=86…101 and
-        // bottom-aligns a lone JY square with the two-character name.
-        let moving = page == .local && numbered
-        let movingJapanese = moving && language == .ja
-        let englishOverview = yamanote && page == .overview && language == .en
-        let stoppedGuide = platformMap && numbered
-        let japaneseGuide = stoppedGuide && language == .ja
-        let stoppedArc = page == .local && phase == .dwelling
-        // On the unnumbered stopped map the stripe spans x=85...100.
-        let original = stoppedArc && yamanote && !journey.line.isCustom
-        let largeDirection = stoppedGuide || englishOverview || original
-        let directionWidth: CGFloat = stoppedGuide ? 81 : (original || platform || early || moving ? 75 : 84)
-        let stripeWidth: CGFloat = stoppedGuide ? 14 : (original || platform || early || moving ? 15 : 13)
-        let latinSize: CGFloat = switch page {
-        case .transfers where platformMap: stoppedGuide ? 41 : 39
-        case .overview where englishOverview: 40
-        case .overview where numbered: 38
-        case .local where stoppedArc: original ? 40 : 37
-        case .transfers where platform: 36
-        default: 35
-        }
+    // Both E235 maps rotate only the lower panel. Keep the header independent of the page.
+    private func header(language: TrainLCDLanguage, phase: LCDPhase, now: Date) -> some View {
         let clock = LCDClock.formatter.string(from: now)
-        let paddedClock = clock.count == 4 ? "0" + clock : clock
+        let label = language.isLatin && phase == .dwelling
+            ? "Now stopping at" : headlineLabel(language: language, phase: phase)
         return HStack(spacing: 0) {
-            VStack(alignment: language.isLatin ? .leading : .trailing, spacing: 1) {
-                if language.isLatin {
-                    Text(verbatim: "Bound for")
-                        .font(LCDFont.latin(size: largeDirection ? 8.5 : 7.5, weight: .bold))
-                        .opacity(0.85)
-                        .frame(height: 8)
-                    let direction = directionName(language)
-                    if largeDirection {
-                        // Keep the ampersand on the first line. Each hub can
-                        // condense independently without shrinking both rows.
-                        let hubs = direction.components(separatedBy: "\n").prefix(2)
-                        VStack(alignment: .leading, spacing: 0) {
-                            ForEach(hubs.indices, id: \.self) { index in
-                                LCDMapLabel(text: hubs[index],
-                                            font: LCDFont.latin(size: 13, weight: .bold),
-                                            color: .white, anchor: .leading)
-                                    .frame(height: englishOverview ? 13 : 12.5)
-                            }
-                        }
-                    } else if yamanote && !direction.contains("\n") {
-                        LCDMapLabel(text: direction, font: LCDFont.latin(size: 12, weight: .bold),
-                                    color: .white, anchor: .leading)
-                            .frame(height: 14)
-                    } else {
-                        Text(verbatim: direction)
-                            .font(LCDFont.latin(size: 12, weight: .bold))
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
-                            .minimumScaleFactor(0.35)
-                            .frame(height: platformMap ? 25 : 28, alignment: .bottomLeading)
-                    }
-                } else {
-                    // The platform sign uses a narrow separator between the two hubs.
-                    let direction = directionName(language)
-                    let narrowSeparator = japaneseGuide || early || movingJapanese || (original && language == .ja)
-                    LCDMapLabel(text: narrowSeparator ? direction.replacingOccurrences(of: "・", with: "･") : direction,
-                                font: LCDFont.gothic(size: narrowSeparator ? 16 : 15, weight: .heavy),
-                                color: .white, anchor: .trailing)
-                        .frame(height: narrowSeparator ? 18 : 17)
-                    Text(verbatim: language.directionSuffix)
-                        .font(LCDFont.label(language, size: narrowSeparator ? 8 : 6.5, weight: .bold))
-                        .frame(height: narrowSeparator ? 9 : 7)
-                }
-            }
-            .foregroundColor(.white)
-            .frame(width: directionWidth, alignment: language.isLatin ? .leading : .trailing)
-            .frame(maxHeight: .infinity, alignment: .bottom)
-            .padding(.leading, original ? 2.5 : englishOverview ? 5 : 6)
-            .padding(.bottom, original ? 2 : englishOverview ? 4 : 3)
-
+            headerDirection(language)
+                .frame(width: 75)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .padding(.leading, 6)
+                .padding(.bottom, 3)
             Rectangle()
-                .fill(early ? Color(hex: "#6FAD32") : displayColor)
-                .frame(width: stripeWidth)
-                .padding(.bottom, original ? 1.5 : 3)
-                .padding(.leading, moving ? 5 : original ? 7.5 : stoppedGuide ? 5 : englishOverview ? 4 : 7)
-
+                .fill(displayColor)
+                .frame(width: 15)
+                .padding(.leading, 5)
+                .padding(.bottom, 3)
             VStack(spacing: 0) {
-                HStack {
-                    Text((platform || stoppedArc) && language.isLatin && phase == .dwelling ? "Now stopping at" : headlineLabel(language: language, phase: phase))
-                        .font(language.isLatin ? LCDFont.latin(size: original ? 14 : stoppedGuide ? 13.5 : platformMap ? 13 : 12, weight: .bold)
-                                               : LCDFont.gothic(size: 12, weight: .bold))
-                    Spacer(minLength: 3)
-                    Text(verbatim: paddedClock)
-                        .font(LCDFont.latin(size: numbered && !japaneseGuide ? 15 : 14))
-                        .padding(.trailing, original || japaneseGuide || movingJapanese ? 8 : 0)
-                        .padding(.trailing, early && !inlineCar ? 30 : (numbered || stoppedArc) && !inlineCar ? 21 : platformMap && inlineCar ? 6 : 0)
-                    if inlineCar {
-                        HStack(alignment: .top, spacing: 2) {
-                            Text(verbatim: "Car No.")
-                                .font(LCDFont.latin(size: 5.5))
-                                .padding(.top, 2)
-                            Text(verbatim: String(lcdCar.number))
-                                .font(LCDFont.latin(size: 16))
-                                .modifier(CarNumberSkew())
-                        }
-                        .padding(.horizontal, 5)
-                    }
+                HStack(spacing: 3) {
+                    LCDMapLabel(text: label, font: LCDFont.label(language, size: 12, weight: .bold),
+                                color: .white, anchor: .leading)
+                    Text(verbatim: clock.count == 4 ? "0" + clock : clock)
+                        .font(LCDFont.latin(size: 15))
+                        .monospacedDigit()
+                        .fixedSize()
                 }
-                .foregroundStyle(.white)
-                .frame(height: platformMap ? 19 : 16)
-                .offset(y: japaneseGuide ? 3 : 0)
-                HStack(spacing: 4) {
-                    if (!platform || numbered) && !stoppedArc && !early,
-                       let station = headlineStation, !station.stationCode.isEmpty {
-                        VStack(spacing: 0) {
-                            if let hub = Self.hubCodes[station.stationCode], journey.line.id == "Railway:JR-East.Yamanote" {
-                                Text(verbatim: hub)
-                                    .font(LCDFont.latin(size: 8, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .frame(height: 9)
-                            }
-                            StationNumberBadge(code: station.stationCode, color: displayColor,
-                                               styleOverride: journey.line.badgeStyleId)
-                                .frame(width: 28, height: 28)
-                        }
-                        .background {
-                            if numbered {
-                                RoundedRectangle(cornerRadius: 3)
-                                    .fill(Color(hex: "#25272B"))
-                                    .padding(-2)
-                            }
-                        }
-                        .offset(y: moving && Self.hubCodes[station.stationCode] == nil ? 3.5 : 0)
-                    }
-                    if let station = headlineStation {
-                        let name = displayName(language.name(station), language: language)
-                        // The capital macron rises above the cap line into “Now stopping at”.
-                        // Center the accented name in the space beside the station badge.
-                        let macronInset: CGFloat = yamanote && language == .en && name.contains("Ō") ? 4 : 0
-                        // Leave space below the j in Shinjuku and above the Ō in Ōsaki.
-                        let originalLatin = original && language.isLatin
-                        let titleScale: CGFloat = originalLatin ? (macronInset > 0 ? 0.9 : 0.96) : englishOverview ? 0.95 : 1
-                        let titleOffset: CGFloat = originalLatin ? (macronInset > 0 ? 3.5 : -2.3)
-                            : macronInset + (stoppedGuide && inlineCar ? -3 : inlineCar ? (numbered || platform ? -2 : -1) : 0)
-                        let spaced = (stoppedArc || numbered || early) && language == .ja && name.count == 2
-                        let spacing: CGFloat = spaced ? (early ? 60 : movingJapanese ? 46 : 40) : (name.count < 4 ? 24 : 4)
-                        let japaneseSize: CGFloat = (original || early) && language == .ja ? 41 : numbered && language == .ja ? 40 : (spaced ? 39 : numbered ? 36 : 34)
-                        // Short names extend under the clock on the stopped platform
-                        // page. Longer names need clearance from the car label.
-                        let guideExtension: CGFloat = movingJapanese && spaced ? 13 : japaneseGuide ? (name.count <= 3 ? 14 : 5) : 0
-                        Group {
-                            if spaced {
-                                // Only the gap flexes. Keep both kanji at their natural width.
-                                HStack(spacing: 0) {
-                                    Text(verbatim: String(name.prefix(1)))
-                                    Spacer(minLength: 0).frame(maxWidth: spacing)
-                                    Text(verbatim: String(name.suffix(1)))
-                                }
-                                .font(LCDFont.gothic(size: japaneseSize, weight: .bold))
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
-                                .frame(maxWidth: .infinity)
-                                .accessibilityElement(children: .ignore)
-                                .accessibilityLabel(Text(verbatim: name))
-                            } else {
-                                LCDMapLabel(text: name, font: language.isLatin ? LCDFont.latin(size: latinSize, weight: .bold)
-                                                                          : LCDFont.gothic(size: japaneseSize, weight: .bold),
-                                            color: .white, tracking: language.isLatin ? (original ? 1.4 : 0) : spacing)
-                            }
-                        }
-                            .padding(.trailing, -guideExtension)
-                            .padding(.leading, spaced ? 0 : numbered && !inlineCar ? (stoppedGuide ? 11 : 18) : 0)
-                            .padding(.trailing, (stoppedArc || platformMap) && inlineCar ? 22 : englishOverview ? 17 : numbered && inlineCar ? 6 : 0)
-                            .padding(.horizontal, yamanote && inlineCar && !numbered && !stoppedArc ? 5 : 0)
-                            .scaleEffect(x: 1, y: titleScale)
-                            .offset(y: titleOffset)
-                    }
+                .frame(height: 16)
+                if let station = headlineStation {
+                    headerStation(station, language: language)
+                        .frame(height: 40)
+                } else {
+                    Color.clear.frame(height: 40)
                 }
-                .frame(height: platformMap ? 41 : 40)
             }
             .padding(.leading, 6)
+            VStack(spacing: -2) {
+                Text(verbatim: String(lcdCar.number))
+                    .font(LCDFont.latin(size: 16))
+                Text(verbatim: language.isLatin ? "Car No." : language.carLabel)
+                    .font(LCDFont.label(language, size: 6.5, weight: .regular))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .modifier(CarNumberSkew())
+            .frame(width: 28)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .padding(.horizontal, 4)
+            .padding(.top, 2)
+        }
+        .foregroundStyle(.white)
+        .frame(width: Self.designWidth, height: Self.headerHeight)
+        .background(Color(hex: "#08090B"))
+    }
 
-            if !inlineCar {
-                VStack(alignment: .center, spacing: -2) {
-                    if language.isLatin {
-                        Text(verbatim: "Car")
-                            .font(LCDFont.latin(size: 6.5, weight: .bold))
-                        Text(verbatim: "\(lcdCar.number)")
-                            .font(LCDFont.latin(size: 14, weight: .bold))
-                    } else {
-                        Text(verbatim: "\(lcdCar.number)")
-                            .font(.system(size: original || movingJapanese ? 16 : 14, weight: .regular))
-                        Text(verbatim: language.carLabel)
-                            .font(LCDFont.label(language, size: 6.5, weight: .regular))
-                    }
+    @ViewBuilder
+    private func headerDirection(_ language: TrainLCDLanguage) -> some View {
+        let direction = directionName(language)
+        if language.isLatin {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: "Bound for")
+                    .font(LCDFont.latin(size: 8, weight: .bold))
+                    .opacity(0.85)
+                let hubs = direction.components(separatedBy: "\n").prefix(2)
+                ForEach(hubs.indices, id: \.self) { index in
+                    LCDMapLabel(text: hubs[index], font: LCDFont.latin(size: 13, weight: .bold),
+                                color: .white, anchor: .leading)
+                        .frame(height: 13)
                 }
-                .foregroundColor(.white)
-                .modifier(CarNumberSkew())
-                .frame(maxHeight: .infinity, alignment: .topTrailing)
-                .padding(.top, original || movingJapanese ? 0 : 3)
-                .padding(.leading, 8)
-                .padding(.trailing, movingJapanese ? 5 : original ? 6 : numbered ? 9 : 3)
+            }
+        } else {
+            VStack(alignment: .trailing, spacing: 1) {
+                LCDMapLabel(text: direction.replacingOccurrences(of: "・", with: "･"),
+                            font: LCDFont.gothic(size: 16, weight: .heavy),
+                            color: .white, anchor: .trailing)
+                    .frame(height: 18)
+                Text(verbatim: language.directionSuffix)
+                    .font(LCDFont.label(language, size: 8, weight: .bold))
+                    .frame(height: 9)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // Pin to the design height: the gothic name's tall line box would
-        // otherwise inflate the header, sinking bottom-anchored items under
-        // the arc body and pushing the top row off screen.
-        .frame(height: Self.headerHeight + (platformMap || early ? 4 : 0))
-        .background(Color(hex: early ? "#34332F" : "#08090B"))
+    }
+
+    private func headerStation(_ station: Station, language: TrainLCDLanguage) -> some View {
+        let name = displayName(language.name(station), language: language)
+        let macron = language.isLatin && name.contains("Ō")
+        return HStack(spacing: 6) {
+            if !station.stationCode.isEmpty {
+                VStack(spacing: 0) {
+                    if journey.line.id == "Railway:JR-East.Yamanote",
+                       let hub = Self.hubCodes[station.stationCode] {
+                        Text(verbatim: hub)
+                            .font(LCDFont.latin(size: 8, weight: .bold))
+                            .frame(height: 9)
+                    }
+                    StationNumberBadge(code: station.stationCode, color: displayColor,
+                                       styleOverride: journey.line.badgeStyleId)
+                        .frame(width: 28, height: 28)
+                }
+                .background {
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(Color(hex: "#25272B"))
+                        .padding(-1.5)
+                }
+            }
+            if language == .ja && name.count == 2 {
+                // Only the gap flexes. Keep both kanji at their natural width.
+                HStack(spacing: 0) {
+                    Text(verbatim: String(name.prefix(1)))
+                    Spacer(minLength: 0).frame(maxWidth: 46)
+                    Text(verbatim: String(name.suffix(1)))
+                }
+                .font(LCDFont.gothic(size: 40, weight: .bold))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: name))
+            } else {
+                LCDMapLabel(text: name, font: language.isLatin ? LCDFont.latin(size: macron ? 35 : 37, weight: .bold)
+                                                              : LCDFont.gothic(size: language == .ja ? 40 : 36, weight: .bold),
+                            color: .white, tracking: language.isLatin ? 0 : (name.count < 4 ? 24 : 4))
+                    .offset(y: macron ? 1 : language.isLatin ? -2 : 0)
+            }
+        }
     }
 
     // MARK: - Arc Body
@@ -779,11 +625,10 @@ struct LoopLCDView: View {
                 guard !stopped, !stops.isEmpty else { return }
                 var marker = Path()
                 if numbered {
-                    // The inside end is foreshortened. Mirror the finished outline
-                    // so the short end follows the inside of the bend.
+                    // Match the thickness of both arms before mirroring the outline.
                     marker.addLines([
                         x(CGPoint(x: 113.8, y: 124.3)), x(CGPoint(x: 128.9, y: 124.85)),
-                        x(CGPoint(x: 139.15, y: 135.25)), x(CGPoint(x: 136.65, y: 142.6)),
+                        x(CGPoint(x: 140.0, y: 134.1)), x(CGPoint(x: 136.4, y: 142.6)),
                         x(CGPoint(x: 125.15, y: 133.3)), x(CGPoint(x: 110.1, y: 133.3))
                     ])
                 } else {
@@ -1133,7 +978,6 @@ struct LoopLCDView: View {
                     // Leave the footer clear at large interchanges such as Tokyo.
                     let rows = (lines.count + columnCount - 1) / columnCount
                     let rowGap: CGFloat = loopStop ? 2.5 : 2
-                    // The classic header leaves 140.5 points for the map.
                     // Keep six Tokyo rows above the nine-point timing note.
                     let gridHeight: CGFloat = earlyArc ? 65 : numbered ? 66 : 70
                     let scale = min(1, gridHeight / (CGFloat(rows) * (10 + rowGap) - rowGap))
