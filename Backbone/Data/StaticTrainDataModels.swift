@@ -282,14 +282,18 @@ public struct TimetableRun: Hashable, Sendable, Codable {
     public let terminates: Bool
     // Off-line terminus for through-runs (行き先 as riders see it, e.g. 我孫子).
     public var throughDest: LocalizedText? = nil
+    // The line a through train is branded for when it is not the track it runs on.
+    public var serviceLineId: String? = nil
 
     public init(_ calendar: ScheduleCalendar, _ ascending: Bool, _ startIndex: Int,
                 _ startsHere: Bool, _ type: TrainService.TrainType, _ stops: [Int],
-                terminates: Bool = true, throughDest: LocalizedText? = nil) {
+                terminates: Bool = true, throughDest: LocalizedText? = nil,
+                serviceLineId: String? = nil) {
         self.calendar = calendar; self.ascending = ascending; self.startIndex = startIndex
         self.startsHere = startsHere; self.type = type; self.stops = stops
         self.terminates = terminates
         self.throughDest = throughDest
+        self.serviceLineId = serviceLineId
     }
 }
 
@@ -1943,7 +1947,8 @@ public enum StaticTimetableGenerator {
                 timetable: entries,
                 destinationStationId: line.stations[destAbs].id,
                 originatesAtStart: run.startsHere,
-                throughDestination: run.throughDest
+                throughDestination: run.throughDest,
+                serviceLineId: run.serviceLineId
             )
         }
     }

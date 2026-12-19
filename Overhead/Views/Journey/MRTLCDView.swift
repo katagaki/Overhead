@@ -390,7 +390,7 @@ struct MRTLCDView: View {
                     }
                     if active {
                         if !journey.transferStationIds.isEmpty {
-                            let incoming = LCDBandSegments.color(window[i], fallback: color)
+                            let incoming = LCDBandSegments.color(window[i], on: journey, fallback: color)
                             if incoming != activeColor {
                                 ctx.stroke(activeTrack, with: .color(activeColor), lineWidth: 4.5)
                                 activeTrack = Path()

@@ -220,7 +220,7 @@ struct RenewedJobanLCDView: View {
                 if itinerary != nil {
                     var layer = context
                     layer.clip(to: rail)
-                    for run in LCDBandSegments.of(stations, fallback: green, columnWidth: pitch,
+                    for run in LCDBandSegments.of(stations, on: journey, fallback: green, columnWidth: pitch,
                                                   origin: (360 - span) / 2, travelsForward: !left) {
                         layer.fill(Path(CGRect(x: run.start, y: 0, width: (run.end ?? 360) - run.start, height: 21)),
                                    with: .color(run.color))

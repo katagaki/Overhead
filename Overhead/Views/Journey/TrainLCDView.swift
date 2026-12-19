@@ -407,7 +407,7 @@ struct TrainLCDView: View {
                     : terminates ? 0 : max(0, colWidth / 2 - 10)
                 ZStack(alignment: .leading) {
                     SegmentedBand(
-                        segments: LCDBandSegments.of(columns.map(\.station), fallback: lineColor,
+                        segments: LCDBandSegments.of(columns.map(\.station), on: journey, fallback: lineColor,
                                                      columnWidth: colWidth,
                                                      travelsForward: orientation == .right),
                         fallback: lineColor

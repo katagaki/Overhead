@@ -199,7 +199,7 @@ final class JourneySession: ObservableObject, Identifiable {
                 routes[index] = leg.throughLine
             }
         }
-        let journey = Journey(
+        var journey = Journey(
             id: UUID(),
             service: candidate.journeyService,
             line: candidate.journeyLine,
@@ -221,6 +221,7 @@ final class JourneySession: ObservableObject, Identifiable {
         var legLines: [TrainJourneyAttributes.LegLine] = []
         var legColors: [LegColor] = []
         var transferLines: [String: TrainLine] = [:]
+        var serviceLineIds: [String: String] = [:]
         for (index, leg) in candidate.legs.enumerated() {
             let stationIndex = index == 0
                 ? 0
@@ -228,16 +229,26 @@ final class JourneySession: ObservableObject, Identifiable {
             guard let stationIndex else { continue }
             // Keyed by the previous leg's arrival station ID, per operator.
             if index > 0 { transferLines[candidate.legs[index - 1].toStation.id] = leg.line }
+            let serviceLine = JourneyViewModel.serviceLine(leg)
             legLines.append(.init(
                 stationIndex: stationIndex,
                 lineSymbol: leg.line.lineSymbol,
-                lineColorHex: leg.line.colorHex,
+                lineColorHex: serviceLine.colorHex,
                 lineName: leg.line.localizedName,
                 lineNameEn: leg.line.nameEn,
                 trainType: leg.service.trainType.localizedDisplayName
             ))
-            legColors.append(LegColor(stationIndex: stationIndex, color: JourneyViewModel.lcdColor(leg.line)))
+            legColors.append(LegColor(stationIndex: stationIndex, color: JourneyViewModel.lcdColor(serviceLine)))
+            if let id = leg.service.serviceLineId {
+                // The transfer stop keeps the arriving leg's ID, so it belongs to that leg.
+                let end = journeyStations.firstIndex { $0.id == leg.toStation.id } ?? journeyStations.count - 1
+                let start = index == 0 ? 0 : stationIndex + 1
+                if start <= end {
+                    for station in journeyStations[start...end] { serviceLineIds[station.id] = id }
+                }
+            }
         }
+        if !serviceLineIds.isEmpty { journey.serviceLineIds = serviceLineIds }
         return (journey, legLines, legColors, transferLines)
     }
 
