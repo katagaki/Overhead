@@ -15,10 +15,18 @@ struct LCDBandSegment: Identifiable {
 enum LCDBandSegments {
     /// The colour of the line a station actually belongs to; a 乗り換え or a
     /// 直通 junction puts stations of more than one line on the same journey.
-    static func color(_ station: Station, fallback: Color) -> Color {
-        guard let line = StaticTrainData.line(containingStationId: station.id)?.trainLine
-        else { return fallback }
+    static func color(_ station: Station, on journey: Journey? = nil, fallback: Color) -> Color {
+        guard let line = line(station, on: journey) else { return fallback }
         return JourneyViewModel.lcdColor(line)
+    }
+
+    /// A 特急 branded for another line keeps that line's colour on the track it borrows.
+    static func line(_ station: Station, on journey: Journey?) -> TrainLine? {
+        if let id = journey?.serviceLineIds?[station.id],
+           let line = StaticTrainData.line(withId: id)?.trainLine {
+            return line
+        }
+        return StaticTrainData.line(containingStationId: station.id)?.trainLine
     }
 
     /// Runs of one line across `stations`, laid left to right on equal columns
@@ -27,12 +35,12 @@ enum LCDBandSegments {
     /// being left — not in the gap after it.
     /// `travelsForward` when the array reads past → future; the junction stop
     /// sits on the other side of the break when it reads future → past.
-    static func of(_ stations: [Station], fallback: Color,
+    static func of(_ stations: [Station], on journey: Journey? = nil, fallback: Color,
                    columnWidth: CGFloat, origin: CGFloat = 0,
                    travelsForward: Bool = false) -> [LCDBandSegment] {
         guard !stations.isEmpty else { return [] }
         let anchor: CGFloat = travelsForward ? -0.5 : 0.5
-        let lines = stations.map { StaticTrainData.line(containingStationId: $0.id)?.trainLine }
+        let lines = stations.map { line($0, on: journey) }
         var segments: [LCDBandSegment] = []
         var runStart = 0
         for index in 1...stations.count where
@@ -50,9 +58,9 @@ enum LCDBandSegments {
 
     /// Fractions of `total` at which the colour changes, for bands drawn along
     /// a path rather than laid out in points.
-    static func runs(_ stations: [Station], fallback: Color) -> [(color: Color, range: ClosedRange<Int>)] {
+    static func runs(_ stations: [Station], on journey: Journey? = nil, fallback: Color) -> [(color: Color, range: ClosedRange<Int>)] {
         guard !stations.isEmpty else { return [] }
-        let lines = stations.map { StaticTrainData.line(containingStationId: $0.id)?.trainLine }
+        let lines = stations.map { line($0, on: journey) }
         var runs: [(color: Color, range: ClosedRange<Int>)] = []
         var runStart = 0
         for index in 1...stations.count where

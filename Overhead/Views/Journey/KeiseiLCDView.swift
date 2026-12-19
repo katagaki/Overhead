@@ -1189,7 +1189,7 @@ struct KeiseiLCDView: View {
             // The airport service departure strip ends half a column beyond the train.
             let base = Color(hex: wide ? "#102878" : "#123164")
             let segments = itinerary == nil ? [] : LCDBandSegments.of(
-                columns.map(\.station), fallback: base, columnWidth: colWidth,
+                columns.map(\.station), on: journey, fallback: base, columnWidth: colWidth,
                 origin: boardInset, travelsForward: orientation == .right)
             SegmentedBand(segments: segments, fallback: base) { Rectangle().fill($0) }
                 .padding(orientation == .right ? .leading : .trailing, insetOrigin ? boardInset : 0)

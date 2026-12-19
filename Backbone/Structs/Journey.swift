@@ -42,12 +42,14 @@ public struct Journey: Identifiable, Codable {
         let departures = transferDepartures.map { values in
             zip(transferStationIds, values).compactMap { before.contains($0.0) ? $0.1 : nil }
         }
-        return Journey(id: UUID(), service: service, line: line, boardingStationId: boardingStationId,
-                       alightingStationId: path[index].id, startedAt: startedAt, serviceDay: serviceDay,
-                       transferStationIds: changes, transferDepartures: departures,
-                       legServices: legServices.map { Array($0.prefix(changes.count + 1)) },
-                       throughRoutes: throughRoutes?.filter { $0.key <= changes.count },
-                       hasSchedule: hasSchedule)
+        var shortened = Journey(id: UUID(), service: service, line: line, boardingStationId: boardingStationId,
+                                alightingStationId: path[index].id, startedAt: startedAt, serviceDay: serviceDay,
+                                transferStationIds: changes, transferDepartures: departures,
+                                legServices: legServices.map { Array($0.prefix(changes.count + 1)) },
+                                throughRoutes: throughRoutes?.filter { $0.key <= changes.count },
+                                hasSchedule: hasSchedule)
+        shortened.serviceLineIds = serviceLineIds
+        return shortened
     }
 
     public func activeTransfer(at state: TrainPositionState) -> TransferDeparture? {
@@ -131,6 +133,7 @@ public struct Journey: Identifiable, Codable {
                 var ride = Journey(id: id, service: run, line: route, boardingStationId: stops[0].id,
                                    alightingStationId: path[end].id, startedAt: startedAt, serviceDay: serviceDay)
                 ride.displayPath = stops
+                ride.serviceLineIds = serviceLineIds
                 return (ride, position)
             }
         }
@@ -170,6 +173,7 @@ public struct Journey: Identifiable, Codable {
                           alightingStationId: path[end].id, startedAt: startedAt, serviceDay: serviceDay,
                           transferStationIds: changing ? [path[end].id] : [], hasSchedule: hasSchedule)
         leg.displayPath = stops
+        leg.serviceLineIds = serviceLineIds
         return (leg, position)
     }
 
@@ -177,6 +181,8 @@ public struct Journey: Identifiable, Codable {
     public let hasSchedule: Bool
     /// The day the timetable's rail seconds count from.
     public let serviceDay: ServiceDay
+    /// Journey stations ridden on a train branded for another line, by station ID.
+    public var serviceLineIds: [String: String]? = nil
 
     public init(id: UUID, service: TrainService, line: TrainLine, boardingStationId: String, alightingStationId: String, startedAt: Date, serviceDay: ServiceDay, transferStationIds: [String] = [], transferDepartures: [TransferDeparture]? = nil, legServices: [TrainService]? = nil, throughRoutes: [Int: TrainLine]? = nil, hasSchedule: Bool = true) {
         self.id = id

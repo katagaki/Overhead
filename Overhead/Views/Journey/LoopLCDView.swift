@@ -451,7 +451,7 @@ struct LoopLCDView: View {
 
                 // One run per line ridden, so the arc changes colour where the
                 // train changes line — a 乗り換え or a 直通 junction.
-                let runs = LCDBandSegments.runs(stops.map(\.station), fallback: displayColor)
+                let runs = LCDBandSegments.runs(stops.map(\.station), on: journey, fallback: displayColor)
                 for run in runs.isEmpty ? [(color: displayColor, range: 0...0)] : runs {
                     // A hair of overlap, or the runs leave a seam between them.
                     let t0 = run.range.lowerBound == 0 ? 0 : boundaryT(run.range.lowerBound) - 0.004
@@ -759,7 +759,7 @@ struct LoopLCDView: View {
             let mid = size.height / 2 + centerShift
             let oval = CGRect(x: 13, y: mid - railOffset, width: size.width - 26, height: railOffset * 2)
             let track = Path(roundedRect: oval, cornerRadius: 14)
-            if itinerary == nil && LCDBandSegments.runs(stations, fallback: displayColor).count <= 1 {
+            if itinerary == nil && LCDBandSegments.runs(stations, on: journey, fallback: displayColor).count <= 1 {
                 ctx.stroke(track, with: .color(displayColor), lineWidth: railWidth)
             } else {
                 // Split the oval at station centers. The lower row runs back
@@ -770,7 +770,7 @@ struct LoopLCDView: View {
                     let forward = upper == left
                     let ordered = forward ? row : Array(row.reversed())
                     let origin = forward ? 29 : size.width - 29 - CGFloat(row.count) * pitch
-                    for run in LCDBandSegments.of(ordered, fallback: displayColor, columnWidth: pitch,
+                    for run in LCDBandSegments.of(ordered, on: journey, fallback: displayColor, columnWidth: pitch,
                                                   origin: origin, travelsForward: forward) {
                         var layer = ctx
                         let clip = CGRect(x: run.start, y: upper ? 0 : mid,

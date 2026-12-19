@@ -1268,6 +1268,12 @@ final class JourneyViewModel: ObservableObject {
     // MARK: - LCD Colour
 
     /// LCD-only line colour; a through-service takes its first component's.
+    /// The line a leg's train is branded for: its own for a 特急 running through
+    /// from another line, else the track it rides.
+    nonisolated static func serviceLine(_ leg: CandidateLeg) -> TrainLine {
+        leg.service.serviceLineId.flatMap { StaticTrainData.line(withId: $0)?.trainLine } ?? leg.line
+    }
+
     static func lcdColor(_ line: TrainLine) -> Color {
         let baseId = line.id.split(separator: "+").first.map(String.init) ?? line.id
         guard let hex = LineColors.lcdOverrides[baseId] else { return line.color }

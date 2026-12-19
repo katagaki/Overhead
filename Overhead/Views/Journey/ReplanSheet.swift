@@ -233,7 +233,7 @@ struct ReplanSheet: View {
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
-                                .background(leg.line.color)
+                                .background(JourneyViewModel.serviceLine(leg).color)
                                 .clipShape(RoundedRectangle(cornerRadius: 4))
                                 .fixedSize()
                         }

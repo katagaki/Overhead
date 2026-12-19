@@ -141,7 +141,7 @@ struct MillenniumLCDView: View {
                 .padding(.top, -1)
 
                 let segments = journey.transferStationIds.isEmpty ? [] : LCDBandSegments.of(
-                    cols.map(\.station), fallback: Self.bandBlue, columnWidth: colWidth, travelsForward: !mirrored)
+                    cols.map(\.station), on: journey, fallback: Self.bandBlue, columnWidth: colWidth, travelsForward: !mirrored)
                 SegmentedBand(segments: segments, fallback: Self.bandBlue) { color in
                     HStack(spacing: 0) {
                         Rectangle()
