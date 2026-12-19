@@ -50,7 +50,7 @@ public enum LineDataStore {
     }
 
     public static func isPresent(folder: String) -> Bool {
-        data(folder: folder, file: "Line.json") != nil
+        isDownloaded(folder: folder) || bundleURL(folder: folder, file: "Line.json") != nil
     }
 
     public static func isDownloaded(folder: String) -> Bool {

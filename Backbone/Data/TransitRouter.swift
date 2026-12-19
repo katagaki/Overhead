@@ -190,6 +190,9 @@ extension TransitRouter {
             let lines: [Int32]
             /// Trip indices, earliest first.
             let trips: [Int32]
+            /// Position-major `[position * trips.count + tripIndex]` for cache-local scans.
+            let arrivals: [Int32]
+            let departures: [Int32]
         }
 
         struct Trip {
@@ -240,11 +243,13 @@ extension TransitRouter {
             var rideAlight: [Int32] = []
             var bestArrival: [Int32]
             var bestBoardable: [Int32]
+            var routeStart: [Int32]
 
-            init(stops: Int) {
+            init(stops: Int, routes: Int) {
                 self.stops = stops
                 bestArrival = [Int32](repeating: .max, count: stops)
                 bestBoardable = [Int32](repeating: .max, count: stops)
+                routeStart = [Int32](repeating: .max, count: routes)
             }
 
             mutating func reserve(rounds needed: Int) {
@@ -260,13 +265,14 @@ extension TransitRouter {
             }
 
             /// A run reaches most of the network, so a straight fill beats chasing the stops it wrote.
-            mutating func reset() {
-                for i in arrival.indices { arrival[i] = .max }
-                for i in boardable.indices { boardable[i] = .max }
-                for i in boardableFrom.indices { boardableFrom[i] = -1 }
-                for i in rideTrip.indices { rideTrip[i] = -1 }
-                for i in rideBoard.indices { rideBoard[i] = -1 }
-                for i in rideAlight.indices { rideAlight[i] = -1 }
+            mutating func reset(usedRounds: Int) {
+                let limit = min(usedRounds, rounds) * stops
+                for i in 0..<limit { arrival[i] = .max }
+                for i in 0..<limit { boardable[i] = .max }
+                for i in 0..<limit { boardableFrom[i] = -1 }
+                for i in 0..<limit { rideTrip[i] = -1 }
+                for i in 0..<limit { rideBoard[i] = -1 }
+                for i in 0..<limit { rideAlight[i] = -1 }
                 for i in bestArrival.indices { bestArrival[i] = .max }
                 for i in bestBoardable.indices { bestBoardable[i] = .max }
             }
@@ -275,11 +281,11 @@ extension TransitRouter {
         /// Concurrent searches each take their own buffers.
         func withScratch<Result>(rounds: Int, _ body: (inout Scratch) -> Result) -> Result {
             scratchLock.lock()
-            var scratch = scratchPool.popLast() ?? Scratch(stops: stopStation.count)
+            var scratch = scratchPool.popLast() ?? Scratch(stops: stopStation.count, routes: routes.count)
             scratchLock.unlock()
             scratch.reserve(rounds: rounds)
             let result = body(&scratch)
-            scratch.reset()
+            scratch.reset(usedRounds: rounds)
             scratchLock.lock()
             if scratchPool.count < 2 { scratchPool.append(scratch) }
             scratchLock.unlock()
@@ -291,13 +297,21 @@ extension TransitRouter {
             if let builtExpressHops { return builtExpressHops }
             var fastest: [String: [Int: [Int: Int32]]] = [:]
             for route in routes {
+                let tripCount = route.trips.count
+                guard tripCount > 0 else { continue }
                 for p in 0..<(route.stops.count - 1) where route.lines[p] == route.lines[p + 1] {
                     guard let from = stationIndex[stopStation[Int(route.stops[p])]],
                           let to = stationIndex[stopStation[Int(route.stops[p + 1])]],
                           abs(to - from) > 1
                     else { continue }
-                    let ride = route.trips.map { trips[Int($0)].arrivals[p + 1] - trips[Int($0)].departures[p] }.min() ?? 0
-                    guard ride > 0 else { continue }
+                    let depBase = p * tripCount
+                    let arrBase = (p + 1) * tripCount
+                    var ride = Int32.max
+                    for ti in 0..<tripCount {
+                        let d = route.arrivals[arrBase + ti] - route.departures[depBase + ti]
+                        if d < ride { ride = d }
+                    }
+                    guard ride > 0, ride < .max else { continue }
                     let lineId = lineIds[Int(route.lines[p])]
                     let existing = fastest[lineId]?[from]?[to] ?? .max
                     fastest[lineId, default: [:]][from, default: [:]][to] = min(existing, ride)
@@ -346,28 +360,69 @@ extension TransitRouter {
             var perLine = [[Run]](repeating: [], count: lines.count)
             let lock = NSLock()
             DispatchQueue.concurrentPerform(iterations: lines.count) { li in
-                let services = StaticTimetableGenerator.services(for: lines[li], calendar: calendar)
-                let runBased = lines[li].timetableRuns != nil
+                let line = lines[li]
                 var built: [Run] = []
-                built.reserveCapacity(services.count)
-                for service in services {
-                    var stops: [Int32] = []
-                    var arrivals: [Int32] = []
-                    var departures: [Int32] = []
-                    for entry in service.timetable {
-                        guard let stop = stopIndex[entry.stationId],
-                              let a = entry.arrivalSeconds() ?? entry.departureSeconds(),
-                              let d = entry.departureSeconds() ?? entry.arrivalSeconds()
+                if let ttRuns = line.timetableRuns {
+                    let stationCount = line.stations.count
+                    let stationStops = line.stations.map { stopIndex[$0.id]! }
+                    let isLoop = line.isLoop
+                    built.reserveCapacity(ttRuns.count / 2)
+                    for run in ttRuns where run.calendar == calendar {
+                        guard let first = run.stops.first,
+                              run.startIndex >= 0, run.startIndex < stationCount
                         else { continue }
-                        stops.append(stop)
-                        arrivals.append(Int32(a))
-                        departures.append(Int32(max(a, d)))
+                        let lastIdx = run.stops.count - 1
+                        let lastRaw = run.startIndex + (run.ascending ? lastIdx : -lastIdx)
+                        if !isLoop && (lastRaw < 0 || lastRaw >= stationCount) { continue }
+                        var stops: [Int32] = []
+                        var times: [Int32] = []
+                        stops.reserveCapacity(run.stops.count)
+                        times.reserveCapacity(run.stops.count)
+                        var lastKeptK = -1
+                        for k in 0..<run.stops.count {
+                            let m = run.stops[k]
+                            guard m >= 0 else { continue }
+                            let raw = run.startIndex + (run.ascending ? k : -k)
+                            let absIdx: Int
+                            if isLoop {
+                                absIdx = ((raw % stationCount) + stationCount) % stationCount
+                            } else {
+                                guard raw >= 0 && raw < stationCount else { continue }
+                                absIdx = raw
+                            }
+                            stops.append(stationStops[absIdx])
+                            times.append(Int32(TimetableEntry.railMinutes(fromMinutes: m) * 60))
+                            lastKeptK = k
+                        }
+                        guard stops.count >= 2 else { continue }
+                        let serviceId = "\(line.id).\(run.ascending ? "A" : "D").tt.\(run.startIndex).\(StaticTimetableGenerator.timeString(first))"
+                        built.append(Run(line: li, serviceId: serviceId, ascending: run.ascending,
+                                         originatesAtStart: run.startsHere, stops: stops,
+                                         arrivals: times, departures: times,
+                                         terminates: lastKeptK == lastIdx && run.terminates))
                     }
-                    guard stops.count >= 2 else { continue }
-                    built.append(Run(line: li, serviceId: service.id, ascending: service.direction == .outbound,
-                                     originatesAtStart: service.originatesAtStart, stops: stops,
-                                     arrivals: arrivals, departures: departures,
-                                     terminates: runBased && service.timetable.last?.departureTime == nil))
+                } else {
+                    let services = StaticTimetableGenerator.services(for: line, calendar: calendar)
+                    built.reserveCapacity(services.count)
+                    for service in services {
+                        var stops: [Int32] = []
+                        var arrivals: [Int32] = []
+                        var departures: [Int32] = []
+                        for entry in service.timetable {
+                            guard let stop = stopIndex[entry.stationId],
+                                  let a = entry.arrivalSeconds() ?? entry.departureSeconds(),
+                                  let d = entry.departureSeconds() ?? entry.arrivalSeconds()
+                            else { continue }
+                            stops.append(stop)
+                            arrivals.append(Int32(a))
+                            departures.append(Int32(max(a, d)))
+                        }
+                        guard stops.count >= 2 else { continue }
+                        built.append(Run(line: li, serviceId: service.id, ascending: service.direction == .outbound,
+                                         originatesAtStart: service.originatesAtStart, stops: stops,
+                                         arrivals: arrivals, departures: departures,
+                                         terminates: false))
+                    }
                 }
                 lock.lock(); perLine[li] = built; lock.unlock()
             }
@@ -634,12 +689,22 @@ extension TransitRouter {
                 }
                 for bucket in buckets {
                     let routeId = Int32(result.count)
-                    for t in bucket {
+                    let stopCount = routeStops[r].count
+                    let tripCount = bucket.count
+                    var flatArrivals = [Int32](repeating: 0, count: stopCount * tripCount)
+                    var flatDepartures = [Int32](repeating: 0, count: stopCount * tripCount)
+                    for (ti, t) in bucket.enumerated() {
                         let old = trips[Int(t)]
                         trips[Int(t)] = Trip(route: routeId, arrivals: old.arrivals,
                                              departures: old.departures, segments: old.segments)
+                        for p in 0..<stopCount {
+                            let idx = p * tripCount + ti
+                            flatArrivals[idx] = old.arrivals[p]
+                            flatDepartures[idx] = old.departures[p]
+                        }
                     }
-                    result.append(Route(stops: routeStops[r], lines: routeLines[r], trips: bucket))
+                    result.append(Route(stops: routeStops[r], lines: routeLines[r], trips: bucket,
+                                        arrivals: flatArrivals, departures: flatDepartures))
                 }
             }
             return result
@@ -936,17 +1001,28 @@ extension TransitRouter {
                 let row = k * n
                 let previousRow = (k - 1) * n
                 // Earliest marked position per route.
-                var routeStart: [Int32: Int32] = [:]
+                var touchedRoutes: [Int32] = []
                 for stop in marked {
                     for (route, position) in net.stopRoutes[Int(stop)] {
-                        if let existing = routeStart[route], existing <= position { continue }
-                        routeStart[route] = position
+                        let ri = Int(route)
+                        let existing = scratch.routeStart[ri]
+                        if existing == inf {
+                            touchedRoutes.append(route)
+                            scratch.routeStart[ri] = position
+                        } else if position < existing {
+                            scratch.routeStart[ri] = position
+                        }
                     }
                 }
+                touchedRoutes.sort()
 
                 var improved: [Int32] = []
-                for (r, start) in routeStart.sorted(by: { $0.key < $1.key }) {
-                    let route = net.routes[Int(r)]
+                for r in touchedRoutes {
+                    let ri = Int(r)
+                    let start = scratch.routeStart[ri]
+                    scratch.routeStart[ri] = inf
+                    let route = net.routes[ri]
+                    let tripCount = route.trips.count
                     var current = -1          // index into route.trips
                     var board: Int32 = -1
                     for position in Int(start)..<route.stops.count {
@@ -956,30 +1032,29 @@ extension TransitRouter {
                             current = -1
                             continue
                         }
+                        let base = position * tripCount
                         if current >= 0 {
-                            let t = route.trips[current]
-                            let time = net.trips[Int(t)].arrivals[position]
+                            let time = route.arrivals[base + current]
                             if time < scratch.bestArrival[s], time < targetBound {
                                 if scratch.arrival[row + s] == inf { improved.append(stop) }
                                 scratch.arrival[row + s] = time
                                 scratch.bestArrival[s] = time
-                                scratch.rideTrip[row + s] = t
+                                scratch.rideTrip[row + s] = route.trips[current]
                                 scratch.rideBoard[row + s] = board
                                 scratch.rideAlight[row + s] = Int32(position)
                             }
                         }
                         let ready = scratch.boardable[previousRow + s]
                         guard ready != inf, position < route.stops.count - 1 else { continue }
-                        if current >= 0, net.trips[Int(route.trips[current])].departures[position] < ready { continue }
+                        if current >= 0, route.departures[base + current] < ready { continue }
                         // Earliest trip leaving here at or after `ready`.
                         var lo = 0
-                        var hi = current >= 0 ? current : route.trips.count
+                        var hi = current >= 0 ? current : tripCount
                         while lo < hi {
-                            let mid = (lo + hi) / 2
-                            if net.trips[Int(route.trips[mid])].departures[position] < ready { lo = mid + 1 } else { hi = mid }
+                            let mid = (lo + hi) >> 1
+                            if route.departures[base + mid] < ready { lo = mid + 1 } else { hi = mid }
                         }
-                        if lo < route.trips.count, lo != current,
-                           net.trips[Int(route.trips[lo])].departures[position] >= ready {
+                        if lo < tripCount, lo != current, route.departures[base + lo] >= ready {
                             current = lo
                             board = Int32(position)
                         }
