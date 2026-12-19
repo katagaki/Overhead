@@ -232,8 +232,9 @@ final class JourneySession: ObservableObject, Identifiable {
                 stationIndex: stationIndex,
                 lineSymbol: leg.line.lineSymbol,
                 lineColorHex: leg.line.colorHex,
-                lineName: leg.line.name,
-                lineNameEn: leg.line.nameEn
+                lineName: leg.line.localizedName,
+                lineNameEn: leg.line.nameEn,
+                trainType: leg.service.trainType.localizedDisplayName
             ))
             legColors.append(LegColor(stationIndex: stationIndex, color: JourneyViewModel.lcdColor(leg.line)))
         }

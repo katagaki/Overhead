@@ -19,7 +19,6 @@ struct TrainJourneyAttributes: ActivityAttributes {
         var statusRaw: String
         var trackingModeRaw: String
         var lastRefreshTimestamp: Double
-        // Delay-adjusted; drives timer-based views while the app is suspended.
         var departureTimestamp: Double
         var segmentStartTimestamp: Double
         var nextStationArrivalTimestamp: Double
@@ -40,21 +39,6 @@ struct TrainJourneyAttributes: ActivityAttributes {
             Date(timeIntervalSince1970: departureTimestamp)
         }
 
-        /// Timer interval covering the scheduled ride, clamped to stay valid.
-        var journeyInterval: ClosedRange<Date> {
-            let start = departure
-            let end = max(estimatedArrival, start.addingTimeInterval(60))
-            return start...end
-        }
-
-        /// Timer interval of the current segment (to the next station).
-        var segmentInterval: ClosedRange<Date> {
-            let start = Date(timeIntervalSince1970: segmentStartTimestamp)
-            let end = max(Date(timeIntervalSince1970: nextStationArrivalTimestamp),
-                          start.addingTimeInterval(1))
-            return start...end
-        }
-
         var lastRefresh: Date {
             Date(timeIntervalSince1970: lastRefreshTimestamp)
         }
@@ -67,6 +51,7 @@ struct TrainJourneyAttributes: ActivityAttributes {
         let lineColorHex: String
         let lineName: String
         let lineNameEn: String
+        var trainType: String? = nil
     }
 
     let lineName: String
@@ -89,6 +74,16 @@ struct TrainJourneyAttributes: ActivityAttributes {
     // Each station keeps its own line's color (through-services differ).
     let stationColors: [String]
     let legLines: [LegLine]
+    var appLanguage: String? = nil
+    var displayLocale: Locale {
+        appLanguage.map { Locale(identifier: $0) } ?? .current
+    }
+
+    func stationName(at index: Int?, fallback: String) -> String {
+        guard let index, stationNames.indices.contains(index) else { return fallback }
+        return stationNames[index]
+    }
+
     var destinationCode: String { stationCodes.last ?? "" }
 
     /// The next station's own line color, for its station-number badge.

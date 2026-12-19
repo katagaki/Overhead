@@ -18,7 +18,6 @@ struct TrainJourneyAttributes: ActivityAttributes {
         var statusRaw: String
         var trackingModeRaw: String          // "GPS", "Timetable", "Blended"
         var lastRefreshTimestamp: Double
-        // Delay-adjusted; drives timer-based views while the app is suspended.
         var departureTimestamp: Double
         var segmentStartTimestamp: Double
         var nextStationArrivalTimestamp: Double
@@ -40,21 +39,6 @@ struct TrainJourneyAttributes: ActivityAttributes {
             Date(timeIntervalSince1970: departureTimestamp)
         }
 
-        /// Timer interval covering the scheduled ride, clamped to stay valid.
-        var journeyInterval: ClosedRange<Date> {
-            let start = departure
-            let end = max(estimatedArrival, start.addingTimeInterval(60))
-            return start...end
-        }
-
-        /// Timer interval of the current segment (to the next station).
-        var segmentInterval: ClosedRange<Date> {
-            let start = Date(timeIntervalSince1970: segmentStartTimestamp)
-            let end = max(Date(timeIntervalSince1970: nextStationArrivalTimestamp),
-                          start.addingTimeInterval(1))
-            return start...end
-        }
-
         var lastRefresh: Date {
             Date(timeIntervalSince1970: lastRefreshTimestamp)
         }
@@ -66,6 +50,7 @@ struct TrainJourneyAttributes: ActivityAttributes {
         let lineColorHex: String
         let lineName: String
         let lineNameEn: String
+        var trainType: String? = nil
     }
 
     let lineName: String
@@ -86,6 +71,7 @@ struct TrainJourneyAttributes: ActivityAttributes {
     let stationCodes: [String]  // empty where a station has no code
     let stationColors: [String]  // through-service stops keep their own line's color
     let legLines: [LegLine]
+    var appLanguage: String? = nil
 
     var destinationCode: String { stationCodes.last ?? "" }
 
@@ -117,14 +103,11 @@ final class LiveActivityManager {
 
     private(set) var currentActivity: Activity<TrainJourneyAttributes>?
     private var lastDelayFetchTime = Date()
-    // Scheduled departure/arrival (pre-delay); drives the self-updating timer interval.
     private var scheduledDeparture: Date?
     private var scheduledArrival: Date?
-    // Scheduled time per station (aligned with stationNames); drives the per-segment countdown.
     private var stationTimes: [Date] = []
     private var stationCount = 0
     private var activeJourney: Journey?
-    // Last pushed state with progress snapped to stations; the bar itself is timer-driven.
     private var lastSentKey: TrainJourneyAttributes.ContentState?
 
     var hasActiveActivity: Bool { currentActivity != nil }
@@ -153,7 +136,6 @@ final class LiveActivityManager {
         legLines: [TrainJourneyAttributes.LegLine] = []
     ) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        // Self-advancing views are schedule-driven; need journey times.
         guard journey.hasSchedule else { return }
 
         let stations = journey.journeyStations
@@ -171,7 +153,7 @@ final class LiveActivityManager {
                 stationIndex: 0,
                 lineSymbol: journey.line.lineSymbol,
                 lineColorHex: lineColorHex,
-                lineName: journey.line.name,
+                lineName: journey.line.localizedName,
                 lineNameEn: journey.line.nameEn
             )]
             : legLines
@@ -183,23 +165,24 @@ final class LiveActivityManager {
         stationCount = stations.count
 
         let attributes = TrainJourneyAttributes(
-            lineName: journey.line.name,
+            lineName: journey.line.localizedName,
             lineNameEn: journey.line.nameEn,
             lineColorHex: lineColorHex,
             lineSymbol: journey.line.lineSymbol,
-            originName: stations.first?.name ?? "",
+            originName: stations.first?.localizedName ?? "",
             originNameEn: stations.first?.nameEn ?? "",
-            destinationName: stations.last?.name ?? "",
+            destinationName: stations.last?.localizedName ?? "",
             destinationNameEn: stations.last?.nameEn ?? "",
             trainType: journey.service.trainType.localizedDisplayName,
-            stationNames: stations.map(\.name),
-            stationNamesEn: stations.map(\.nameEn),
+            stationNames: stations.map(\.localizedName),
+            stationNamesEn: Locale.current.language.languageCode == .english ? [] : stations.map(\.nameEn),
             stationCount: stations.count,
             stationStops: stationStops,
             stationTimes: stationTimes.map(Self.timestamp),
             stationCodes: stations.map(\.stationCode),
             stationColors: stationColors,
-            legLines: resolvedLegLines
+            legLines: resolvedLegLines,
+            appLanguage: Bundle.main.preferredLocalizations.first
         )
 
         let state = contentState(from: positionState)
@@ -230,8 +213,6 @@ final class LiveActivityManager {
         }
     }
 
-    /// Views only read progress to mark passed stops, so sub-station changes
-    /// are not worth waking the widget extension for.
     private func dedupeKey(for state: TrainJourneyAttributes.ContentState) -> TrainJourneyAttributes.ContentState {
         var key = state
         let segments = Double(max(stationCount - 1, 1))
@@ -239,7 +220,6 @@ final class LiveActivityManager {
         return key
     }
 
-    // Timer-driven views self-advance, so it only goes stale well past arrival.
     private func staleDate(for state: TrainJourneyAttributes.ContentState) -> Date {
         max(state.estimatedArrival.addingTimeInterval(600), Date().addingTimeInterval(600))
     }
@@ -304,7 +284,6 @@ final class LiveActivityManager {
         let delaySeconds = TimeInterval(state.delayMinutes * 60)
         let departure = (scheduledDeparture ?? RailClock.now).addingTimeInterval(delaySeconds)
 
-        // Delay-adjusted segment window; the next-station countdown runs off these fixed dates.
         var segmentStart = departure
         var nextArrival = (scheduledArrival ?? RailClock.now).addingTimeInterval(delaySeconds)
         if stationTimes.indices.contains(state.segmentFrom),

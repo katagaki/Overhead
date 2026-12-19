@@ -2,6 +2,29 @@ import SwiftUI
 import WidgetKit
 import ActivityKit
 
+private struct ActivityLabel: View {
+    let text: String
+    let font: Font
+    let color: Color
+    var tracking: CGFloat = 0
+
+    var body: some View {
+        let label = Text(verbatim: text).font(font).kerning(tracking).foregroundColor(color)
+        // Reserve the natural height and measure again at the width WidgetKit grants.
+        label.lineLimit(1).minimumScaleFactor(1).hidden()
+            .overlay {
+                Canvas { context, size in
+                    let resolved = context.resolve(label)
+                    let width = resolved.measure(in: CGSize(width: 4096, height: 128)).width
+                    context.translateBy(x: size.width / 2, y: size.height / 2)
+                    context.scaleBy(x: min(1, size.width / max(1, width)), y: 1)
+                    context.draw(resolved, at: .zero)
+                }
+                .accessibilityLabel(Text(verbatim: text))
+            }
+    }
+}
+
 // MARK: - Live Activity Widget
 
 struct TrainJourneyLiveActivity: Widget {
@@ -9,6 +32,7 @@ struct TrainJourneyLiveActivity: Widget {
         ActivityConfiguration(for: TrainJourneyAttributes.self) { context in
             LiveActivityContentView(attributes: context.attributes, state: context.state,
                                     isStale: context.isStale)
+                .environment(\.locale, context.attributes.displayLocale)
                 .containerBackground(.clear, for: .widget)
 
         } dynamicIsland: { context in
@@ -16,7 +40,7 @@ struct TrainJourneyLiveActivity: Widget {
             let state = context.state
             let isStale = context.isStale
             let stalePresence = isStale ? 0.4 : 1
-            let nextIndex = state.nextStationIndex
+            let nextIndex = state.currentStationIndex ?? state.nextStationIndex
             let leg = attrs.currentLeg(nextIndex: nextIndex)
             let legSymbol = leg?.lineSymbol ?? attrs.lineSymbol
             let legColor = Color(hex: leg?.lineColorHex ?? attrs.lineColorHex)
@@ -25,21 +49,24 @@ struct TrainJourneyLiveActivity: Widget {
                 // Beside the camera, inset clear of the island's rounded corners.
                 DynamicIslandExpandedRegion(.leading) {
                     IslandCornerTime(attributes: attrs, state: state, side: .leading)
+                        .environment(\.locale, attrs.displayLocale)
                         .opacity(stalePresence)
-                        .padding(.leading, 26)
-                        .padding(.top, 12)
+                        .padding(.leading, 32)
+                        .padding(.top, 13)
                 }
 
                 DynamicIslandExpandedRegion(.trailing) {
                     IslandCornerTime(attributes: attrs, state: state, side: .trailing)
+                        .environment(\.locale, attrs.displayLocale)
                         .opacity(stalePresence)
-                        .padding(.trailing, 26)
-                        .padding(.top, 12)
+                        .padding(.trailing, 32)
+                        .padding(.top, 13)
                 }
 
                 // Full width; .center would be squeezed between the corner times.
                 DynamicIslandExpandedRegion(.bottom) {
-                    ExpandedIslandView(attributes: attrs, state: state, isStale: isStale)
+                    JobanActivityBoard(attributes: attrs, state: state, isStale: isStale, island: true)
+                        .environment(\.locale, attrs.displayLocale)
                 }
 
             } compactLeading: {
@@ -53,9 +80,9 @@ struct TrainJourneyLiveActivity: Widget {
                             Circle()
                                 .fill(legColor)
                                 .frame(width: 8, height: 8)
-                            Text(state.nextStationName.prefix(3))
-                                .font(.system(size: 12, weight: .bold))
-                                .lineLimit(1)
+                            ActivityLabel(text: attrs.stationName(at: nextIndex, fallback: state.nextStationName),
+                                          font: .system(size: 12, weight: .bold), color: .white)
+                                .frame(maxWidth: 36)
                         }
                     }
                 }
@@ -79,23 +106,22 @@ struct TrainJourneyLiveActivity: Widget {
                                               dimension: 23)
                             .padding(.trailing, 6)
                     } else {
-                        Text(attrs.destinationName.prefix(3))
-                            .font(.system(size: 12, weight: .bold))
-                            .lineLimit(1)
+                        ActivityLabel(text: attrs.destinationName, font: .system(size: 12, weight: .bold), color: .white)
+                            .frame(maxWidth: 36)
                     }
                 }
                 .opacity(stalePresence)
 
             } minimal: {
-                // Timer-driven ring keeps filling while the app is suspended.
-                ProgressView(timerInterval: state.journeyInterval, countsDown: false) {
-                } currentValueLabel: {
-                    Circle()
-                        .fill(legColor)
-                        .frame(width: 6, height: 6)
+                ZStack {
+                    Circle().stroke(legColor.opacity(0.3), lineWidth: 3)
+                    Circle().trim(from: 0, to: CGFloat(min(max(state.progress, 0), 1)))
+                        .stroke(legColor, lineWidth: 3)
+                        .rotationEffect(.degrees(-90))
+                    Circle().fill(legColor).frame(width: 6, height: 6)
                 }
-                .progressViewStyle(.circular)
-                .tint(legColor)
+                .frame(width: 16, height: 16)
+                .animation(nil, value: state.progress)
                 .opacity(stalePresence)
             }
             // Insets above are measured from the island's edge.
@@ -124,7 +150,7 @@ struct LiveActivityContentView: View {
         case .small:
             WatchLiveActivityView(attributes: attributes, state: state, isStale: isStale)
         default:
-            LockScreenLiveActivityView(attributes: attributes, state: state, isStale: isStale)
+            JobanActivityBoard(attributes: attributes, state: state, isStale: isStale, island: false)
         }
     }
 }
@@ -152,7 +178,7 @@ struct WatchLiveActivityView: View {
     private var headlineIndex: Int? { dwellingIndex ?? state.nextStationIndex }
 
     private var headlineName: String {
-        dwellingIndex.map { attributes.stationNames[$0] } ?? state.nextStationName
+        attributes.stationName(at: headlineIndex, fallback: state.nextStationName)
     }
 
     private var headlineCode: String {
@@ -166,7 +192,7 @@ struct WatchLiveActivityView: View {
     }
 
     private var transfer: TrainJourneyAttributes.LegLine? {
-        attributes.upcomingTransfer(nextIndex: state.nextStationIndex)
+        attributes.upcomingTransfer(nextIndex: state.currentStationIndex ?? state.nextStationIndex)
     }
 
     private var transferStationName: String {
@@ -204,11 +230,7 @@ struct WatchLiveActivityView: View {
                 .minimumScaleFactor(0.75)
                 .font(.system(size: 9, weight: .bold))
                 .foregroundColor(.white.opacity(0.65))
-                Text(headlineName)
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundColor(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
+                ActivityLabel(text: headlineName, font: .system(size: 17, weight: .bold), color: .white)
                     .opacity(isStale ? 0.4 : 1)
             }
             Spacer(minLength: 0)
@@ -216,7 +238,7 @@ struct WatchLiveActivityView: View {
                 Text("LiveActivity.Delay.Minutes \(state.delayMinutes)")
                     .font(.system(size: 11, weight: .bold, design: .rounded))
                     .foregroundColor(.red)
-            } else if let leg = attributes.currentLeg(nextIndex: state.nextStationIndex),
+            } else if let leg = attributes.currentLeg(nextIndex: state.currentStationIndex ?? state.nextStationIndex),
                       !leg.lineSymbol.isEmpty {
                 LCDLineSymbolBadge(symbol: leg.lineSymbol,
                                    color: Color(hex: leg.lineColorHex))
@@ -240,17 +262,9 @@ struct WatchLiveActivityView: View {
                                        color: Color(hex: transfer.lineColorHex))
                         .sized(14)
                 }
-                Text(transferStationName)
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundColor(Self.darkInk)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                ActivityLabel(text: transferStationName, font: .system(size: 12, weight: .bold), color: Self.darkInk)
             } else {
-                Text(attributes.destinationName)
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundColor(Self.darkInk)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                ActivityLabel(text: attributes.destinationName, font: .system(size: 12, weight: .bold), color: Self.darkInk)
                 Text("Label.GetOffAt")
                     .font(.system(size: 9, weight: .bold))
                     .foregroundColor(Self.darkInkSecondary)
@@ -283,464 +297,280 @@ extension Date {
 
 // MARK: - Island Corner Time
 
-/// Beside the camera: when the rider next boards, changes or gets off on the
-/// left, the final arrival on the right.
 struct IslandCornerTime: View {
     enum Side { case leading, trailing }
 
     let attributes: TrainJourneyAttributes
     let state: TrainJourneyAttributes.ContentState
     let side: Side
+    var inline = false
 
     private var content: (caption: LocalizedStringKey, time: Date) {
         guard side == .leading else { return ("Label.ArrivalTime", state.estimatedArrival) }
         if state.status == .notStarted {
             return ("Label.BoardingTime", state.departure)
         }
-        if let transfer = attributes.upcomingTransfer(nextIndex: state.nextStationIndex),
+        if let transfer = attributes.upcomingTransfer(nextIndex: state.currentStationIndex ?? state.nextStationIndex),
            let time = attributes.stationTime(at: transfer.stationIndex, delayMinutes: state.delayMinutes) {
             return ("Label.NextTransfer", time)
+        }
+        if let next = state.nextStationIndex, next < attributes.stationCount - 1 {
+            return ("Label.Next", Date(timeIntervalSince1970: state.nextStationArrivalTimestamp))
         }
         return ("Label.GetOffTime", state.estimatedArrival)
     }
 
     var body: some View {
         let content = content
-        VStack(alignment: side == .leading ? .leading : .trailing, spacing: 0) {
+        let layout = inline ? AnyLayout(HStackLayout(spacing: 3))
+            : AnyLayout(VStackLayout(alignment: side == .leading ? .leading : .trailing, spacing: 0))
+        layout {
             Text(content.caption)
-                .font(.system(size: 8, weight: .semibold))
-                .foregroundColor(Color(white: 0.6))
+                .font(.system(size: inline ? 8 : 10, weight: .semibold))
+                .foregroundColor(Color(white: inline ? 0.6 : 0.8))
             Text(content.time.lcdTime)
-                .font(.system(size: 14, weight: .bold, design: .rounded))
-                .foregroundColor(.white)
+                .font(.system(size: inline ? 11 : 15, weight: .bold))
+                .monospacedDigit()
+                .foregroundColor(.black)
+                .padding(.horizontal, 3)
+                .background(.white, in: RoundedRectangle(cornerRadius: 1))
         }
         .lineLimit(1)
     }
 }
 
-// MARK: - Expanded Island View
+// MARK: - E233-2000 Live Activity
 
-private struct NextStationSubtitle: View {
-    let state: TrainJourneyAttributes.ContentState
+private struct ActivityStops {
+    let focus: Int
+    let standing: Bool
+    let visible: [Int]
 
-    var body: some View {
-        if let hint = state.platformHint, !hint.isEmpty {
-            ViewThatFits(in: .horizontal) {
-                Text(verbatim: state.nextStationNameEn + " · " + hint).fixedSize()
-                Text(verbatim: hint)
-            }
-        } else {
-            Text(verbatim: state.nextStationNameEn)
+    init(attributes: TrainJourneyAttributes, state: TrainJourneyAttributes.ContentState, capacity: Int) {
+        let indices = attributes.stationNames.indices
+        let current = state.currentStationIndex.flatMap { indices.contains($0) ? $0 : nil }
+        let target = state.nextStationIndex.flatMap { indices.contains($0) ? $0 : nil }
+        let index = state.status == .notStarted ? 0 :
+            state.status == .arrived ? indices.last ?? 0 : current ?? target ?? indices.last ?? 0
+        focus = index
+        standing = current != nil || state.status == .arrived || state.status == .notStarted
+        let calls = indices.filter { i in
+            i == index || i == 0 || i == indices.last ||
+                !attributes.stationStops.indices.contains(i) || attributes.stationStops[i]
         }
+        let offset = max(0, min((calls.firstIndex(of: index) ?? 0) - 1, calls.count - capacity))
+        visible = Array(calls.dropFirst(offset).prefix(capacity))
     }
 }
 
-struct ExpandedIslandView: View {
+private struct JobanActivityBoard: View {
     let attributes: TrainJourneyAttributes
     let state: TrainJourneyAttributes.ContentState
-    var isStale = false
+    let isStale: Bool
+    let island: Bool
 
-    private var nextIndex: Int {
-        min(state.nextStationIndex ?? attributes.stationCount - 1, attributes.stationCount - 1)
+    private var leg: TrainJourneyAttributes.LegLine? {
+        attributes.currentLeg(nextIndex: state.currentStationIndex ?? state.nextStationIndex)
     }
 
-    private var nextStationCode: String {
-        attributes.stationCodes.indices.contains(nextIndex) ? attributes.stationCodes[nextIndex] : ""
+    private var transfer: TrainJourneyAttributes.LegLine? {
+        attributes.upcomingTransfer(nextIndex: state.currentStationIndex ?? state.nextStationIndex)
     }
 
-    var body: some View {
-        VStack(spacing: 6) {
-            VStack(spacing: 0) {
-                HStack(spacing: 5) {
-                    Text("Label.Next")
-                        .font(.system(size: 8, weight: .bold))
-                        .foregroundColor(.secondary)
-                    if !nextStationCode.isEmpty {
-                        LCDStationNumberBadge(code: nextStationCode,
-                                              color: Color(hex: attributes.stationColorHex(at: nextIndex)),
-                                              dimension: 22)
-                    }
-                    Text(state.nextStationName)
-                        .font(.system(size: 21, weight: .bold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                }
-                .opacity(isStale ? 0.4 : 1)
-                if isStale {
-                    Text("LiveActivity.UpdatesPaused")
-                        .font(.system(size: 8, weight: .bold))
-                        .foregroundColor(.secondary)
-                        .lineLimit(1)
-                } else {
-                    NextStationSubtitle(state: state)
-                        .font(.system(size: 8))
-                        .foregroundColor(.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                }
-            }
-
-            IslandRouteLine(attributes: attributes, state: state)
-                .opacity(isStale ? 0.4 : 1)
+    private var actionStation: String {
+        if let transfer, attributes.stationNames.indices.contains(transfer.stationIndex) {
+            return attributes.stationNames[transfer.stationIndex]
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 6)
-        .padding(.bottom, 16)
-    }
-}
-
-// MARK: - Lock Screen Live Activity View
-
-/// The island's layout on the lock screen's two bands: times either side of
-/// the next station, the current and next leg on the white band.
-struct LockScreenLiveActivityView: View {
-    let attributes: TrainJourneyAttributes
-    let state: TrainJourneyAttributes.ContentState
-    var isStale = false
-
-    private static let sideColumnWidth: CGFloat = 80
-
-    private var nextIndex: Int {
-        min(state.nextStationIndex ?? attributes.stationCount - 1, attributes.stationCount - 1)
-    }
-
-    private var nextStationCode: String {
-        attributes.stationCodes.indices.contains(nextIndex) ? attributes.stationCodes[nextIndex] : ""
+        return attributes.destinationName
     }
 
     var body: some View {
+        let stops = ActivityStops(attributes: attributes, state: state, capacity: island ? 4 : 5)
         VStack(spacing: 0) {
-            ZStack {
-                HStack(alignment: .center) {
-                    IslandCornerTime(attributes: attributes, state: state, side: .leading)
-                        .frame(width: Self.sideColumnWidth, alignment: .leading)
-                    Spacer(minLength: 0)
-                    IslandCornerTime(attributes: attributes, state: state, side: .trailing)
-                        .frame(width: Self.sideColumnWidth, alignment: .trailing)
+            header(stops)
+                .padding(.horizontal, island ? 26 : 16)
+                .frame(height: island ? 40 : 74)
+                .background(.black)
+            VStack(spacing: island ? 4 : 3) {
+                route(stops)
+                connection
+            }
+            .opacity(isStale ? 0.4 : 1)
+            .padding(.horizontal, island ? 18 : 10)
+            .frame(height: island ? 51 : 73)
+            .foregroundStyle(island ? Color.white : .black)
+            .background(island ? Color.black : .white)
+        }
+        .padding(.bottom, island ? 13 : 0)
+        .environment(\.layoutDirection, .leftToRight)
+        .lineLimit(1)
+        .minimumScaleFactor(0.55)
+        .animation(nil, value: state)
+    }
+
+    private func plateInk(_ color: Color) -> Color {
+        let rgb = color.resolve(in: EnvironmentValues())
+        let luminance = 0.2126 * rgb.linearRed + 0.7152 * rgb.linearGreen + 0.0722 * rgb.linearBlue
+        guard luminance > 0.18 else { return color }
+        let scale = 0.18 / luminance
+        return Color(.sRGBLinear, red: Double(rgb.linearRed * scale),
+                     green: Double(rgb.linearGreen * scale), blue: Double(rgb.linearBlue * scale))
+    }
+
+    private func header(_ stops: ActivityStops) -> some View {
+        let i = stops.focus
+        let name = attributes.stationName(at: i, fallback: state.nextStationName)
+        let english = attributes.stationNamesEn.indices.contains(i) ? attributes.stationNamesEn[i] : ""
+        let symbol = leg?.lineSymbol ?? attributes.lineSymbol
+        let tint = Color(hex: symbol == "JL" ? "#008C87" : leg?.lineColorHex ?? attributes.lineColorHex)
+        let service = leg?.trainType ?? ((leg?.stationIndex ?? 0) == 0 ? attributes.trainType : "")
+        return HStack(spacing: 9) {
+            VStack(spacing: 2) {
+                if !service.isEmpty {
+                    ActivityLabel(text: service, font: .system(size: island ? 14 : 16, weight: .heavy),
+                                  color: plateInk(tint))
+                        .padding(.horizontal, 3)
+                        .frame(maxWidth: .infinity)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 1))
+                } else if !symbol.isEmpty {
+                    LCDLineSymbolBadge(symbol: symbol, color: tint).sized(island ? 17 : 22)
                 }
-                .opacity(isStale ? 0.4 : 1)
-                VStack(spacing: 1) {
-                    HStack(spacing: 6) {
-                        if !nextStationCode.isEmpty {
-                            LCDStationNumberBadge(code: nextStationCode,
-                                                  color: Color(hex: attributes.stationColorHex(at: nextIndex)),
-                                                  dimension: 24)
+                ActivityLabel(text: actionStation, font: .system(size: island ? 13 : 15, weight: .bold), color: .white)
+            }
+            .frame(width: island ? 69 : 78)
+            .opacity(isStale ? 0.4 : 1)
+
+            let layout = island ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 1))
+            layout {
+                HStack(spacing: 4) {
+                    Text(isStale ? "LiveActivity.UpdatesPaused" : stops.standing ? "Label.NowAt" : "Label.Next")
+                        .font(.system(size: 11, weight: .bold))
+                        .layoutPriority(1)
+                    if !island { Spacer(minLength: 0) }
+                    if !isStale, !island {
+                        if state.status == .notStarted || transfer != nil {
+                            IslandCornerTime(attributes: attributes, state: state, side: .leading, inline: true)
                         }
-                        Text(state.nextStationName)
-                            .font(.system(size: 24, weight: .bold))
-                            .foregroundColor(.white)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.5)
-                    }
-                    .opacity(isStale ? 0.4 : 1)
-                    if isStale {
-                        Text("LiveActivity.UpdatesPaused")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundColor(.white.opacity(0.65))
-                            .lineLimit(1)
-                    } else {
-                        NextStationSubtitle(state: state)
-                            .font(.system(size: 9))
-                            .foregroundColor(.white.opacity(0.65))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
+                        IslandCornerTime(attributes: attributes, state: state, side: .trailing, inline: true)
                     }
                 }
-                .padding(.horizontal, Self.sideColumnWidth + 4)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity)
-            .background(Color.black)
-
-            IslandRouteLine(attributes: attributes, state: state, onLight: true)
-                .opacity(isStale ? 0.4 : 1)
-                .padding(.horizontal, 8)
-                .padding(.top, 10)
-                .padding(.bottom, 8)
+                HStack(spacing: 6) {
+                    if attributes.stationCodes.indices.contains(i), !attributes.stationCodes[i].isEmpty {
+                        LCDStationNumberBadge(code: attributes.stationCodes[i],
+                                              color: Color(hex: attributes.stationColorHex(at: i)),
+                                              dimension: 27)
+                    }
+                    ActivityLabel(text: name, font: .system(size: island ? 32 : 36, weight: .bold),
+                                  color: .white, tracking: name.count <= 3 ? 3 : 0)
+                }
                 .frame(maxWidth: .infinity)
-                .background(Color.white)
-        }
-    }
-}
-
-// MARK: - Island Route Line
-
-/// The current leg across most of the width with the next leg squeezed after
-/// it; finished legs drop off the left.
-struct IslandRouteLine: View {
-    let attributes: TrainJourneyAttributes
-    let state: TrainJourneyAttributes.ContentState
-    /// Lock screen's white band.
-    var onLight = false
-
-    private let pad: CGFloat = 12
-    private let trackY: CGFloat = 8
-    private let trackHeight: CGFloat = 3
-    /// Width the current leg keeps while a 乗換 is ahead.
-    private let legShare: CGFloat = 0.64
-
-    private var count: Int { attributes.stationCount }
-    private var transfers: [Int] { attributes.legLines.dropFirst().map(\.stationIndex) }
-    private var next: Int { min(state.nextStationIndex ?? count - 1, count - 1) }
-    /// Where this leg was boarded.
-    private var start: Int { transfers.last { $0 < next } ?? 0 }
-    /// The 乗換 ending this leg.
-    private var transfer: Int? { attributes.upcomingTransfer(nextIndex: state.nextStationIndex)?.stationIndex }
-    /// The next leg's far end, or the destination.
-    private var end: Int { transfer.flatMap { t in transfers.first { $0 > t } } ?? count - 1 }
-
-    /// Last stop the train has left or is standing at.
-    private var from: Int {
-        if let current = state.currentStationIndex { return current }
-        let stops = attributes.stationStops
-        return (start..<next).last { stops.indices.contains($0) ? stops[$0] : true } ?? max(next - 1, 0)
-    }
-
-    private func color(_ i: Int) -> Color {
-        attributes.stationColors.indices.contains(i)
-            ? Color(hex: attributes.stationColors[i]) : Color(hex: attributes.lineColorHex)
-    }
-
-    private func x(_ i: Int, in w: CGFloat) -> CGFloat {
-        let tw = w - pad * 2
-        guard let t = transfer else {
-            return pad + tw * CGFloat(i - start) / CGFloat(max(end - start, 1))
-        }
-        let legEnd = pad + tw * legShare
-        if i <= t {
-            return pad + (legEnd - pad) * CGFloat(i - start) / CGFloat(max(t - start, 1))
-        }
-        return legEnd + (w - pad - legEnd) * CGFloat(i - t) / CGFloat(max(end - t, 1))
-    }
-
-    var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width
-            ZStack(alignment: .topLeading) {
-                track(in: w)
-                ForEach(start...end, id: \.self) { i in
-                    dot(i).position(x: x(i, in: w), y: trackY)
+                .opacity(isStale ? 0.4 : 1)
+                if island, !isStale, !stops.standing, let hint = state.platformHint {
+                    Text(hint).font(.system(size: 10, weight: .medium))
                 }
-                IslandLabelRow {
-                    IslandLegInfo(attributes: attributes, state: state, onLight: onLight)
-                        .fixedSize()
-                        .layoutValue(key: IslandLabelAnchor.self, value: .init(x: pad - 6, align: .leading))
-                    if let transfer {
-                        IslandNextLegLabel(attributes: attributes, transferIndex: transfer, onLight: onLight)
-                            .fixedSize()
-                            .layoutValue(key: IslandLabelAnchor.self,
-                                         value: .init(x: (x(transfer, in: w) + x(end, in: w)) / 2, align: .center))
-                    } else {
-                        IslandDestinationLabel(attributes: attributes, onLight: onLight)
-                            .fixedSize()
-                            .layoutValue(key: IslandLabelAnchor.self, value: .init(x: w, align: .trailing))
+                if !island && !isStale {
+                    HStack(spacing: 5) {
+                        if !english.isEmpty, english != name {
+                            ActivityLabel(text: english, font: .system(size: 10, weight: .medium), color: .white)
+                        }
+                        if !stops.standing, let hint = state.platformHint { Text(hint).layoutPriority(1) }
+                    }
+                    .font(.system(size: 10, weight: .medium))
+                }
+            }
+        }
+        .foregroundStyle(.white)
+    }
+
+    private func routeColor(at index: Int) -> Color {
+        // The JL station tiles are gray, but the service stripe is teal.
+        if attributes.stationCodes.indices.contains(index), attributes.stationCodes[index].hasPrefix("JL") {
+            return Color(hex: "#008C87")
+        }
+        return Color(hex: attributes.stationColorHex(at: index))
+    }
+
+    private func routeInk(passed: Bool, active: Bool) -> Color {
+        guard island else { return passed ? .gray : .black }
+        if passed { return Color(white: 0.68) }
+        return active ? Color(hex: "#FFCA39") : .white
+    }
+
+    private func route(_ stops: ActivityStops) -> some View {
+        HStack(spacing: 0) {
+            ForEach(stops.visible, id: \.self) { i in
+                let active = i == stops.focus
+                let passed = i < stops.focus
+                VStack(spacing: 2) {
+                    ActivityLabel(text: attributes.stationNames[i], font: .system(size: 13, weight: active ? .heavy : .bold),
+                                  color: routeInk(passed: passed, active: active))
+                        .frame(height: 17)
+                        .padding(.horizontal, 2)
+                    ZStack {
+                        Rectangle()
+                            .fill(passed ? Color(hex: "#747884") : routeColor(at: i))
+                            .frame(height: island ? 9 : 12)
+                        Circle()
+                            .fill(active ? Color(hex: "#FFCA39") : .white)
+                            .overlay(Circle().strokeBorder(.black.opacity(0.3), lineWidth: 1))
+                            .frame(width: active ? 11 : 7)
+                    }
+                    .frame(height: island ? 11 : 13)
+                    .overlay(alignment: .leading) {
+                        if active && !stops.standing {
+                            Path { path in
+                                path.move(to: CGPoint(x: 0, y: 0))
+                                path.addLine(to: CGPoint(x: 10, y: 0))
+                                path.addLine(to: CGPoint(x: 16, y: 7))
+                                path.addLine(to: CGPoint(x: 10, y: 14))
+                                path.addLine(to: CGPoint(x: 0, y: 14))
+                                path.addLine(to: CGPoint(x: 5, y: 7))
+                                path.closeSubpath()
+                            }
+                            .fill(Color(hex: "#D7000F"))
+                            .stroke(.white, lineWidth: 1)
+                            .frame(width: 16, height: 14)
+                            .offset(x: -8)
+                        }
+                    }
+                    if !island {
+                        Text(passed ? "" : attributes.stationTime(at: i, delayMinutes: state.delayMinutes)?.lcdTime ?? "")
+                            .font(.system(size: 10, weight: .semibold))
+                            .monospacedDigit()
+                            .frame(height: 12)
                     }
                 }
-                .frame(width: w)
-                .offset(y: trackY + 10)
-            }
-        }
-        .frame(height: 52)
-    }
-
-    // MARK: Track
-
-    @ViewBuilder
-    private func track(in w: CGFloat) -> some View {
-        // A 乗換's two rings sit in a gap in the track.
-        let gap: (Int) -> CGFloat = { transfers.contains($0) ? 10 : 0 }
-        ForEach(start..<end, id: \.self) { i in
-            let left = x(i, in: w) + gap(i)
-            let right = x(i + 1, in: w) - (transfers.contains(i + 1) ? 5 : 0)
-            Rectangle()
-                .fill(color(i + 1).opacity(i < from ? 1 : (onLight ? 0.25 : 0.3)))
-                .frame(width: max(0, right - left), height: trackHeight)
-                .offset(x: left, y: trackY - trackHeight / 2)
-        }
-        // The current hop fills by itself while the app is suspended.
-        if from < next, state.status != .notStarted {
-            let left = x(from, in: w) + gap(from)
-            let width = max(0, x(next, in: w) - left)
-            ProgressView(timerInterval: state.segmentInterval, countsDown: false) {
-            } currentValueLabel: {
-            }
-            .progressViewStyle(.linear)
-            .tint(color(next))
-            .frame(width: width, height: trackHeight)
-            .clipped()
-            .position(x: left + width / 2, y: trackY)
-        }
-    }
-
-    // MARK: Stops
-
-    @ViewBuilder
-    private func dot(_ i: Int) -> some View {
-        let isPassed = i <= from && state.status != .notStarted
-        let isStop = attributes.stationStops.indices.contains(i) ? attributes.stationStops[i] : true
-        if transfers.contains(i) {
-            HStack(spacing: 1) {
-                ring(color(i))
-                ring(color(min(i + 1, count - 1)))
-            }
-        } else if i == next {
-            Circle()
-                .fill(Color.white)
-                .overlay(Circle().strokeBorder(color(i), lineWidth: 3))
-                .frame(width: 13, height: 13)
-        } else if i == start || i == count - 1 {
-            ring(isPassed ? color(i) : Color(white: onLight ? 0.65 : 0.55))
-        } else if i + 1 < count, color(i) != color(i + 1) {
-            // 直通 junction: one stop shared by both lines.
-            HStack(spacing: 0) {
-                color(i)
-                color(i + 1)
-            }
-            .frame(width: 6, height: 6)
-            .clipShape(Circle())
-        } else {
-            let size: CGFloat = isStop ? 6 : 4
-            Circle()
-                .fill(isPassed ? color(i) : Color(white: onLight ? (isStop ? 0.7 : 0.8) : (isStop ? 0.45 : 0.3)))
-                .frame(width: size, height: size)
-        }
-    }
-
-    private func ring(_ color: Color) -> some View {
-        Circle()
-            .strokeBorder(color, lineWidth: 2)
-            .background(Circle().fill(onLight ? Color.white : Color.black))
-            .frame(width: 11, height: 11)
-    }
-}
-
-// MARK: - Island Route Labels
-
-/// The leg being ridden: its line and where the train is bound.
-struct IslandLegInfo: View {
-    let attributes: TrainJourneyAttributes
-    let state: TrainJourneyAttributes.ContentState
-    var onLight = false
-
-    var body: some View {
-        let leg = attributes.currentLeg(nextIndex: state.nextStationIndex)
-        let color = Color(hex: leg?.lineColorHex ?? attributes.lineColorHex)
-        HStack(spacing: 6) {
-            if let symbol = leg?.lineSymbol, !symbol.isEmpty {
-                LCDLineSymbolBadge(symbol: symbol, color: color).sized(26)
-            }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(leg?.lineName ?? attributes.lineName)
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundColor(color)
-                Text("Destination.Suffix \(attributes.trainType) \(attributes.destinationName)")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(IslandInk.secondary(onLight))
+                .frame(minWidth: 0, maxWidth: .infinity)
             }
         }
     }
-}
 
-/// 乗換 onto the next leg: which line, and where.
-struct IslandNextLegLabel: View {
-    let attributes: TrainJourneyAttributes
-    let transferIndex: Int
-    var onLight = false
-
-    var body: some View {
-        let leg = attributes.legLines.first { $0.stationIndex == transferIndex }
-        let color = Color(hex: leg?.lineColorHex ?? attributes.lineColorHex)
-        HStack(spacing: 6) {
-            Text("Label.Transfer")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundColor(IslandInk.caption(onLight))
-            if let symbol = leg?.lineSymbol, !symbol.isEmpty {
-                LCDLineSymbolBadge(symbol: symbol, color: color).sized(26)
+    private var connection: some View {
+        let font = Font.system(size: 11, weight: .bold)
+        let ink = island ? Color.white : .black
+        return HStack(spacing: 4) {
+            let symbol = leg?.lineSymbol ?? attributes.lineSymbol
+            if !symbol.isEmpty {
+                LCDLineSymbolBadge(symbol: symbol, color: Color(hex: leg?.lineColorHex ?? attributes.lineColorHex))
+                    .sized(15)
             }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(leg?.lineName ?? "")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundColor(color)
-                Text(attributes.stationNames.indices.contains(transferIndex)
-                     ? attributes.stationNames[transferIndex] : "")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundColor(IslandInk.primary(onLight))
+            ActivityLabel(text: leg?.lineName ?? attributes.lineName, font: font, color: ink)
+            if state.isDelayed {
+                Text("LiveActivity.Delay.Minutes \(state.delayMinutes)").foregroundStyle(Color(hex: island ? "#FF6961" : "#B0000B"))
             }
-        }
-    }
-}
-
-/// 下車 at the destination, on the last leg.
-struct IslandDestinationLabel: View {
-    let attributes: TrainJourneyAttributes
-    var onLight = false
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Text("Label.GetOffAt")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundColor(IslandInk.caption(onLight))
-            if !attributes.destinationCode.isEmpty {
-                LCDStationNumberBadge(code: attributes.destinationCode,
-                                      color: Color(hex: attributes.destinationColorHex),
-                                      dimension: 26)
+            Spacer(minLength: 2)
+            if let transfer {
+                Text("Label.Transfer")
+                if !transfer.lineSymbol.isEmpty {
+                    LCDLineSymbolBadge(symbol: transfer.lineSymbol, color: Color(hex: transfer.lineColorHex)).sized(15)
+                }
+                ActivityLabel(text: transfer.lineName, font: font, color: ink)
+            } else {
+                Text("Label.GetOffAt")
             }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(attributes.destinationName)
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundColor(IslandInk.primary(onLight))
-                Text(attributes.destinationNameEn)
-                    .font(.system(size: 9))
-                    .foregroundColor(IslandInk.secondary(onLight))
-            }
+            ActivityLabel(text: actionStation, font: font, color: ink)
         }
-    }
-}
-
-/// Text ink for the island's black or the lock screen's white band.
-enum IslandInk {
-    static func primary(_ onLight: Bool) -> Color { onLight ? Color.black.opacity(0.9) : .white }
-    static func secondary(_ onLight: Bool) -> Color { onLight ? Color.black.opacity(0.6) : .secondary }
-    static func caption(_ onLight: Bool) -> Color { onLight ? Color.black.opacity(0.5) : Color(white: 0.6) }
-}
-
-struct IslandLabelAnchor: LayoutValueKey {
-    enum Align { case leading, center, trailing }
-    let x: CGFloat
-    let align: Align
-    static let defaultValue = IslandLabelAnchor(x: 0, align: .center)
-}
-
-/// Labels sit at their anchor, then shuffle apart rather than overlap.
-struct IslandLabelRow: Layout {
-    var gap: CGFloat = 6
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        CGSize(width: proposal.width ?? 0,
-               height: subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 0)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
-        var minX: [CGFloat] = subviews.indices.map { i in
-            let anchor = subviews[i][IslandLabelAnchor.self]
-            let w = sizes[i].width
-            let raw: CGFloat = switch anchor.align {
-            case .leading: anchor.x
-            case .center: anchor.x - w / 2
-            case .trailing: anchor.x - w
-            }
-            return min(max(raw, 0), bounds.width - w)
-        }
-        for i in stride(from: minX.count - 2, through: 0, by: -1) {
-            minX[i] = min(minX[i], minX[i + 1] - gap - sizes[i].width)
-        }
-        for i in minX.indices.dropFirst() {
-            minX[i] = max(minX[i], minX[i - 1] + sizes[i - 1].width + gap)
-        }
-        for i in subviews.indices {
-            subviews[i].place(at: CGPoint(x: bounds.minX + minX[i], y: bounds.minY), proposal: .unspecified)
-        }
+        .font(font)
+        .padding(.horizontal, island ? 20 : 6)
     }
 }
