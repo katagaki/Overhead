@@ -276,6 +276,16 @@ private enum LCDStyleThumbnailCache {
         cache[key]
     }
 
+    // Sample the scrolling strips after the text has entered the display.
+    private static func sampleDate(for style: TrainLCDStyle, journey: Journey) -> Date {
+        switch style {
+        case .ledMatrix: Date(timeIntervalSinceReferenceDate: 3.05)
+        case .shinkansen: journey.startedAt.addingTimeInterval(2.21)
+        case .tube: Date(timeIntervalSinceReferenceDate: 4.27)
+        default: Date(timeIntervalSinceReferenceDate: 0)
+        }
+    }
+
     static func render(for key: Key) -> UIImage? {
         if let hit = cache[key] { return hit }
         guard let journey = LCDStyleSample.journey else { return nil }
@@ -287,7 +297,7 @@ private enum LCDStyleThumbnailCache {
             orientation: key.orientation
         )
         .environment(\.lcdClockPaused, true)
-        .environment(\.lcdFixedDate, Date(timeIntervalSinceReferenceDate: 0))
+        .environment(\.lcdFixedDate, sampleDate(for: key.style, journey: journey))
         .environment(\.lcdBezelHidden, true)
         .environment(\.colorScheme, key.colorScheme)
         .frame(width: designWidth)
@@ -353,9 +363,7 @@ private struct LCDStylePreview: View, Equatable {
         }
         .frame(width: width, height: height)
         .task(id: key) {
-            if LCDStyleThumbnailCache.cached(for: key) == nil {
-                rendered = LCDStyleThumbnailCache.render(for: key)
-            }
+            rendered = LCDStyleThumbnailCache.render(for: key)
         }
     }
 }
