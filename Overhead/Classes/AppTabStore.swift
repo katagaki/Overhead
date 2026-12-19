@@ -95,7 +95,8 @@ enum AppTabSessionMigration {
     static func makeStore() -> AppNavigationStore {
         let configuration = TabStoreConfiguration(
             persistenceKeyPrefix: "Overhead.Navigation",
-            snapshotDirectoryName: "OverheadTabSnapshots"
+            snapshotDirectoryName: "OverheadTabSnapshots",
+            preloadsNewTab: true
         )
         if UserDefaults.standard.stringArray(forKey: "Overhead.Navigation.TabTokens") != nil {
             let store = AppNavigationStore.restored(configuration: configuration)
