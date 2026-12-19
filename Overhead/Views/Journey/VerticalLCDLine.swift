@@ -24,9 +24,10 @@ struct VerticalLCDLine: View {
     var selectableIndices: Set<Int> = []
     var onSelectStation: ((Int) -> Void)?
 
-    /// Collapsed runs the rider has opened, keyed by index range.
-    @State private var expandedRanges: Set<String> = []
+    var lcdVisible = true
+    @State private var expandedLegs: Set<Int> = []
 
+    private let disclosureHeight: CGFloat = 44
     private let stationSpacing: CGFloat = 72
     private let trackWidth: CGFloat = 3
     private let timeColumnWidth: CGFloat = 44
@@ -35,12 +36,6 @@ struct VerticalLCDLine: View {
     private let circleRadius: CGFloat = 9
     private let terminalRadius: CGFloat = 12
     private let currentRadius: CGFloat = 12
-    // Collapsed folds break the track: solid stub, three dots, solid again.
-    private let dotSize: CGFloat = 4.5
-    private let dotSpacing: CGFloat = 5
-    private let dotBreak: CGFloat = 10
-    private let dotResume: CGFloat = 28
-
     /// Color of the line each station actually belongs to (composite journeys resolve per-leg after a 乗り換え).
     private func stationColor(_ station: Station) -> Color {
         StaticTrainData.line(containingStationId: station.id)?.trainLine.color ?? lineColor
@@ -51,112 +46,31 @@ struct VerticalLCDLine: View {
         let timetable = journey.journeyTimetable
         let transferIds = Set(journey.transferStationIds)
 
-        let items = lineItems(stations: stations, transferIds: transferIds)
+        let boundaries = stations.indices.filter {
+            $0 == 0 || $0 == stations.count - 1 || transferIds.contains(stations[$0].id)
+        }
+        let served = Set(journey.serviceCallIDs)
+        let position = state.currentStationIndex ?? state.segmentFrom
 
         VStack(spacing: 0) {
-            ForEach(Array(items.enumerated()), id: \.element.id) { position, item in
-                let next = position + 1 < items.count ? items[position + 1] : nil
-                let nextIsFold = next?.isFold ?? false
-                let nextIsCollapsed = next?.isCollapsedFold ?? false
-                switch item {
-                case .station(let index, let groupID):
-                    stationRow(index: index, groupID: groupID, stations: stations,
-                               timetable: timetable, transferIds: transferIds,
-                               tightBottom: nextIsFold, dottedBelow: nextIsCollapsed)
-                case .collapsed(let range):
-                    collapsedRow(range: range, stations: stations, isExpanded: false)
-                case .expandedHandle(let range):
-                    collapsedRow(range: range, stations: stations, isExpanded: true)
+            ForEach(boundaries.indices, id: \.self) { leg in
+                let start = boundaries[leg]
+                stationRow(index: start, stations: stations, timetable: timetable, transferIds: transferIds)
+                if leg + 1 < boundaries.count {
+                    let end = boundaries[leg + 1]
+                    let calls = ((start + 1)...end).filter { $0 == end || served.contains(stations[$0].id) }
+                    legRows(start: start, calls: calls, position: position, stations: stations, timetable: timetable)
                 }
             }
         }
-    }
-
-    // MARK: - Line Items
-
-    private enum LineItem: Identifiable {
-        case station(Int, groupID: String?)
-        case collapsed(ClosedRange<Int>)
-        case expandedHandle(ClosedRange<Int>)
-
-        var id: String {
-            switch self {
-            case .station(let index, _): "s\(index)"
-            case .collapsed(let range), .expandedHandle(let range):
-                "c\(range.lowerBound)-\(range.upperBound)"
-            }
-        }
-
-        var isFold: Bool {
-            switch self {
-            case .station: false
-            case .collapsed, .expandedHandle: true
-            }
-        }
-
-        /// Only a folded run draws dots, so only it needs the track broken above.
-        var isCollapsedFold: Bool {
-            if case .collapsed = self { return true }
-            return false
-        }
-    }
-
-    /// Rows to draw: terminals, 乗り換え, and the active segment stay put;
-    /// runs of plain intermediate stops fold into one collapsed row.
-    private func lineItems(stations: [Station], transferIds: Set<String>) -> [LineItem] {
-        let count = stations.count
-        guard count > 2 else { return stations.indices.map { .station($0, groupID: nil) } }
-
-        var keep: Set<Int> = [0, count - 1]
-        for (index, station) in stations.enumerated() where transferIds.contains(station.id) {
-            keep.insert(index)
-        }
-        if let current = state.currentStationIndex { keep.insert(current) }
-        // Keep an approaching call visible when it has platform information.
-        if state.currentStationIndex == nil, stations.indices.contains(state.segmentTo),
-           let call = journey.scheduledCall(from: state.segmentTo),
-           let index = stations[state.segmentTo...].firstIndex(where: { $0.id == call.id }),
-           !keep.contains(index),
-           journey.platformArrival(at: call.id, leg: journey.displayLegIndex(at: state)) != nil {
-            keep.insert(index)
-        }
-
-        var items: [LineItem] = []
-        var index = 0
-        while index < count {
-            if keep.contains(index) {
-                items.append(.station(index, groupID: nil))
-                index += 1
-                continue
-            }
-            var end = index
-            while end + 1 < count && !keep.contains(end + 1) { end += 1 }
-            // Even a lone passed-through stop folds, so every run between two
-            // kept rows reads the same way.
-            let range = index...end
-            let id = rangeID(range)
-            if expandedRanges.contains(id) {
-                // The pill stays put as the handle that folds the run back.
-                items.append(.expandedHandle(range))
-                items.append(contentsOf: range.map { .station($0, groupID: id) })
-            } else {
-                items.append(.collapsed(range))
-            }
-            index = end + 1
-        }
-        return items
-    }
-
-    private func rangeID(_ range: ClosedRange<Int>) -> String {
-        "\(range.lowerBound)-\(range.upperBound)"
+        .onChange(of: journey.id) { expandedLegs.removeAll() }
     }
 
     // MARK: - Station Row
 
     @ViewBuilder
-    private func stationRow(index: Int, groupID: String?, stations: [Station],
-                            timetable: [TimetableEntry], transferIds: Set<String>,
-                            tightBottom: Bool, dottedBelow: Bool) -> some View {
+    private func stationRow(index: Int, stations: [Station],
+                            timetable: [TimetableEntry], transferIds: Set<String>) -> some View {
         let station = stations[index]
         let isFirst = index == 0
         let isLast = index == stations.count - 1
@@ -174,9 +88,7 @@ struct VerticalLCDLine: View {
         // Track below a row runs toward the NEXT station, so it takes that station's color.
         let segColor = index < stations.count - 1 ? stationColor(stations[index + 1]) : rowColor
         let isSelectable = selectableIndices.contains(index)
-        // A fold row follows: end at the marker so the fold centers in the gap.
-        // With a boarding row in between, that row tightens instead.
-        let bottomSpan = tightBottom && target == nil ? markerHeight : stationSpacing
+        let bottomSpan = target == nil ? markerHeight : stationSpacing
 
         let row = HStack(alignment: .top, spacing: 0) {
             timeColumn(for: station, timetable: timetable, isPast: isPast, isCurrent: isCurrent,
@@ -203,8 +115,7 @@ struct VerticalLCDLine: View {
                     platform: isFirst ? journey.boardingTrack(leg: 0) : nil
                 )
                 if isFirst { boardingAdvice(leg: 0).padding(.leading, 8) }
-                if !isFirst, !isPast || isCurrent,
-                   isLast || isTransfer || isCurrent || journey.scheduledCall(from: state.segmentTo)?.id == station.id,
+                if !isFirst,
                    let arrival = journey.platformArrival(at: station.id, leg: leg), arrival.side != nil {
                     stationInfo {
                         PlatformDirections(arrival: arrival, presentation: .arrival)
@@ -227,13 +138,12 @@ struct VerticalLCDLine: View {
         .background(alignment: .topLeading) {
             if !isLast {
                 GeometryReader { bounds in
-                    trackSegment(fillFraction: target == nil ? segFrac : (isCurrent ? 1 : min(1, segFrac * 2)),
+                    trackSegment(fillFraction: target == nil ? 1 : (isCurrent ? 1 : min(1, segFrac * 2)),
                                  color: target?.line.color ?? segColor,
                                  transferFrom: isTransfer ? rowColor : nil)
-                        // Overrun the next marker so rounded caps never notch at a seam,
-                        // except above a folded run, where the track stops short of its dots.
+                        // Overrun the next marker so rounded caps never notch at a seam.
                         .frame(width: trackWidth,
-                               height: bounds.size.height + trackWidth - (dottedBelow && target == nil ? dotBreak : 0))
+                               height: bounds.size.height + trackWidth)
                         .padding(.top, markerHeight / 2)
                         .padding(.leading, timeColumnWidth + 20 - trackWidth / 2)
                 }
@@ -259,17 +169,6 @@ struct VerticalLCDLine: View {
             .buttonStyle(.plain)
             .accessibilityHint("Replan.Station.Hint")
             .id("station_\(index)")
-        } else if let groupID {
-            // Plain rows in an opened run fold it back when tapped.
-            Button {
-                withAnimation(.snappy) {
-                    _ = expandedRanges.remove(groupID)
-                }
-            } label: {
-                row.contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .id("station_\(index)")
         } else {
             row
                 .id("station_\(index)")
@@ -283,84 +182,126 @@ struct VerticalLCDLine: View {
                 next: index < stations.count - 1 ? stations[index + 1] : nil,
                 timetable: timetable,
                 isPast: isPast,
-                isCurrent: isCurrent,
-                fillFraction: max(0, segFrac * 2 - 1),
-                tightBottom: tightBottom,
-                dottedBelow: dottedBelow
+                isCurrent: isCurrent
             )
         }
     }
 
-    // MARK: - Collapsed Row
+    // MARK: - Stops between boarding and alighting
 
     @ViewBuilder
-    private func collapsedRow(range: ClosedRange<Int>, stations: [Station], isExpanded: Bool) -> some View {
-        let count = stations.count
-        let startFrac = count > 1 ? Double(range.lowerBound) / Double(count - 1) : 0
-        let endFrac = count > 1 ? Double(range.upperBound + 1) / Double(count - 1) : 0
-        // The expanded handle occupies no distance; only the folded pill spans the run.
-        let fill = !isExpanded && endFrac > startFrac
-            ? min(1, max(0, (state.progress - startFrac) / (endFrac - startFrac)))
-            : (state.progress + 0.005 >= startFrac ? 1.0 : 0.0)
-        let color = stationColor(stations[range.upperBound])
-        // With the tightened row above, the whole gap stays near a normal one.
-        let rowHeight = stationSpacing * 2 / 3
-
-        Button {
-            withAnimation(.snappy) {
-                if isExpanded {
-                    _ = expandedRanges.remove(rangeID(range))
-                } else {
-                    _ = expandedRanges.insert(rangeID(range))
-                }
-            }
-        } label: {
-            HStack(alignment: .center, spacing: 0) {
-                Color.clear
-                    .frame(width: timeColumnWidth, height: markerHeight)
-
-                // Hidden stops read as dots in the break, one per third of the run.
-                VStack(spacing: dotSpacing) {
-                    if !isExpanded {
-                        ForEach(0..<3, id: \.self) { i in
-                            Circle()
-                                .fill(fill >= (Double(i) + 0.5) / 3 ? color : Color(.systemGray3))
-                                .frame(width: dotSize, height: dotSize)
+    private func legRows(start: Int, calls: [Int], position: Int, stations: [Station], timetable: [TimetableEntry]) -> some View {
+        if let end = calls.last {
+            let active = start <= position && position < end && state.status != .arrived
+            let remaining = calls.filter { $0 > position }
+            let count = active ? remaining.count : calls.count
+            let next = active ? remaining.first : nil
+            let expanded = expandedLegs.contains(start)
+            let colors = calls.map { stationColor(stations[$0]) }
+            VStack(spacing: 0) {
+                if active && count == 1 {
+                    let stop = stations[end]
+                    LCDTimeline(every: 1) { clock in
+                        if LCDPhase.of(journey: journey, state: state, now: clock.date, nextStop: stop) == .approaching {
+                            Text("Journey.LegApproaching \(stop.localizedName)")
+                        } else {
+                            Text("Journey.LegNext \(stop.localizedName)")
                         }
                     }
+                    .padding(.leading, timeColumnWidth + 48)
+                    .frame(maxWidth: .infinity, minHeight: disclosureHeight, alignment: .leading)
+                } else if calls.count > 1 {
+                    Button {
+                        withAnimation(.snappy) {
+                            if expanded { expandedLegs.remove(start) }
+                            else { expandedLegs.insert(start) }
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if active {
+                                Text("Journey.RemainingStops \(count)")
+                            } else {
+                                Text("Journey.CollapsedStops \(count)")
+                            }
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 10, weight: .semibold))
+                                .rotationEffect(.degrees(expanded ? 180 : 0))
+                                .frame(width: 20, height: 20)
+                                .background(Color(uiColor: .tertiarySystemFill), in: Circle())
+                            if !lcdVisible, !expanded, let next {
+                                Text("Journey.LegHint \(stations[next].localizedName)").foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(.leading, timeColumnWidth + 48)
+                        .frame(maxWidth: .infinity, minHeight: disclosureHeight, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(position >= end ? .tertiary : .secondary)
+                    .accessibilityValue(expanded ? Text("Journey.StopsExpanded") : Text("Journey.StopsCollapsed"))
+                    if expanded {
+                        ForEach(calls.dropLast(), id: \.self) { index in
+                            intermediateRow(index: index, station: stations[index], timetable: timetable,
+                                            passed: index <= position, next: index == next)
+                        }
+                    }
+                } else {
+                    Color.clear.frame(height: 20)
                 }
-                .frame(width: 40, height: rowHeight, alignment: .center)
-
-                HStack(spacing: 5) {
-                    Text("Journey.CollapsedStops \(range.count)")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(.secondary)
-                    Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.tertiary)
-                }
-                .padding(.leading, 8)
-
-                Spacer()
             }
-            .frame(height: rowHeight)
-            .contentShape(Rectangle())
-            .background(alignment: .topLeading) {
-                // Folded: the track picks back up below the dots; opened: it runs straight through.
-                let full = rowHeight + trackWidth
-                let skip = isExpanded ? 0 : dotResume
-                let span = full - skip
-                let lowerFill = min(1, max(0, (fill * full - skip) / span))
-                VStack(spacing: 0) {
-                    Color.clear.frame(width: trackWidth, height: skip)
-                    trackSegment(fillFraction: lowerFill, color: color)
-                        .frame(width: trackWidth, height: span)
-                }
-                .padding(.top, markerHeight / 2)
-                .padding(.leading, timeColumnWidth + 20 - trackWidth / 2)
+            .font(.system(size: 13, weight: .medium).monospacedDigit())
+            .background(alignment: .leading) {
+                legRail(colors: colors, expanded: expanded && count > 1)
+                    .padding(.leading, timeColumnWidth + 20 - trackWidth / 2)
             }
+            .id("leg_\(start)")
         }
-        .buttonStyle(.plain)
+    }
+
+    /// Keep a solid rail through a same-train line change. Anchor each color
+    /// at its stop, or distribute the stops along the folded rail.
+    private func legRail(colors: [Color], expanded: Bool) -> some View {
+        GeometryReader { bounds in
+            let height = bounds.size.height + markerHeight / 2
+            let intervals = max(1, colors.count - 1)
+            let rowHeight = (bounds.size.height - disclosureHeight) / CGFloat(intervals)
+            let stops = colors.enumerated().map { index, color in
+                let y = index == colors.count - 1 ? height : disclosureHeight + (CGFloat(index) + 0.5) * rowHeight
+                return Gradient.Stop(color: color, location: expanded ? y / height : CGFloat(index) / CGFloat(intervals))
+            }
+            LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
+                .frame(width: trackWidth, height: height)
+        }
+        .frame(width: trackWidth)
+    }
+
+    @ViewBuilder
+    private func intermediateRow(index: Int, station: Station, timetable: [TimetableEntry], passed: Bool, next: Bool) -> some View {
+        let selectable = selectableIndices.contains(index)
+        let row = HStack(spacing: 0) {
+            timeColumn(for: station, timetable: timetable, isPast: true, isCurrent: next)
+                .frame(width: timeColumnWidth)
+            Circle()
+                .fill(Color(uiColor: .systemBackground))
+                .overlay { Circle().strokeBorder(stationColor(station), lineWidth: 2) }
+                .frame(width: 10, height: 10)
+                .frame(width: 40)
+            Text(station.localizedName)
+                .fontWeight(next ? .semibold : .regular)
+                .foregroundStyle(next ? .primary : .secondary)
+                .padding(.leading, 8)
+            Spacer()
+        }
+        .frame(minHeight: 34)
+        .opacity(passed ? 0.5 : 1)
+        .contentShape(Rectangle())
+        if selectable {
+            Button { onSelectStation?(index) } label: { row }
+                .buttonStyle(.plain)
+                .accessibilityHint("Replan.Station.Hint")
+        } else {
+            row
+        }
     }
 
     // MARK: - Time Column
@@ -450,14 +391,9 @@ struct VerticalLCDLine: View {
         next: Station?,
         timetable: [TimetableEntry],
         isPast: Bool,
-        isCurrent: Bool,
-        fillFraction: Double,
-        tightBottom: Bool,
-        dottedBelow: Bool
+        isCurrent: Bool
     ) -> some View {
-        // Full spacing, like any other stop: the ride away from a 乗り換え is a
-        // segment like the rest, and a shortened one reads as a shorter hop.
-        let bottomSpan = tightBottom ? markerHeight : stationSpacing
+        let bottomSpan = markerHeight
 
         HStack(alignment: .top, spacing: 0) {
             Group {
@@ -520,15 +456,14 @@ struct VerticalLCDLine: View {
                 }
             }
             .padding(.leading, 8)
-            .padding(.bottom, tightBottom ? 0 : 14)
 
             Spacer()
         }
         .frame(minHeight: bottomSpan, alignment: .top)
         .background(alignment: .topLeading) {
             GeometryReader { bounds in
-                trackSegment(fillFraction: fillFraction, color: target.line.color)
-                    .frame(width: trackWidth, height: bounds.size.height + trackWidth - (dottedBelow ? dotBreak : 0))
+                trackSegment(fillFraction: 1, color: target.line.color)
+                    .frame(width: trackWidth, height: bounds.size.height + trackWidth)
                     .padding(.top, markerHeight / 2)
                     .padding(.leading, timeColumnWidth + 20 - trackWidth / 2)
             }
@@ -635,28 +570,29 @@ struct VerticalLCDLine: View {
         let end = journey.transferStationIds.indices.contains(leg) ? journey.transferStationIds[leg] : journey.alightingStationId
         let cars = journey.boardingCarCount(leg: leg)
         let arrival = journey.platformArrival(at: end, leg: leg)
-        if cars != nil || arrival?.side != nil || arrival?.guide?.access.isEmpty == false {
-            stationInfo {
-                if cars != nil || arrival?.side != nil {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 12) {
-                            boardingSummary(cars: cars, side: arrival?.side, leg: leg)
-                        }
-                        .fixedSize(horizontal: true, vertical: false)
-                        VStack(alignment: .leading, spacing: 5) {
-                            boardingSummary(cars: cars, side: arrival?.side, leg: leg)
-                        }
+        stationInfo {
+            if cars == nil && arrival?.side == nil && arrival?.guide?.access.isEmpty != false {
+                Label("Journey.BoardingInfoUnavailable", systemImage: "tram.fill")
+                    .foregroundStyle(.secondary)
+            } else if cars != nil || arrival?.side != nil {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) {
+                        boardingSummary(cars: cars, side: arrival?.side, leg: leg)
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: 5) {
+                        boardingSummary(cars: cars, side: arrival?.side, leg: leg)
                     }
                 }
-                if let arrival, arrival.guide?.access.isEmpty == false {
-                    let car = leg == journey.displayLegIndex(at: state) ? selectedCar : nil
-                    let hasSummary = cars != nil || arrival.side != nil
-                    PlatformDirections(arrival: arrival, car: car, presentation: .boarding)
-                        .padding(.top, hasSummary ? 5 : 0)
-                        .overlay(alignment: .top) {
-                            if hasSummary { Divider().opacity(0.55) }
-                        }
-                }
+            }
+            if let arrival, arrival.guide?.access.isEmpty == false {
+                let car = leg == journey.displayLegIndex(at: state) ? selectedCar : nil
+                let hasSummary = cars != nil || arrival.side != nil
+                PlatformDirections(arrival: arrival, car: car, presentation: .boarding)
+                    .padding(.top, hasSummary ? 5 : 0)
+                    .overlay(alignment: .top) {
+                        if hasSummary { Divider().opacity(0.55) }
+                    }
             }
         }
     }

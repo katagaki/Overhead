@@ -625,11 +625,11 @@ struct LoopLCDView: View {
                 guard !stopped, !stops.isEmpty else { return }
                 var marker = Path()
                 if numbered {
-                    // Match the thickness of both arms before mirroring the outline.
+                    // Balance the clearance to the inner edge and the outer shadow before mirroring.
                     marker.addLines([
-                        x(CGPoint(x: 113.8, y: 124.3)), x(CGPoint(x: 128.9, y: 124.85)),
-                        x(CGPoint(x: 140.0, y: 134.1)), x(CGPoint(x: 136.4, y: 142.6)),
-                        x(CGPoint(x: 125.15, y: 133.3)), x(CGPoint(x: 110.1, y: 133.3))
+                        x(CGPoint(x: 109.8, y: 124.3)), x(CGPoint(x: 124.9, y: 124.85)),
+                        x(CGPoint(x: 136.0, y: 134.1)), x(CGPoint(x: 132.4, y: 142.6)),
+                        x(CGPoint(x: 121.15, y: 133.3)), x(CGPoint(x: 106.1, y: 133.3))
                     ])
                 } else {
                     let front = [CGPoint(x: 113.65, y: 120.55), CGPoint(x: 127.9, y: 122),
@@ -759,7 +759,7 @@ struct LoopLCDView: View {
             let mid = size.height / 2 + centerShift
             let oval = CGRect(x: 13, y: mid - railOffset, width: size.width - 26, height: railOffset * 2)
             let track = Path(roundedRect: oval, cornerRadius: 14)
-            if itinerary == nil {
+            if itinerary == nil && LCDBandSegments.runs(stations, fallback: displayColor).count <= 1 {
                 ctx.stroke(track, with: .color(displayColor), lineWidth: railWidth)
             } else {
                 // Split the oval at station centers. The lower row runs back
