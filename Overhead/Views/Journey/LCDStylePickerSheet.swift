@@ -8,7 +8,7 @@ import Backbone
 struct LCDStylePickerSheet: View {
     @State private var detent: PresentationDetent = .large
     @Binding var styleRaw: String
-    @ObservedObject var session: JourneySession
+    let session: JourneySession
     @AppStorage(TrainLCDOrientation.storageKey)
     private var orientationRaw = TrainLCDOrientation.left.rawValue
     @AppStorage(LCDLanguageRotation.storageKey)
@@ -16,71 +16,6 @@ struct LCDStylePickerSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     private var selectedStyle: TrainLCDStyle { TrainLCDStyle(stored: styleRaw) }
-
-    private var formation: (count: Int, car: LCDCar)? {
-        guard let state = session.positionState else { return nil }
-        let journey = session.journey
-        let passenger = journey.passengerPosition(state)
-        let leg = journey.displayLeg(at: passenger)
-        let ride = leg?.journey ?? journey
-        guard let count = selectedStyle.carCount(journey: ride, state: leg?.state ?? passenger), count > 0 else { return nil }
-        return (count, LCDCar.resolve(ride: ride, count: count, selected: session.lcdCarNumber))
-    }
-
-    private func carPicker(count: Int, car: LCDCar) -> some View {
-        let selection = Binding<Int?>(
-            get: { car.simulated ? nil : car.number },
-            set: { session.lcdCarNumber = $0 }
-        )
-        return Menu {
-            Picker("LCD.Car.Number", selection: selection) {
-                Text("LCD.Car.Simulated").tag(nil as Int?)
-                ForEach(1...count, id: \.self) { number in
-                    Text(verbatim: String(number)).tag(Optional(number))
-                }
-            }
-            .pickerStyle(.inline)
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "tram.fill")
-                    .font(.title3)
-                    .foregroundStyle(.tint)
-                VStack(alignment: .leading, spacing: 7) {
-                    HStack(spacing: 6) {
-                        Text("LCD.Car.Number")
-                            .font(.subheadline.weight(.semibold))
-                        Spacer(minLength: 0)
-                        if car.simulated {
-                            Text("LCD.Car.Simulated")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Text(verbatim: "\(car.number) / \(count)")
-                            .font(.subheadline.monospacedDigit().weight(.semibold))
-                            .fixedSize()
-                    }
-                    HStack(spacing: 3) {
-                        ForEach(1...count, id: \.self) { number in
-                            RoundedRectangle(cornerRadius: 2)
-                                .fill(number == car.number ? Color.accentColor : Color.secondary.opacity(0.24))
-                        }
-                    }
-                    .frame(height: 7)
-                    .accessibilityHidden(true)
-                }
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-            }
-            .foregroundStyle(.primary)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .padding(.horizontal, Self.horizontalPadding)
-    }
 
     private var orientation: TrainLCDOrientation {
         TrainLCDOrientation(rawValue: orientationRaw) ?? .left
@@ -105,8 +40,8 @@ struct LCDStylePickerSheet: View {
             .joined(separator: ",")
     }
 
-    private static let spacing: CGFloat = 8
-    private static let horizontalPadding: CGFloat = 16
+    fileprivate static let spacing: CGFloat = 8
+    fileprivate static let horizontalPadding: CGFloat = 16
     private static let cellPadding: CGFloat = 7
     private static let cornerRadius: CGFloat = 16
     private static let titleAllowance: CGFloat = 56
@@ -124,7 +59,7 @@ struct LCDStylePickerSheet: View {
                 let columns = Array(repeating: GridItem(.fixed(cellWidth), spacing: Self.spacing), count: 3)
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 6) {
-                        if let formation { carPicker(count: formation.count, car: formation.car) }
+                        LCDCarPickerSection(session: session, selectedStyle: selectedStyle)
                         ForEach(TrainLCDStyleCategory.allCases) { category in
                             Section {
                                 LazyVGrid(columns: columns, spacing: Self.spacing) {
@@ -167,8 +102,6 @@ struct LCDStylePickerSheet: View {
                         } header: {
                             if selectedStyle == .ledMatrix || selectedStyle == .shinkansen {
                                 Text("LCD.Languages.Ticker")
-                            } else if !selectedStyle.followsLanguageSelection {
-                                Text("LCD.Languages.FixedStyle \(selectedStyle.label)")
                             }
                         }
                     } label: {
@@ -211,8 +144,10 @@ struct LCDStylePickerSheet: View {
             VStack(spacing: 6) {
                 LCDStylePreview(style: style,
                                 orientation: orientation,
+                                languagesRaw: style.followsLanguageSelection ? languagesRaw : "",
                                 width: width - Self.cellPadding * 2,
                                 height: previewHeight)
+                    .equatable()
                     .frame(maxHeight: .infinity)
                     .allowsHitTesting(false)
 
@@ -246,50 +181,182 @@ struct LCDStylePickerSheet: View {
     }
 }
 
-// MARK: - Preview Cell
+// MARK: - Car Picker
 
-/// One style rendered at its 360pt design width, scaled down into a grid cell.
-private struct LCDStylePreview: View {
-    let style: TrainLCDStyle
-    let orientation: TrainLCDOrientation
-    let width: CGFloat
-    let height: CGFloat
+/// Observes `session` in isolation so position ticks never re-diff the style grid.
+private struct LCDCarPickerSection: View {
+    @ObservedObject var session: JourneySession
+    let selectedStyle: TrainLCDStyle
 
-    /// Every LCD style lays itself out against this width.
-    private static let designWidth: CGFloat = 360
-    /// Upper bound on an LCD's height at the design width.
-    private static let designMaxHeight: CGFloat = 400
-    @State private var contentHeight: CGFloat = 0
-
-    /// Fit the whole LCD inside the cell, wide or short.
-    private var scale: CGFloat {
-        guard contentHeight > 0 else { return width / Self.designWidth }
-        return min(width / Self.designWidth,
-                   height / min(contentHeight, Self.designMaxHeight))
+    private var formation: (count: Int, car: LCDCar)? {
+        guard let state = session.positionState else { return nil }
+        let journey = session.journey
+        let passenger = journey.passengerPosition(state)
+        let leg = journey.displayLeg(at: passenger)
+        let ride = leg?.journey ?? journey
+        guard let count = selectedStyle.carCount(journey: ride, state: leg?.state ?? passenger), count > 0 else { return nil }
+        return (count, LCDCar.resolve(ride: ride, count: count, selected: session.lcdCarNumber))
     }
 
     var body: some View {
+        if let formation {
+            let selection = Binding<Int?>(
+                get: { formation.car.simulated ? nil : formation.car.number },
+                set: { session.lcdCarNumber = $0 }
+            )
+            Menu {
+                Picker("LCD.Car.Number", selection: selection) {
+                    Text("LCD.Car.Simulated").tag(nil as Int?)
+                    ForEach(1...formation.count, id: \.self) { number in
+                        Text(verbatim: String(number)).tag(Optional(number))
+                    }
+                }
+                .pickerStyle(.inline)
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "tram.fill")
+                        .font(.title3)
+                        .foregroundStyle(.tint)
+                    VStack(alignment: .leading, spacing: 7) {
+                        HStack(spacing: 6) {
+                            Text("LCD.Car.Number")
+                                .font(.subheadline.weight(.semibold))
+                            Spacer(minLength: 0)
+                            if formation.car.simulated {
+                                Text("LCD.Car.Simulated")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Text(verbatim: "\(formation.car.number) / \(formation.count)")
+                                .font(.subheadline.monospacedDigit().weight(.semibold))
+                                .fixedSize()
+                        }
+                        HStack(spacing: 3) {
+                            ForEach(1...formation.count, id: \.self) { number in
+                                RoundedRectangle(cornerRadius: 2)
+                                    .fill(number == formation.car.number ? Color.accentColor : Color.secondary.opacity(0.24))
+                            }
+                        }
+                        .frame(height: 7)
+                        .accessibilityHidden(true)
+                    }
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, LCDStylePickerSheet.horizontalPadding)
+        }
+    }
+}
+
+// MARK: - Preview Cell
+
+/// Renders each fixed sample LCD once into a cached thumbnail so scrolling and
+/// selection never run 23 live `TimelineView`s or Liquid Glass bezels.
+@MainActor
+private enum LCDStyleThumbnailCache {
+    struct Key: Hashable {
+        let style: TrainLCDStyle
+        let orientation: TrainLCDOrientation
+        let languagesRaw: String
+        let colorScheme: ColorScheme
+    }
+
+    private static let designWidth: CGFloat = 360
+    private static var cache: [Key: UIImage] = [:]
+
+    static func cached(for key: Key) -> UIImage? {
+        cache[key]
+    }
+
+    static func render(for key: Key) -> UIImage? {
+        if let hit = cache[key] { return hit }
+        guard let journey = LCDStyleSample.journey else { return nil }
+        let content = StyledTrainLCDView(
+            style: key.style,
+            journey: journey,
+            state: LCDStyleSample.state,
+            lineColor: LCDStyleSample.lineColor,
+            orientation: key.orientation
+        )
+        .environment(\.lcdClockPaused, true)
+        .environment(\.lcdFixedDate, Date(timeIntervalSinceReferenceDate: 0))
+        .environment(\.lcdBezelHidden, true)
+        .environment(\.colorScheme, key.colorScheme)
+        .frame(width: designWidth)
+
+        let renderer = ImageRenderer(content: content)
+        renderer.scale = 1.5
+        guard let image = renderer.uiImage else { return nil }
+        if cache.count >= 96 { cache.removeAll(keepingCapacity: true) }
+        cache[key] = image
+        return image
+    }
+}
+
+/// One style rendered from its cached thumbnail inside a lightweight bezel.
+private struct LCDStylePreview: View, Equatable {
+    let style: TrainLCDStyle
+    let orientation: TrainLCDOrientation
+    let languagesRaw: String
+    let width: CGFloat
+    let height: CGFloat
+
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var rendered: UIImage?
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.style == rhs.style
+            && lhs.orientation == rhs.orientation
+            && lhs.languagesRaw == rhs.languagesRaw
+            && lhs.width == rhs.width
+            && lhs.height == rhs.height
+    }
+
+    private var cacheKey: LCDStyleThumbnailCache.Key {
+        LCDStyleThumbnailCache.Key(
+            style: style,
+            orientation: orientation,
+            languagesRaw: languagesRaw,
+            colorScheme: colorScheme
+        )
+    }
+
+    var body: some View {
+        let key = cacheKey
+        let image = LCDStyleThumbnailCache.cached(for: key) ?? rendered
         Group {
-            if let journey = LCDStyleSample.journey {
-                StyledTrainLCDView(
-                    style: style,
-                    journey: journey,
-                    state: LCDStyleSample.state,
-                    lineColor: LCDStyleSample.lineColor,
-                    orientation: orientation
-                )
-                // Aspect-fitting styles need a generous height offered to them,
-                // the way the journey sheet's safe-area inset does; the measured
-                // height is then what the fit scales down.
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
-                .frame(width: Self.designWidth, height: Self.designMaxHeight, alignment: .top)
-                .scaleEffect(scale, anchor: .topLeading)
-                .frame(width: Self.designWidth * scale,
-                       height: min(contentHeight, Self.designMaxHeight) * scale,
-                       alignment: .topLeading)
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+                    .padding(3)
+                    .background(
+                        Color(red: 0.2, green: 0.26, blue: 0.33).opacity(0.28),
+                        in: RoundedRectangle(cornerRadius: 7)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 7)
+                            .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5)
+                    )
+            } else {
+                Color.clear
             }
         }
         .frame(width: width, height: height)
+        .task(id: key) {
+            if LCDStyleThumbnailCache.cached(for: key) == nil {
+                rendered = LCDStyleThumbnailCache.render(for: key)
+            }
+        }
     }
 }
 
@@ -311,28 +378,32 @@ enum LCDStyleSample {
             CustomStation(id: "Custom:Station.ML01", name: "ミレニアム中央", nameEn: "Millennium Central"),
             CustomStation(id: "Custom:Station.ML02", name: "ゲーム開発部", nameEn: "Game Dev Club"),
             CustomStation(id: "Custom:Station.ML03", name: "ヴェリタス", nameEn: "Veritas"),
-            CustomStation(id: "Custom:Station.ML04", name: "ミレニアムポート", nameEn: "Millennium Port"),
+            CustomStation(id: "Custom:Station.ML04", name: "エンジニア部", nameEn: "Engineering Dept."),
+            CustomStation(id: "Custom:Station.ML05", name: "セミナー前", nameEn: "Seminar"),
+            CustomStation(id: "Custom:Station.ML06", name: "トレーニング部", nameEn: "Training Club"),
+            CustomStation(id: "Custom:Station.ML07", name: "モノレール連絡", nameEn: "Monorail Junction"),
+            CustomStation(id: "Custom:Station.ML08", name: "ミレニアムポート", nameEn: "Millennium Port"),
         ],
-        hopMinutes: [2, 3, 2]
+        hopMinutes: [2, 3, 2, 2, 3, 2, 3]
     )
 
     static let journey: Journey? = {
         let stations = line.stations
         guard let service = CustomJourneyBuilder.untimedService(
-            line: line, fromId: stations[0].id, toId: stations[3].id
+            line: line, fromId: stations[0].id, toId: stations[stations.count - 1].id
         ) else { return nil }
         return Journey(
             id: UUID(), service: service, line: line.trainLine,
-            boardingStationId: stations[0].id, alightingStationId: stations[3].id,
+            boardingStationId: stations[0].id, alightingStationId: stations[stations.count - 1].id,
             startedAt: Date(), serviceDay: .today, hasSchedule: false
         )
     }()
 
     static let state = TrainPositionState(
-        progress: 0.25, segmentFrom: 0, segmentTo: 1, segmentProgress: 0.5,
+        progress: 0.14, segmentFrom: 0, segmentTo: 1, segmentProgress: 0.5,
         currentStationIndex: nil,
         nextStationName: line.stations[1].name, nextStationNameEn: line.stations[1].nameEn,
-        delayMinutes: 0, estimatedArrival: Date().addingTimeInterval(600),
+        delayMinutes: 0, estimatedArrival: Date().addingTimeInterval(1020),
         status: .onTime, trackingModeRaw: "GPS"
     )
 }

@@ -11,6 +11,9 @@ extension EnvironmentValues {
         get { self[LCDClockPausedKey.self] }
         set { self[LCDClockPausedKey.self] = newValue }
     }
+
+    /// Pins LCDTimeline to a deterministic timestamp (e.g. picker thumbnails).
+    @Entry var lcdFixedDate: Date? = nil
 }
 
 struct LCDTimelineContext {
@@ -34,6 +37,7 @@ struct LCDTimeline<Content: View>: View {
     private let content: (LCDTimelineContext) -> Content
 
     @Environment(\.lcdClockPaused) private var paused
+    @Environment(\.lcdFixedDate) private var fixedDate
     @Environment(\.motionReduced) private var reduceMotion
 
     /// Wall-clock steps, for flips and blinks.
@@ -53,7 +57,9 @@ struct LCDTimeline<Content: View>: View {
     }
 
     var body: some View {
-        if animated && !reduceMotion {
+        if let fixedDate {
+            content(LCDTimelineContext(date: fixedDate, reduceMotion: reduceMotion))
+        } else if animated && !reduceMotion {
             TimelineView(.animation(minimumInterval: interval, paused: paused)) { context in
                 content(LCDTimelineContext(date: RailClock.adjusted(context.date), reduceMotion: false))
             }

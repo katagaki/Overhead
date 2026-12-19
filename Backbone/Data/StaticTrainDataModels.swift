@@ -637,7 +637,18 @@ public enum StaticTrainData {
         let version = linesVersion
         linesLock.unlock()
 
-        let built = lineFolders.flatMap { LineStore.lines($0) }
+        let folders = lineFolders
+        var perFolder = [[StaticTrainLine]](repeating: [], count: folders.count)
+        let writeLock = NSLock()
+        DispatchQueue.concurrentPerform(iterations: folders.count) { i in
+            let decoded = LineStore.lines(folders[i])
+            if !decoded.isEmpty {
+                writeLock.lock()
+                perFolder[i] = decoded
+                writeLock.unlock()
+            }
+        }
+        let built = perFolder.flatMap { $0 }
         linesLock.lock(); defer { linesLock.unlock() }
         if let cachedLines { return cachedLines }
         if version == linesVersion { cachedLines = built }
@@ -2260,9 +2271,22 @@ public enum StaticTimetableGenerator {
         return seconds / 60
     }
 
+    private static let timeStrings: [String] = (0..<2400).map {
+        let h = $0 / 60, m = $0 % 60
+        let digits: [UInt8] = [
+            UInt8(48 + h / 10), UInt8(48 + h % 10),
+            58,
+            UInt8(48 + m / 10), UInt8(48 + m % 10),
+        ]
+        return String(decoding: digits, as: UTF8.self)
+    }
+
     /// Formats minutes since midnight as "HH:mm" (Japanese rail convention, may exceed 24:00).
     static func timeString(_ minutes: Int) -> String {
-        String(format: "%02d:%02d", minutes / 60, minutes % 60)
+        if minutes >= 0 && minutes < timeStrings.count {
+            return timeStrings[minutes]
+        }
+        return String(format: "%02d:%02d", minutes / 60, minutes % 60)
     }
 
     // MARK: Unified Run Times
