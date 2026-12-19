@@ -64,6 +64,35 @@ struct PlatformGuideTests {
         #expect(guide.forFormation(cars: 10)?.access.last?.onboardPosition == 10.3)
     }
 
+    @Test func departureDoorsAreSpecificToCalendarAndFormation() throws {
+        let guide = PlatformGuide(cars: 15, access: [
+            .init(position: 4.375, facility: .stairsAndEscalator, tenCarDoor: 2,
+                  doorsByDeparture: ["SaturdayHoliday|12:24": 1])
+        ], tenCarPositions: [0.375], gates: [], source: "https://example.org/plan", checked: "2026-12-19")
+        #expect(guide.forFormation(cars: 15, departure: "12:24", calendar: .saturdayHoliday)?.access.first?.door == 1)
+        #expect(guide.forFormation(cars: 15, departure: "12:24", calendar: .weekday)?.access.first?.door == nil)
+        #expect(guide.forFormation(cars: 10, departure: "12:24", calendar: .saturdayHoliday)?.access.first?.door == 2)
+    }
+
+    @Test func boardingRecommendationUsesVerifiedStopsForEachFormation() throws {
+        var guide = PlatformGuide(cars: 15, access: [
+            .init(position: 5.125, facility: .stairs, door: 1, tenCarDoor: 1),
+            .init(position: 6.125, facility: .elevator, door: 1),
+            .init(position: 7.625, facility: .stairs),
+            .init(position: 9.875, facility: .escalator, door: 4)
+        ], gates: [], source: "https://example.org/plan", checked: "2026-12-19")
+        #expect(guide.recommendedAccess(car: 7)?.position == 5.125)
+        #expect(guide.recommendedAccess(car: 10)?.door == 4)
+        #expect(guide.forFormation(cars: 10) == nil)
+        guide.tenCarPositions = [1.125, 2.125, 3.625, 10]
+        #expect(guide.forFormation(cars: 10) == nil)
+        guide.tenCarPositions = [1.125, 2.125, 3.625, 5.875]
+        let short = try #require(guide.forFormation(cars: 10))
+        #expect(short.recommendedAccess(car: 2)?.position == 1.125)
+        #expect(short.recommendedAccess(car: 2)?.door == 1)
+        #expect(short.forFormation(cars: 8) == nil)
+    }
+
     @Test func keihinOnlyAllowsEndStairsBeyondTheTrain() {
         let first = PlatformGuide.Access(position: 0.1, facility: .stairs, onboardPosition: -0.3)
         var last = PlatformGuide.Access(position: 9.9, facility: .stairs, onboardPosition: 10.3)

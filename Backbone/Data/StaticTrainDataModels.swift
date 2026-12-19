@@ -2353,6 +2353,11 @@ public struct PlatformGuide: Codable, Hashable {
     public struct Access: Codable, Hashable {
         public fileprivate(set) var position: Double
         public let facility: Facility
+        /// Posted door number, only where confirmed for this access and formation.
+        public var door: Int? = nil
+        public var tenCarDoor: Int? = nil
+        /// When the same car can have two or four doors, match the published departure.
+        public var doorsByDeparture: [String: Int]? = nil
         /// Schematic center on Yamanote, Ginza, renewed Jōban, Keihin–Tōhoku and TX-3000 displays, in car lengths.
         /// Keep the physical position for door guidance and older diagrams.
         public var onboardPosition: Double? = nil
@@ -2401,16 +2406,36 @@ public struct PlatformGuide: Codable, Hashable {
     /// Same facilities in car order, measured against the shorter Yokohama train.
     public var eightCarPositions: [Double]? = nil
 
-    func forFormation(cars requested: Int) -> PlatformGuide? {
-        if cars == requested { return self }
-        guard cars == 10, requested == 8, let positions = eightCarPositions,
+    /// Same facilities at a different stop mark for a shorter train.
+    public var tenCarPositions: [Double]? = nil
+
+    func forFormation(cars requested: Int, departure: String? = nil, calendar: ScheduleCalendar? = nil) -> PlatformGuide? {
+        if cars == requested {
+            guard let departure, let calendar else { return self }
+            var result = self
+            for i in access.indices {
+                if let doors = access[i].doorsByDeparture {
+                    result.access[i].door = doors["\(calendar.rawValue)|\(departure)"]
+                }
+            }
+            return result
+        }
+        let alternate: [Double]?
+        switch (cars, requested) {
+        case (10, 8): alternate = eightCarPositions
+        case (15, 10): alternate = tenCarPositions
+        default: return nil
+        }
+        guard let positions = alternate,
               positions.count == access.count, positions == positions.sorted(),
-              positions.allSatisfy({ (0..<8).contains($0) }),
+              positions.allSatisfy({ (0..<Double(requested)).contains($0) }),
               gates.allSatisfy({ $0.position == nil }),
               rampPositions?.isEmpty != false, restroomPositions?.isEmpty != false else { return nil }
         var result = self
         result.cars = requested
         for i in access.indices {
+            result.access[i].door = requested == 10 ? access[i].tenCarDoor : nil
+            result.access[i].doorsByDeparture = nil
             result.access[i].position = positions[i]
             result.access[i].onboardPosition = nil
         }
@@ -2555,7 +2580,7 @@ extension StaticTrainLine {
                               service: TrainService? = nil, incomingLine: StaticTrainLine? = nil) -> PlatformGuide? {
         guard let guide = resolvedGuide(atStationId: stationId, ascending: ascending,
                                         departure: departure, calendar: calendar, service: service,
-                                        incomingLine: incomingLine)?.forFormation(cars: cars),
+                                        incomingLine: incomingLine)?.forFormation(cars: cars, departure: departure, calendar: calendar),
               cars > 0,
               !guide.access.isEmpty || guide.rampPositions?.isEmpty == false || guide.gates.contains(where: { $0.position != nil }),
               (guide.rampPositions ?? []).allSatisfy({ $0 >= 0 && $0 < Double(cars) }),

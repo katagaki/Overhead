@@ -200,19 +200,16 @@ struct VerticalLCDLine: View {
                     isTerminal: isTerminal,
                     isTransfer: isTransfer,
                     color: rowColor,
-                    // Only where the rider boards: at a transfer the platform belongs
-                    // to the boarding row below, and mid-journey they are already on.
-                    platform: isFirst && !stations.isEmpty
-                        ? journey.boardingTrack(leg: 0) ?? boardingPlatform(at: station, next: stations.count > 1 ? stations[1] : nil)
-                        : nil
+                    platform: isFirst ? journey.boardingTrack(leg: 0) : nil
                 )
+                if isFirst { boardingAdvice(leg: 0).padding(.leading, 8) }
                 if !isFirst, !isPast || isCurrent,
                    isLast || isTransfer || isCurrent || journey.scheduledCall(from: state.segmentTo)?.id == station.id,
-                   let arrival = journey.platformArrival(at: station.id, leg: leg) {
-                    PlatformDirections(arrival: arrival,
-                                       car: leg == journey.displayLegIndex(at: state) ? selectedCar : nil,
-                                       compact: !isLast && !isTransfer)
-                        .padding(.leading, 8)
+                   let arrival = journey.platformArrival(at: station.id, leg: leg), arrival.side != nil {
+                    stationInfo {
+                        PlatformDirections(arrival: arrival, presentation: .arrival)
+                    }
+                    .padding(.leading, 8)
                 }
             }
             .padding(.bottom, isLast || bottomSpan == markerHeight ? 0 : 14)
@@ -498,26 +495,28 @@ struct VerticalLCDLine: View {
             }
             .frame(width: 40, height: markerHeight, alignment: .center)
 
-            HStack(spacing: 6) {
-                if !target.station.stationCode.isEmpty {
-                    StationNumberBadge(
-                        code: target.station.stationCode,
-                        color: target.line.color,
-                        opacity: isPast && !isCurrent ? 0.6 : 1.0,
-                        size: .regular,
-                        stationName: target.station.name,
-                        styleOverride: journey.line.badgeStyleId,
-                        lineId: journey.line.id
-                    )
-                }
-                Text(target.station.localizedName)
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundColor(isPast && !isCurrent ? .secondary : .primary)
-                    .lineLimit(1)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
+                    if !target.station.stationCode.isEmpty {
+                        StationNumberBadge(
+                            code: target.station.stationCode,
+                            color: target.line.color,
+                            opacity: isPast && !isCurrent ? 0.6 : 1.0,
+                            size: .regular,
+                            stationName: target.station.name,
+                            styleOverride: journey.line.badgeStyleId,
+                            lineId: journey.line.id
+                        )
+                    }
+                    Text(target.station.localizedName)
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundColor(isPast && !isCurrent ? .secondary : .primary)
+                        .lineLimit(1)
 
-                if let index = journey.transferStationIds.firstIndex(of: station.id),
-                   let platform = journey.boardingTrack(leg: index + 1) ?? boardingPlatform(at: target.station, next: next) {
-                    platformLabel(platform, isPast: isPast && !isCurrent)
+                    platformBadge(transferTrack(from: station, boarding: target.station, next: next), color: target.line.color)
+                }
+                if let index = journey.transferStationIds.firstIndex(of: station.id) {
+                    boardingAdvice(leg: index + 1)
                 }
             }
             .padding(.leading, 8)
@@ -527,10 +526,12 @@ struct VerticalLCDLine: View {
         }
         .frame(minHeight: bottomSpan, alignment: .top)
         .background(alignment: .topLeading) {
-            trackSegment(fillFraction: fillFraction, color: target.line.color)
-                .frame(width: trackWidth, height: bottomSpan + trackWidth - (dottedBelow ? dotBreak : 0))
-                .padding(.top, markerHeight / 2)
-                .padding(.leading, timeColumnWidth + 20 - trackWidth / 2)
+            GeometryReader { bounds in
+                trackSegment(fillFraction: fillFraction, color: target.line.color)
+                    .frame(width: trackWidth, height: bounds.size.height + trackWidth - (dottedBelow ? dotBreak : 0))
+                    .padding(.top, markerHeight / 2)
+                    .padding(.leading, timeColumnWidth + 20 - trackWidth / 2)
+            }
         }
     }
 
@@ -600,37 +601,116 @@ struct VerticalLCDLine: View {
                 .font(.system(size: isCurrent || isTerminal || isTransfer ? 18 : 15,
                               weight: isCurrent || isTerminal || isTransfer ? .bold : .medium))
                 .foregroundColor(isPast && !isCurrent ? .secondary : .primary)
-
-            if let platform {
-                platformLabel(platform, isPast: isPast && !isCurrent)
-            }
+            platformBadge(platform, color: accent)
         }
         .padding(.leading, 8)
     }
 
     // MARK: - Platform
 
-    /// 番線 for a stop the rider boards at. Most stations have no entry — the
-    /// platform varies by train there — so this is absent more often than not.
     @ViewBuilder
-    private func platformLabel(_ platform: String, isPast: Bool) -> some View {
-        Text("Journey.Platform \(platform)")
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(isPast ? .tertiary : .secondary)
+    private func platformBadge(_ track: String?, color: Color) -> some View {
+        if let track, !track.isEmpty, track.allSatisfy(\.isNumber) {
+            Text("Journey.Platform \(track)")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background { RoundedRectangle(cornerRadius: 5).fill(color).brightness(-0.15) }
+                .fixedSize()
+        }
     }
 
-    /// The platform to board at, for a rider carrying on to `next`.
-    /// The train's own departure time comes along: where a station's platform
-    /// depends on which train turns up, that is what picks it.
-    private func boardingPlatform(at station: Station, next: Station?) -> String? {
-        guard let next,
-              let line = StaticTrainData.line(containingStationId: station.id, on: journey.serviceDay.midday)
-        else { return nil }
-        let departure = journey.journeyTimetable
-            .first { $0.stationId == station.id }?.departureTime
-        return line.boardingPlatform(atStationId: station.id, nextStationId: next.id,
-                                     departure: departure,
-                                     calendar: journey.serviceDay.scheduleCalendar)
+    private func stationInfo<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 5, content: content)
+            .font(.caption)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(.bar, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    @ViewBuilder
+    private func boardingAdvice(leg: Int) -> some View {
+        let end = journey.transferStationIds.indices.contains(leg) ? journey.transferStationIds[leg] : journey.alightingStationId
+        let cars = journey.boardingCarCount(leg: leg)
+        let arrival = journey.platformArrival(at: end, leg: leg)
+        if cars != nil || arrival?.side != nil || arrival?.guide?.access.isEmpty == false {
+            stationInfo {
+                if cars != nil || arrival?.side != nil {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 12) {
+                            boardingSummary(cars: cars, side: arrival?.side, leg: leg)
+                        }
+                        .fixedSize(horizontal: true, vertical: false)
+                        VStack(alignment: .leading, spacing: 5) {
+                            boardingSummary(cars: cars, side: arrival?.side, leg: leg)
+                        }
+                    }
+                }
+                if let arrival, arrival.guide?.access.isEmpty == false {
+                    let car = leg == journey.displayLegIndex(at: state) ? selectedCar : nil
+                    let hasSummary = cars != nil || arrival.side != nil
+                    PlatformDirections(arrival: arrival, car: car, presentation: .boarding)
+                        .padding(.top, hasSummary ? 5 : 0)
+                        .overlay(alignment: .top) {
+                            if hasSummary { Divider().opacity(0.55) }
+                        }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func boardingSummary(cars: Int?, side: PlatformGuide.DoorSide?, leg: Int) -> some View {
+        if let cars {
+            PlatformInfoRow(compact: true) {
+                Image(systemName: "train.side.front.car")
+                    .font(.callout)
+                    .accessibilityHidden(true)
+            } detail: {
+                Text("Platform.Cars \(cars)")
+            }
+            .foregroundStyle(.secondary)
+        }
+        if let side {
+            let opposite = journey.boardingSide(leg: leg).map { $0 != side } ?? false
+            let direction = side == .left ? Text("Platform.ExitLeft") : Text("Platform.ExitRight")
+            PlatformInfoRow(compact: true) {
+                PlatformDoorIcon()
+            } detail: {
+                if opposite {
+                    Text("Platform.OppositeShort").fontWeight(.semibold)
+                } else {
+                    Text(side == .left ? "Platform.SideLeft" : "Platform.SideRight" as LocalizedStringKey)
+                }
+            }
+            .foregroundStyle(.secondary)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(direction)
+            .accessibilityValue(opposite ? Text("Platform.Opposite") : Text(verbatim: ""))
+        }
+    }
+
+    /// Use the connecting train’s own platform. Older journeys only have a merged
+    /// timetable, where the departure time is stored against the arriving station.
+    private func transferTrack(from arrival: Station, boarding: Station, next: Station?) -> String? {
+        guard journey.hasSchedule, !journey.line.isCustom,
+              let index = journey.transferStationIds.firstIndex(of: arrival.id) else { return nil }
+        let track: String?
+        if journey.legServices != nil && journey.transferDepartures != nil {
+            track = journey.boardingTrack(leg: index + 1)
+        } else {
+            guard let next,
+                  let line = StaticTrainData.line(containingStationId: boarding.id, on: journey.serviceDay.midday),
+                  let departure = journey.journeyTimetable.first(where: { $0.stationId == arrival.id })?.departureTime
+            else { return nil }
+            track = line.boardingPlatform(atStationId: boarding.id, nextStationId: next.id,
+                                          departure: departure, calendar: journey.serviceDay.scheduleCalendar)
+        }
+        // A list of candidate tracks is not a confirmed boarding platform.
+        guard let track, !track.isEmpty, track.allSatisfy(\.isNumber) else { return nil }
+        return track
     }
 
     // MARK: - Helpers
