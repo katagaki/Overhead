@@ -17,6 +17,8 @@ struct JourneyView: View {
     /// The tapped stop, held while the rider says what they want to do there.
     @State private var replanChoice: ReplanChoice?
 
+    @State private var lcdVisible = true
+
     private var serviceNetwork: MetroServiceReport.Network? {
         guard scenePhase == .active, !parentClockPaused, session.isUnderWay else { return nil }
         switch TrainLCDStyle(stored: lcdStyleRaw) {
@@ -111,7 +113,8 @@ struct JourneyView: View {
                                         stationIndex: index,
                                         stationName: stations[index].localizedName
                                     )
-                                }
+                                },
+                                lcdVisible: lcdVisible
                             )
                             .padding(.horizontal, 24)
                             .padding(.top, 12)
@@ -128,6 +131,9 @@ struct JourneyView: View {
                             orientation: TrainLCDOrientation(rawValue: lcdOrientationRaw) ?? .left,
                             selectedCar: session.lcdCarNumber
                         )
+                        .onGeometryChange(for: Bool.self) { geometry in
+                            geometry.size.height > 0 && geometry.size.width > 0
+                        } action: { lcdVisible = $0 }
                         .environment(\.metroReports, session.metroReports)
                         .environment(\.rinkaiReports, session.rinkaiReports)
                         .task(id: statusRequest) {
@@ -159,7 +165,12 @@ struct JourneyView: View {
                     .onAppear {
                         if let idx = state.currentStationIndex {
                             withAnimation {
-                                proxy.scrollTo("station_\(idx)", anchor: .center)
+                                let path = journey.journeyStations
+                                guard path.indices.contains(idx) else { return }
+                                let changes = Set(journey.transferStationIds)
+                                let start = path.indices.last { $0 <= idx && changes.contains(path[$0].id) } ?? 0
+                                let target = idx == start || idx == path.count - 1 ? "station_\(idx)" : "leg_\(start)"
+                                proxy.scrollTo(target, anchor: .center)
                             }
                         }
                     }

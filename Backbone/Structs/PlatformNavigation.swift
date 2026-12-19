@@ -15,6 +15,17 @@ public struct PlatformArrival {
 }
 
 extension StaticTrainLine {
+    func standardCarCount(for service: TrainService) -> Int? {
+        switch id {
+        case "Railway:JR-East.Yamanote": return 11
+        case "Railway:JR-East.KeihinTohoku": return service.usesYokohamaFormation ? 8 : 10
+        case "Railway:TokyoMetro.Ginza", "Railway:MIR.TsukubaExpress", "Railway:Keisei.Matsudo": return 6
+        case "Railway:JR-East.JobanLocal", "Railway:TokyoMetro.Chiyoda", "Railway:TWR.Rinkai": return 10
+        case "Railway:Odakyu.Odawara": return service.isOdakyuChiyodaCommuter ? 10 : nil
+        default: return nil
+        }
+    }
+
     func arrival(stationID: String, boardingID: String, service: TrainService,
                  calendar: ScheduleCalendar) -> PlatformArrival? {
         let calls = service.timetable
@@ -32,15 +43,7 @@ extension StaticTrainLine {
         let number = platform(atStationId: stationID, ascending: direction, departure: time, calendar: calendar)
         let track = number.flatMap { !$0.isEmpty && $0.allSatisfy(\.isNumber) ? $0 : nil }
         let side = doorSide(for: call, ascending: direction, calendar: calendar, service: service)
-        let cars: Int?
-        switch id {
-        case "Railway:JR-East.Yamanote": cars = 11
-        case "Railway:JR-East.KeihinTohoku": cars = service.usesYokohamaFormation ? 8 : 10
-        case "Railway:TokyoMetro.Ginza", "Railway:MIR.TsukubaExpress", "Railway:Keisei.Matsudo": cars = 6
-        case "Railway:JR-East.JobanLocal", "Railway:TokyoMetro.Chiyoda", "Railway:TWR.Rinkai": cars = 10
-        case "Railway:Odakyu.Odawara": cars = service.isOdakyuChiyodaCommuter ? 10 : nil
-        default: cars = nil
-        }
+        let cars = standardCarCount(for: service)
         let guide = (arrivingCars ?? cars).flatMap {
             platformGuide(atStationId: stationID, ascending: direction, cars: $0,
                           departure: time, calendar: calendar, service: service)
@@ -52,6 +55,16 @@ extension StaticTrainLine {
 }
 
 public extension PlatformGuide {
+    /// Prefer a posted door at an exit over a car-only estimate or a connecting passage.
+    func recommendedAccess(car: Int?) -> Access? {
+        let center = car.flatMap { (1...cars).contains($0) ? Double($0) - 0.5 : nil } ?? Double(cars) / 2
+        func rank(_ point: Access) -> (Int, Int, Double) {
+            (point.door == nil ? 1 : 0, point.toConnectingGate == true ? 1 : 0, abs(point.position - center))
+        }
+        return access.filter { $0.facility != .elevator && $0.position >= 0 && $0.position < Double(cars) }
+            .min { rank($0) < rank($1) }
+    }
+
     func gates(for point: Access) -> [Gate] {
         if point.toConnectingGate == true { return connectingGate.map { [$0] } ?? [] }
         let indices = point.sharedGateIndices ?? point.gateIndex.map { [$0] } ?? []
@@ -87,6 +100,25 @@ public extension Journey {
     func platformArrival(at stationID: String, leg: Int) -> PlatformArrival? {
         guard let (origin, run) = platformLeg(leg) else { return nil }
         return .resolve(stationID: stationID, boardingID: origin, service: run, day: serviceDay)
+    }
+
+    func boardingCarCount(leg: Int) -> Int? {
+        guard let (id, run) = platformLeg(leg),
+              let call = run.timetable.first(where: { $0.stationId == id }),
+              call.departureTime != nil else { return nil }
+        return call.departureCarCount ?? StaticTrainData.line(containingStationId: id, on: serviceDay.midday)?
+            .standardCarCount(for: run)
+    }
+
+    func boardingSide(leg: Int) -> PlatformGuide.DoorSide? {
+        guard let (id, run) = platformLeg(leg),
+              let line = StaticTrainData.line(containingStationId: id, on: serviceDay.midday),
+              let index = run.timetable.firstIndex(where: { $0.stationId == id }),
+              index + 1 < run.timetable.count,
+              let ascending = line.ascends(from: id, to: run.timetable[index + 1].stationId),
+              let track = boardingTrack(leg: leg),
+              let guide = line.platformGuides?[id + "|" + track] else { return nil }
+        return ascending ? guide.doorSideA : guide.doorSideD
     }
 
     func boardingTrack(leg: Int) -> String? {
