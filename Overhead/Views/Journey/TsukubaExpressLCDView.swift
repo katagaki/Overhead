@@ -46,8 +46,7 @@ struct TsukubaExpressLCDView: View {
     let orientation: TrainLCDOrientation
     let style: TrainLCDStyle
     private var classic: Bool { style == .tsukubaExpressClassic }
-    private var wideMap: Bool { style == .tsukubaExpressWideMap }
-    private var fullWidth: Bool { wideMap || style == .tsukubaExpressFullWidth }
+    private var fullWidth: Bool { style == .tsukubaExpressFullWidth }
 
     @Environment(\.motionReduced) private var reduceMotion
 
@@ -67,7 +66,7 @@ struct TsukubaExpressLCDView: View {
     private var nameRowHeight: CGFloat { classic ? 31 : 58 }
     private var codeRowHeight: CGFloat { classic ? 9 : 12 }
     private var bandHeight: CGFloat { classic ? 12 : 16 }
-    private var minuteDiameter: CGFloat { classic ? 10 : wideMap ? 11.5 : 13 }
+    private var minuteDiameter: CGFloat { classic ? 10 : fullWidth ? 11.5 : 13 }
     private static let bandPastTop = Color(hex: "#8B90A1")
     private static let bandPastBottom = Color(hex: "#5A5F70")
     private static let passedSlate = Color(hex: "#9296A8")
@@ -167,8 +166,7 @@ struct TsukubaExpressLCDView: View {
     // cycles. Reserve the first 15 seconds of the approach for the guide.
     // A station diagram alone cannot tell us which side opens at a turnback.
     private func approachingDoor(at station: Station, guide: PlatformGuide?, now: Date) -> PlatformGuide.DoorSide? {
-        let window = wideMap ? LCDPhase.approachSeconds
-            : classic ? LCDPhase.approachSeconds - 15 : Int(2 * LCDLanguageRotation.flipSeconds)
+        let window = classic ? LCDPhase.approachSeconds - 15 : LCDPhase.approachSeconds
         guard !journey.line.isCustom, journey.line.id == "Railway:MIR.TsukubaExpress",
               let call = journey.imminentArrival(from: state, at: now, within: window),
               call.stationId == station.id else { return nil }
@@ -400,22 +398,27 @@ struct TsukubaExpressLCDView: View {
                 // The classic strip flashes only the selected car, leaving
                 // its number and access symbols visible in both states.
                 let highlightCar = !classic || context.isLit(period: 1)
-                let page: StationPage = if wideMap {
-                    .route
-                } else if phase == .dwelling {
+                let page: StationPage = if phase == .dwelling {
                     stationPage(context, station: station)
+                } else if phase == .approaching {
+                    .guide
                 } else {
-                    phase == .approaching ? .guide : .route
+                    .route
                 }
-                let arrivalGuide: PlatformGuide? = if case .guide = page {
+                let platformGuide: PlatformGuide? = if case .guide = page {
                     station.flatMap { platform(at: $0) }
                 } else { nil }
-                let door = phase == .approaching ? station.flatMap {
-                    approachingDoor(at: $0, guide: wideMap ? platform(at: $0) : arrivalGuide, now: context.date)
+                let mapOnApproach = fullWidth && phase == .approaching && (platformGuide == nil ||
+                    journey.imminentArrival(from: state, at: context.date, within: 30) == nil)
+                let arrivalGuide = mapOnApproach ? nil : platformGuide
+                let showDoorPage = phase == .approaching && (classic ||
+                    journey.imminentArrival(from: state, at: context.date, within: Int(2 * LCDLanguageRotation.flipSeconds)) != nil)
+                let door = showDoorPage || mapOnApproach ? station.flatMap {
+                    approachingDoor(at: $0, guide: platformGuide, now: context.date)
                 } : nil
                 VStack(spacing: 0) {
                     if !classic {
-                        header(language: language, phase: phase, station: station, kana: kana, side: door, platformGuide: arrivalGuide != nil && door == nil)
+                        header(language: language, phase: phase, station: station, kana: kana, side: door, compactDoor: mapOnApproach && !showDoorPage, platformGuide: arrivalGuide != nil && door == nil)
                             .frame(height: arrivalGuide == nil ? 30 : fullWidth ? 31 : 33)
                     }
                     if case .transfers(let lines) = page {
@@ -448,7 +451,7 @@ struct TsukubaExpressLCDView: View {
                             classicDoorNotice(door, context: context)
                         }
                         .background(Color(hex: "#CEDAEC"))
-                    } else if !wideMap, let door {
+                    } else if showDoorPage, let door {
                         doorNotice(door)
                     } else if let station, let platform = arrivalGuide {
                         arrival(station, platform: platform, language: language, kana: kana, guide: guide, highlightCar: highlightCar)
@@ -743,7 +746,7 @@ struct TsukubaExpressLCDView: View {
                               startPoint: .top, endPoint: .bottom))
     }
 
-    private func header(language: TrainLCDLanguage, phase: LCDPhase, station: Station?, kana: Bool, side: PlatformGuide.DoorSide?, platformGuide: Bool) -> some View {
+    private func header(language: TrainLCDLanguage, phase: LCDPhase, station: Station?, kana: Bool, side: PlatformGuide.DoorSide?, compactDoor: Bool, platformGuide: Bool) -> some View {
         let door = side != nil
         let label = door && language == .en ? "Arriving at" : language.headline(phase) {
             switch $0 {
@@ -797,7 +800,7 @@ struct TsukubaExpressLCDView: View {
                             y: wideApproach ? -0.5 : door && !fullWidth ? 1 : 0)
                     .padding(.trailing, narrowApproach ? 10 : approaching ? 8 : 0)
             }
-            if wideMap, let side {
+            if compactDoor, let side {
                 mapDoor(side, language: language)
             } else {
                 Text(verbatim: typeLabel(language))
@@ -1413,7 +1416,7 @@ struct TsukubaExpressLCDView: View {
     }
 
     private func strip(stations: [Station], focus: Int, now: Date, language: TrainLCDLanguage, kana: Bool, approaching: Bool) -> some View {
-        let (columns, markerSlot) = wideMap
+        let (columns, markerSlot) = fullWidth
             ? mapStops(stations: stations, focus: focus, now: now)
             : stops(stations: stations, focus: focus, now: now)
         let markerTint = state.currentStationIndex != nil || reduceMotion || Int(now.timeIntervalSinceReferenceDate * 2) % 2 == 0
@@ -1444,7 +1447,7 @@ struct TsukubaExpressLCDView: View {
 
             HStack(spacing: 0) {
                 ForEach(columns) { col in
-                    Text(wideMap ? col.station.lcdHyphenatedCode.replacingOccurrences(of: "-", with: " ") : col.station.lcdHyphenatedCode)
+                    Text(fullWidth ? col.station.lcdHyphenatedCode.replacingOccurrences(of: "-", with: " ") : col.station.lcdHyphenatedCode)
                         .font(LCDFont.badge(size: 6, weight: .bold))
                         .foregroundColor(.white)
                         .lineLimit(1)
@@ -1460,7 +1463,7 @@ struct TsukubaExpressLCDView: View {
             .padding(mirrored ? .trailing : .leading, leadIn)
             .frame(maxWidth: .infinity, alignment: mirrored ? .trailing : .leading)
 
-            if wideMap {
+            if fullWidth {
                 mapBand(columns, width: colWidth, marker: markerCenter, mirrored: mirrored,
                         approaching: approaching, language: language)
             } else {
@@ -1492,7 +1495,7 @@ struct TsukubaExpressLCDView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mirrored ? .topTrailing : .topLeading)
         }
         .overlay(alignment: .bottomTrailing) {
-            if !classic && !(wideMap && approaching) {
+            if !classic && !(fullWidth && approaching) {
                 Text(verbatim: timeNote(language))
                     .font(LCDFont.gothic(size: 3.6, weight: .bold))
                     .foregroundStyle(Self.ink)
@@ -1699,7 +1702,7 @@ struct TsukubaExpressLCDView: View {
                                    "Railway:TokyoMetro.Hibiya": "東京メトロ日比谷線",
                                    "Railway:TokyoMetro.Chiyoda": "東京メトロ千代田線"
                                ] : [:])
-                .opacity(col.isPassed || (wideMap && col.isSkipped) ? 0.45 : 1)
+                .opacity(col.isPassed || (fullWidth && col.isSkipped) ? 0.45 : 1)
                 .padding(.top, 1)
                 .frame(width: width - 1, alignment: .leading)
         } else {
