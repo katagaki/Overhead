@@ -127,7 +127,7 @@ extension TrainLCDStyle {
             }
             return 10
         case .yamanote, .yamanoteClassic: return 11
-        case .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressClassic: return 6
+        case .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressWideMap, .tsukubaExpressClassic: return 6
         case .tokyoMetro:
             return !journey.line.isCustom && journey.line.id == "Railway:TokyoMetro.Ginza" ? 6 : 10
         case .keisei, .keiseiWide:
@@ -196,7 +196,7 @@ struct StyledTrainLCDView: View {
         switch style {
         case .neon, .galaxy: true
         case .tokyoMetro, .joban, .jobanRenewed, .yamanote, .yamanoteClassic, .keihinTohoku, .keihinTohokuNumbered,
-             .keisei, .keiseiWide, .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressClassic, .rinkai, .rinkaiClassic, .hankyu: true
+             .keisei, .keiseiWide, .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressWideMap, .tsukubaExpressClassic, .rinkai, .rinkaiClassic, .hankyu: true
         default: false
         }
     }
@@ -204,7 +204,7 @@ struct StyledTrainLCDView: View {
     private var followsScheduledCalls: Bool {
         switch style {
         case .neon, .galaxy: true
-        case .joban, .jobanRenewed, .keihinTohoku, .keihinTohokuNumbered, .yamanote, .yamanoteClassic, .rinkai, .rinkaiClassic, .shinkansen, .find, .mrt, .hankyu, .tube, .ledMatrix, .tokyoMetro, .keisei, .keiseiWide, .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressClassic: true
+        case .joban, .jobanRenewed, .keihinTohoku, .keihinTohokuNumbered, .yamanote, .yamanoteClassic, .rinkai, .rinkaiClassic, .shinkansen, .find, .mrt, .hankyu, .tube, .ledMatrix, .tokyoMetro, .keisei, .keiseiWide, .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressWideMap, .tsukubaExpressClassic: true
         default: false
         }
     }
@@ -212,7 +212,7 @@ struct StyledTrainLCDView: View {
     private var passengerState: TrainPositionState {
         guard followsScheduledCalls else { return state }
         let showOrigin: Bool = switch style {
-        case .ledMatrix, .shinkansen, .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressClassic: true
+        case .ledMatrix, .shinkansen, .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressWideMap, .tsukubaExpressClassic: true
         default: false
         }
         return journey.passengerPosition(state, showOriginBeforeDeparture: showOrigin)
@@ -322,7 +322,7 @@ struct StyledTrainLCDView: View {
         case .rinkai, .rinkaiClassic:
             RinkaiLCDView(journey: journey, state: passengerState, lineColor: lineColor,
                           orientation: orientation, classic: style == .rinkaiClassic)
-        case .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressClassic:
+        case .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressWideMap, .tsukubaExpressClassic:
             TsukubaExpressLCDView(journey: journey, state: passengerState, lineColor: lineColor,
                                   orientation: orientation, style: style)
         case .keisei, .keiseiWide:
