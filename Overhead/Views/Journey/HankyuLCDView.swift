@@ -300,7 +300,7 @@ struct HankyuLCDView: View {
                 ForEach(upcoming.indices, id: \.self) { index in
                     let stop = upcoming[index]
                     HStack(spacing: 4) {
-                        Circle().fill(LCDBandSegments.color(stop, fallback: lineColor)).frame(width: 5, height: 5)
+                        Circle().fill(LCDBandSegments.color(stop, on: journey, fallback: lineColor)).frame(width: 5, height: 5)
                         LCDMapLabel(text: language.name(stop), font: LCDFont.label(language, size: 10, weight: .bold),
                                     color: Self.inkBlack, anchor: .leading)
                         if journey.hasSchedule, index < calls.count,
@@ -932,7 +932,7 @@ struct HankyuLCDView: View {
                 let originX = orientation == .right ? x0 : x1
                 let y = geo.size.height - Self.circleCenterFromBottom
 
-                let runs = LCDBandSegments.runs(model.stops.map(\.station), fallback: lineColor)
+                let runs = LCDBandSegments.runs(model.stops.map(\.station), on: journey, fallback: lineColor)
 
                 ZStack {
                     // A run per line ridden, so the track changes colour at a

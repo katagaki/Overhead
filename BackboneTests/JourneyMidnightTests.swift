@@ -90,4 +90,20 @@ struct JourneyMidnightTests {
         #expect(decoded.serviceDay == journey.serviceDay)
         #expect(decoded.scheduledTimes.arrival == Fixtures.jst(2026, 11, 21, 0, 15))
     }
+
+    @Test func throughTrainKeepsItsServiceLine() throws {
+        let json = #"{"calendar":"Weekday","ascending":true,"startIndex":0,"stops":[480,490,500],"# +
+            #""startsHere":true,"type":"LimitedExpress","terminates":false,"serviceLineId":"Railway:Test.Other"}"#
+        let run = try JSONDecoder().decode(TimetableRun.self, from: Data(json.utf8))
+        let line = StaticTrainLine(
+            id: "Railway:Test.Line", nameJa: "試験線", nameEn: "Test Line",
+            operatorId: "Operator:Test", colorHex: "#336699",
+            stations: Fixtures.stations, hopTimesMinutes: [10, 10],
+            timetableRuns: [run, TimetableRun(.weekday, true, 0, true, .local, [510, 520, 530])],
+            directions: [Fixtures.direction(weekday: [], saturdayHoliday: [])],
+            delayInfo: Fixtures.delayInfo
+        )
+        let services = StaticTimetableGenerator.services(for: line, calendar: .weekday)
+        #expect(services.map(\.serviceLineId) == ["Railway:Test.Other", nil])
+    }
 }

@@ -41,6 +41,11 @@ struct VerticalLCDLine: View {
         StaticTrainData.line(containingStationId: station.id)?.trainLine.color ?? lineColor
     }
 
+    /// Track and dots follow the train's own line where it runs through another's.
+    private func trackColor(_ station: Station) -> Color {
+        LCDBandSegments.line(station, on: journey)?.color ?? lineColor
+    }
+
     var body: some View {
         let stations = journey.journeyStations
         let timetable = journey.journeyTimetable
@@ -84,9 +89,9 @@ struct VerticalLCDLine: View {
             ? transferTarget(at: station, nextStation: stations[index + 1])
             : nil
         let segFrac = segmentFillFraction(stationIndex: index, totalStations: stations.count)
-        let rowColor = stationColor(station)
+        let rowColor = trackColor(station)
         // Track below a row runs toward the NEXT station, so it takes that station's color.
-        let segColor = index < stations.count - 1 ? stationColor(stations[index + 1]) : rowColor
+        let segColor = index < stations.count - 1 ? trackColor(stations[index + 1]) : rowColor
         let isSelectable = selectableIndices.contains(index)
         let bottomSpan = target == nil ? markerHeight : stationSpacing
 
@@ -111,7 +116,7 @@ struct VerticalLCDLine: View {
                     isCurrent: isCurrent,
                     isTerminal: isTerminal,
                     isTransfer: isTransfer,
-                    color: rowColor,
+                    color: stationColor(station),
                     platform: isFirst ? journey.boardingTrack(leg: 0) : nil
                 )
                 if isFirst { boardingAdvice(leg: 0).padding(.leading, 8) }
@@ -197,7 +202,7 @@ struct VerticalLCDLine: View {
             let count = active ? remaining.count : calls.count
             let next = active ? remaining.first : nil
             let expanded = expandedLegs.contains(start)
-            let colors = calls.map { stationColor(stations[$0]) }
+            let colors = calls.map { trackColor(stations[$0]) }
             VStack(spacing: 0) {
                 if active && count == 1 {
                     let stop = stations[end]
@@ -283,7 +288,7 @@ struct VerticalLCDLine: View {
                 .frame(width: timeColumnWidth)
             Circle()
                 .fill(Color(uiColor: .systemBackground))
-                .overlay { Circle().strokeBorder(stationColor(station), lineWidth: 2) }
+                .overlay { Circle().strokeBorder(trackColor(station), lineWidth: 2) }
                 .frame(width: 10, height: 10)
                 .frame(width: 40)
             Text(station.localizedName)

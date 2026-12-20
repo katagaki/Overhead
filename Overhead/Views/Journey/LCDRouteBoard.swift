@@ -375,7 +375,7 @@ struct LCDRouteBoard: View {
                     ctx.clip(to: outline)
                 }
                 ctx.fill(Path(band), with: .color(Color(hex: "#A6ADB6")))
-                for run in LCDBandSegments.of(ordered.map(\.station), fallback: lineColor,
+                for run in LCDBandSegments.of(ordered.map(\.station), on: journey, fallback: lineColor,
                                                columnWidth: pitch, origin: inset, travelsForward: !reversed) {
                     let low = max(run.start, reversed ? inactive : boundary)
                     let high = min(run.end ?? band.width, reversed ? band.width - boundary : band.width - inactive)

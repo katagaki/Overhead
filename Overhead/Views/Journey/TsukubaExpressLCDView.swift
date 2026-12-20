@@ -1495,7 +1495,7 @@ struct TsukubaExpressLCDView: View {
 
         return ZStack(alignment: mirrored ? .trailing : .leading) {
             SegmentedBand(
-                segments: LCDBandSegments.of(columns.map(\.station), fallback: lineColor,
+                segments: LCDBandSegments.of(columns.map(\.station), on: journey, fallback: lineColor,
                                              columnWidth: colWidth,
                                              origin: mirrored ? tail + rearBleed : lead,
                                              travelsForward: mirrored),

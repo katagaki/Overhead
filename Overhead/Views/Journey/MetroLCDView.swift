@@ -453,7 +453,7 @@ struct MetroLCDView: View {
             .background {
                 ZStack(alignment: .leading) {
                     SegmentedBand(
-                        segments: LCDBandSegments.of(cols.map(\.station), fallback: lineColor,
+                        segments: LCDBandSegments.of(cols.map(\.station), on: journey, fallback: lineColor,
                                                      columnWidth: colWidth, origin: leadInset,
                                                      travelsForward: !mirrored),
                         fallback: lineColor

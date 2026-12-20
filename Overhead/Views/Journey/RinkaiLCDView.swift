@@ -2007,7 +2007,7 @@ struct RinkaiLCDView: View {
                 layer.addFilter(.shadow(color: Self.blue.opacity(0.24), radius: 1.4, x: mirrored ? -2 : 2))
                 if itinerary != nil {
                     layer.clip(to: track)
-                    for run in LCDBandSegments.runs(stops, fallback: accent) {
+                    for run in LCDBandSegments.runs(stops, on: journey, fallback: accent) {
                         let bottom = run.range.lowerBound == 0 ? h : heights[run.range.lowerBound - 1] * h
                         let top = run.range.upperBound == stops.count - 1 ? 0 : heights[run.range.upperBound] * h
                         layer.fill(Path(CGRect(x: 0, y: top, width: size.width, height: bottom - top)), with: .color(run.color))

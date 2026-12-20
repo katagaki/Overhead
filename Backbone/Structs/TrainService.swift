@@ -14,6 +14,8 @@ public struct TrainService: Identifiable, Codable {
     // Off-line terminus for through-runs continuing past the line's end,
     // in every language the data carries it in.
     public var throughDestination: LocalizedText? = nil
+    // The line the train is branded for when it is not the track it runs on.
+    public var serviceLineId: String? = nil
 
     public var throughDestinationName: String? { throughDestination?.ja }
     public var throughDestinationNameEn: String? {
@@ -28,7 +30,8 @@ public struct TrainService: Identifiable, Codable {
         timetable: [TimetableEntry],
         destinationStationId: String,
         originatesAtStart: Bool = true,
-        throughDestination: LocalizedText? = nil
+        throughDestination: LocalizedText? = nil,
+        serviceLineId: String? = nil
     ) {
         self.id = id
         self.lineId = lineId
@@ -38,6 +41,7 @@ public struct TrainService: Identifiable, Codable {
         self.destinationStationId = destinationStationId
         self.originatesAtStart = originatesAtStart
         self.throughDestination = throughDestination
+        self.serviceLineId = serviceLineId
     }
 
     /// One train across consecutive runs: a loop's next circuit, or the
@@ -77,7 +81,8 @@ public struct TrainService: Identifiable, Codable {
             timetable: entries,
             destinationStationId: entries.last?.stationId ?? last.destinationStationId,
             originatesAtStart: first.originatesAtStart,
-            throughDestination: last.throughDestination
+            throughDestination: last.throughDestination,
+            serviceLineId: services.lazy.compactMap(\.serviceLineId).first
         )
         if !changes.isEmpty { train.typeChanges = changes }
         return train
