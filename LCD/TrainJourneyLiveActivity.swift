@@ -51,7 +51,7 @@ struct TrainJourneyLiveActivity: Widget {
                     IslandCornerTime(attributes: attrs, state: state, side: .leading)
                         .environment(\.locale, attrs.displayLocale)
                         .opacity(stalePresence)
-                        .padding(.leading, 32)
+                        .frame(maxWidth: .infinity)
                         .padding(.top, 13)
                 }
 
@@ -59,7 +59,7 @@ struct TrainJourneyLiveActivity: Widget {
                     IslandCornerTime(attributes: attrs, state: state, side: .trailing)
                         .environment(\.locale, attrs.displayLocale)
                         .opacity(stalePresence)
-                        .padding(.trailing, 32)
+                        .frame(maxWidth: .infinity)
                         .padding(.top, 13)
                 }
 
@@ -323,11 +323,12 @@ struct IslandCornerTime: View {
     var body: some View {
         let content = content
         let layout = inline ? AnyLayout(HStackLayout(spacing: 3))
-            : AnyLayout(VStackLayout(alignment: side == .leading ? .leading : .trailing, spacing: 0))
+            : AnyLayout(VStackLayout(spacing: 0))
         layout {
             Text(content.caption)
                 .font(.system(size: inline ? 8 : 10, weight: .semibold))
                 .foregroundColor(Color(white: inline ? 0.6 : 0.8))
+                .minimumScaleFactor(0.7)
             Text(content.time.lcdTime)
                 .font(.system(size: inline ? 11 : 15, weight: .bold))
                 .monospacedDigit()
@@ -510,10 +511,11 @@ private struct JobanActivityBoard: View {
                         Rectangle()
                             .fill(passed ? Color(hex: "#747884") : routeColor(at: i))
                             .frame(height: island ? 9 : 12)
+                        let diameter: CGFloat = active ? 14 : 7
                         Circle()
                             .fill(active ? Color(hex: "#FFCA39") : .white)
-                            .overlay(Circle().strokeBorder(.black.opacity(0.3), lineWidth: 1))
-                            .frame(width: active ? 11 : 7)
+                            .overlay(Circle().strokeBorder(.black.opacity(active ? 0.35 : 0.3), lineWidth: 1))
+                            .frame(width: diameter, height: diameter)
                     }
                     .frame(height: island ? 11 : 13)
                     .overlay(alignment: .leading) {
