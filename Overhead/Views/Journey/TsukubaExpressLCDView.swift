@@ -66,7 +66,7 @@ struct TsukubaExpressLCDView: View {
     private var nameRowHeight: CGFloat { classic ? 31 : 58 }
     private var codeRowHeight: CGFloat { classic ? 9 : 12 }
     private var bandHeight: CGFloat { classic ? 12 : 16 }
-    private var minuteDiameter: CGFloat { classic ? 10 : 13 }
+    private var minuteDiameter: CGFloat { classic ? 10 : fullWidth ? 11.5 : 13 }
     private static let bandPastTop = Color(hex: "#8B90A1")
     private static let bandPastBottom = Color(hex: "#5A5F70")
     private static let passedSlate = Color(hex: "#9296A8")
@@ -166,7 +166,7 @@ struct TsukubaExpressLCDView: View {
     // cycles. Reserve the first 15 seconds of the approach for the guide.
     // A station diagram alone cannot tell us which side opens at a turnback.
     private func approachingDoor(at station: Station, guide: PlatformGuide?, now: Date) -> PlatformGuide.DoorSide? {
-        let window = classic ? LCDPhase.approachSeconds - 15 : Int(2 * LCDLanguageRotation.flipSeconds)
+        let window = classic ? LCDPhase.approachSeconds - 15 : LCDPhase.approachSeconds
         guard !journey.line.isCustom, journey.line.id == "Railway:MIR.TsukubaExpress",
               let call = journey.imminentArrival(from: state, at: now, within: window),
               call.stationId == station.id else { return nil }
@@ -246,6 +246,72 @@ struct TsukubaExpressLCDView: View {
         .overlay(alignment: .top) { Rectangle().fill(Color(hex: "#962E35")).frame(height: 1) }
     }
 
+    private func mapDoor(_ side: PlatformGuide.DoorSide, language: TrainLCDLanguage) -> some View {
+        let here = (orientation == .right) == (side == .left)
+        let message: String = switch language {
+        case .ja: here ? "こちら側のドアが開きます" : "反対側のドアが開きます"
+        case .en: here ? "Doors open on this side" : "Doors open on the opposite side"
+        case .zh: here ? "本侧车门将打开" : "对侧车门将打开"
+        case .ko: here ? "이쪽 문이 열립니다" : "반대쪽 문이 열립니다"
+        }
+        return HStack(spacing: 5) {
+            doorGraphic(here: here, compact: true)
+                .frame(width: 25, height: 19)
+            Text(verbatim: message)
+                .font(LCDFont.label(language, size: 12, weight: .bold))
+        }
+        .frame(width: 210, height: 21)
+        .background(Color(hex: "#59606A"))
+    }
+
+    @ViewBuilder
+    private func doorGraphic(here: Bool, compact: Bool) -> some View {
+        if here && !reduceMotion {
+            LCDTimeline(animationInterval: 1.0 / 30) { context in
+                let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 4)
+                let progress = min(1, max(0, (min(phase, 4 - phase) - 0.2) / 1.2))
+                doorPanels(open: progress * progress * (3 - 2 * progress), compact: compact, here: true)
+            }
+        } else {
+            doorPanels(open: here ? 1 : 0, compact: compact, here: here)
+        }
+    }
+
+    private func doorPanels(open: CGFloat, compact: Bool, here: Bool) -> some View {
+        Canvas { canvas, size in
+            let width: CGFloat = compact ? 88 : 134
+            canvas.scaleBy(x: size.width / width, y: size.height / 69)
+            canvas.translateBy(x: width / 2, y: 0)
+            let frame = CGRect(x: -43, y: 0.5, width: 86, height: 68)
+            canvas.fill(Path(frame), with: .color(Self.ink))
+            for sign: CGFloat in [-1, 1] {
+                var leaf = canvas
+                leaf.clip(to: Path(frame))
+                leaf.scaleBy(x: sign, y: 1)
+                leaf.translateBy(x: open * 31, y: 0)
+                leaf.fill(Path(CGRect(x: 0.6, y: 1, width: 43, height: 67)), with: .color(Color(hex: "#E4E8EB")))
+                leaf.fill(Path(CGRect(x: 2, y: 1, width: 3, height: 67)), with: .color(Color(hex: "#EEAB1E")))
+                let window = Path(CGRect(x: 7, y: 7, width: 28, height: 28))
+                leaf.fill(window, with: .color(Color(hex: "#073344")))
+                leaf.stroke(window, with: .color(Self.ink), lineWidth: 1)
+                if here && !compact {
+                    var arrow = Path()
+                    arrow.addLines([CGPoint(x: 66, y: 34), CGPoint(x: 56, y: 24),
+                                    CGPoint(x: 56, y: 28), CGPoint(x: 46, y: 28),
+                                    CGPoint(x: 46, y: 40), CGPoint(x: 56, y: 40),
+                                    CGPoint(x: 56, y: 44)])
+                    arrow.closeSubpath()
+                    canvas.fill(arrow.applying(CGAffineTransform(scaleX: sign, y: 1)), with: .color(.white))
+                }
+            }
+            canvas.stroke(Path(frame), with: .color(.black), lineWidth: 1)
+            if !here {
+                canvas.fill(Path(ellipseIn: CGRect(x: -17, y: 19, width: 34, height: 34)), with: .color(Self.selectedCar))
+                canvas.fill(Path(CGRect(x: -12, y: 33, width: 24, height: 6)), with: .color(.white))
+            }
+        }
+    }
+
     private func doorNotice(_ side: PlatformGuide.DoorSide) -> some View {
         let here = (orientation == .right) == (side == .left)
         let background = Color(hex: "#073344")
@@ -259,32 +325,8 @@ struct TsukubaExpressLCDView: View {
                     .frame(width: 116, height: 11)
                     .foregroundStyle(background)
                     .background(Color(hex: "#F6C044"))
-                Canvas { context, _ in
-                    let frame = CGRect(x: 24, y: 0.5, width: 86, height: 68)
-                    context.fill(Path(frame), with: .color(Color(hex: "#E4E8EB")))
-                    context.stroke(Path(frame), with: .color(.black), lineWidth: 1)
-                    for x: CGFloat in [30, 104] {
-                        context.fill(Path(CGRect(x: x - 1.5, y: 1, width: 3, height: 67)), with: .color(Color(hex: "#EEAB1E")))
-                    }
-                    context.fill(Path(CGRect(x: 66.4, y: 1, width: 1.2, height: 67)), with: .color(Self.ink))
-                    for x: CGFloat in [35, 73] {
-                        let window = CGRect(x: x, y: 7, width: 26, height: 28)
-                        context.fill(Path(window), with: .color(background))
-                        context.stroke(Path(window), with: .color(Self.ink), lineWidth: 1)
-                    }
-                    if here {
-                        var arrow = Path()
-                        arrow.addLines([CGPoint(x: -2, y: 33), CGPoint(x: 8, y: 23),
-                                        CGPoint(x: 8, y: 27), CGPoint(x: 19, y: 27),
-                                        CGPoint(x: 19, y: 39), CGPoint(x: 8, y: 39),
-                                        CGPoint(x: 8, y: 43)])
-                        arrow.closeSubpath()
-                        context.fill(arrow, with: .color(.white))
-                        context.fill(arrow.applying(CGAffineTransform(translationX: 134, y: 0)
-                            .scaledBy(x: -1, y: 1)), with: .color(.white))
-                    }
-                }
-                .frame(width: 134, height: 69)
+                doorGraphic(here: here, compact: false)
+                    .frame(width: 134, height: 69)
             }
             .offset(y: -4)
             VStack(spacing: 1) {
@@ -356,17 +398,27 @@ struct TsukubaExpressLCDView: View {
                 // The classic strip flashes only the selected car, leaving
                 // its number and access symbols visible in both states.
                 let highlightCar = !classic || context.isLit(period: 1)
-                let page: StationPage = phase == .dwelling ? stationPage(context, station: station)
-                    : phase == .approaching ? .guide : .route
-                let arrivalGuide: PlatformGuide? = if case .guide = page {
+                let page: StationPage = if phase == .dwelling {
+                    stationPage(context, station: station)
+                } else if phase == .approaching {
+                    .guide
+                } else {
+                    .route
+                }
+                let platformGuide: PlatformGuide? = if case .guide = page {
                     station.flatMap { platform(at: $0) }
                 } else { nil }
-                let door = phase == .approaching ? station.flatMap {
-                    approachingDoor(at: $0, guide: arrivalGuide, now: context.date)
+                let mapOnApproach = fullWidth && phase == .approaching && (platformGuide == nil ||
+                    journey.imminentArrival(from: state, at: context.date, within: 30) == nil)
+                let arrivalGuide = mapOnApproach ? nil : platformGuide
+                let showDoorPage = phase == .approaching && (classic ||
+                    journey.imminentArrival(from: state, at: context.date, within: Int(2 * LCDLanguageRotation.flipSeconds)) != nil)
+                let door = showDoorPage || mapOnApproach ? station.flatMap {
+                    approachingDoor(at: $0, guide: platformGuide, now: context.date)
                 } : nil
                 VStack(spacing: 0) {
                     if !classic {
-                        header(language: language, phase: phase, station: station, kana: kana, door: door != nil, platformGuide: arrivalGuide != nil && door == nil)
+                        header(language: language, phase: phase, station: station, kana: kana, side: door, compactDoor: mapOnApproach && !showDoorPage, platformGuide: arrivalGuide != nil && door == nil)
                             .frame(height: arrivalGuide == nil ? 30 : fullWidth ? 31 : 33)
                     }
                     if case .transfers(let lines) = page {
@@ -399,12 +451,12 @@ struct TsukubaExpressLCDView: View {
                             classicDoorNotice(door, context: context)
                         }
                         .background(Color(hex: "#CEDAEC"))
-                    } else if let door {
+                    } else if showDoorPage, let door {
                         doorNotice(door)
                     } else if let station, let platform = arrivalGuide {
                         arrival(station, platform: platform, language: language, kana: kana, guide: guide, highlightCar: highlightCar)
                     } else {
-                        strip(stations: route.stations, focus: route.focus, now: context.date, language: language, kana: kana && !classic)
+                        strip(stations: route.stations, focus: route.focus, now: context.date, language: language, kana: kana && !classic, approaching: phase == .approaching)
                     }
                 }
                 .frame(width: designWidth, height: designHeight)
@@ -694,7 +746,8 @@ struct TsukubaExpressLCDView: View {
                               startPoint: .top, endPoint: .bottom))
     }
 
-    private func header(language: TrainLCDLanguage, phase: LCDPhase, station: Station?, kana: Bool, door: Bool, platformGuide: Bool) -> some View {
+    private func header(language: TrainLCDLanguage, phase: LCDPhase, station: Station?, kana: Bool, side: PlatformGuide.DoorSide?, compactDoor: Bool, platformGuide: Bool) -> some View {
+        let door = side != nil
         let label = door && language == .en ? "Arriving at" : language.headline(phase) {
             switch $0 {
             case .next: return "次は"
@@ -747,27 +800,31 @@ struct TsukubaExpressLCDView: View {
                             y: wideApproach ? -0.5 : door && !fullWidth ? 1 : 0)
                     .padding(.trailing, narrowApproach ? 10 : approaching ? 8 : 0)
             }
-            Text(verbatim: typeLabel(language))
-                .font(LCDFont.label(language, size: twoRows ? 8 : 13, weight: .bold))
-                .tracking(language == .ja && typeLabel(language).count == 2 ? 3 : 0)
-                .lineLimit(twoRows ? 2 : 1)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 3)
-                .frame(width: fullWidth ? 66 : 52, height: 18)
-                .background(typeBackground)
-                .overlay(Rectangle().strokeBorder(.black.opacity(0.35), lineWidth: 0.65))
-                .offset(y: serviceY)
-            destination(language, kana: kana, compact: approaching && language == .ja, wideApproach: wideApproach)
-                .frame(width: fullWidth ? 121 : approaching ? 80 : 82, alignment: .leading)
-                .offset(x: narrowApproach || wideApproach ? 2 : 0, y: serviceY + (narrowApproach ? 0.5 : 0))
-            VStack(spacing: 0) {
-                Text(verbatim: String(car))
-                    .font(LCDFont.latin(size: 12, weight: .bold))
-                Text(verbatim: language.carLabel)
-                    .font(LCDFont.label(language, size: 6, weight: .bold))
+            if compactDoor, let side {
+                mapDoor(side, language: language)
+            } else {
+                Text(verbatim: typeLabel(language))
+                    .font(LCDFont.label(language, size: twoRows ? 8 : 13, weight: .bold))
+                    .tracking(language == .ja && typeLabel(language).count == 2 ? 3 : 0)
+                    .lineLimit(twoRows ? 2 : 1)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 3)
+                    .frame(width: fullWidth ? 66 : 52, height: 18)
+                    .background(typeBackground)
+                    .overlay(Rectangle().strokeBorder(.black.opacity(0.35), lineWidth: 0.65))
+                    .offset(y: serviceY)
+                destination(language, kana: kana, compact: approaching && language == .ja, wideApproach: wideApproach)
+                    .frame(width: fullWidth ? 121 : approaching ? 80 : 82, alignment: .leading)
+                    .offset(x: narrowApproach || wideApproach ? 2 : 0, y: serviceY + (narrowApproach ? 0.5 : 0))
+                VStack(spacing: 0) {
+                    Text(verbatim: String(car))
+                        .font(LCDFont.latin(size: 12, weight: .bold))
+                    Text(verbatim: language.carLabel)
+                        .font(LCDFont.label(language, size: 6, weight: .bold))
+                }
+                .frame(width: 18)
+                .offset(x: narrowApproach ? 3 : 0, y: wideApproach ? 1.5 : narrowApproach ? 2.5 : approaching ? 3 : 0)
             }
-            .frame(width: 18)
-            .offset(x: narrowApproach ? 3 : 0, y: wideApproach ? 1.5 : narrowApproach ? 2.5 : approaching ? 3 : 0)
         }
         .font(language.isLatin ? LCDFont.latin(size: 17, weight: .bold)
                                : LCDFont.gothic(size: 17, weight: .bold))
@@ -1358,8 +1415,10 @@ struct TsukubaExpressLCDView: View {
         }
     }
 
-    private func strip(stations: [Station], focus: Int, now: Date, language: TrainLCDLanguage, kana: Bool) -> some View {
-        let (columns, markerSlot) = stops(stations: stations, focus: focus, now: now)
+    private func strip(stations: [Station], focus: Int, now: Date, language: TrainLCDLanguage, kana: Bool, approaching: Bool) -> some View {
+        let (columns, markerSlot) = fullWidth
+            ? mapStops(stations: stations, focus: focus, now: now)
+            : stops(stations: stations, focus: focus, now: now)
         let markerTint = state.currentStationIndex != nil || reduceMotion || Int(now.timeIntervalSinceReferenceDate * 2) % 2 == 0
             ? Self.markerYellow : Self.markerNavy
         let usable = designWidth - Self.gutter - leadIn - Self.trailTail - 8
@@ -1388,7 +1447,7 @@ struct TsukubaExpressLCDView: View {
 
             HStack(spacing: 0) {
                 ForEach(columns) { col in
-                    Text(col.station.lcdHyphenatedCode)
+                    Text(fullWidth ? col.station.lcdHyphenatedCode.replacingOccurrences(of: "-", with: " ") : col.station.lcdHyphenatedCode)
                         .font(LCDFont.badge(size: 6, weight: .bold))
                         .foregroundColor(.white)
                         .lineLimit(1)
@@ -1404,8 +1463,13 @@ struct TsukubaExpressLCDView: View {
             .padding(mirrored ? .trailing : .leading, leadIn)
             .frame(maxWidth: .infinity, alignment: mirrored ? .trailing : .leading)
 
-            colourBand(columns: columns, colWidth: colWidth, markerCenter: markerCenter,
-                       mirrored: mirrored, language: language, markerTint: markerTint)
+            if fullWidth {
+                mapBand(columns, width: colWidth, marker: markerCenter, mirrored: mirrored,
+                        approaching: approaching, language: language)
+            } else {
+                colourBand(columns: columns, colWidth: colWidth, markerCenter: markerCenter,
+                           mirrored: mirrored, language: language, markerTint: markerTint)
+            }
 
             HStack(alignment: .top, spacing: 0) {
                 ForEach(Array(columns.enumerated()), id: \.element.id) { index, col in
@@ -1431,7 +1495,7 @@ struct TsukubaExpressLCDView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mirrored ? .topTrailing : .topLeading)
         }
         .overlay(alignment: .bottomTrailing) {
-            if !classic {
+            if !classic && !(fullWidth && approaching) {
                 Text(verbatim: timeNote(language))
                     .font(LCDFont.gothic(size: 3.6, weight: .bold))
                     .foregroundStyle(Self.ink)
@@ -1638,7 +1702,7 @@ struct TsukubaExpressLCDView: View {
                                    "Railway:TokyoMetro.Hibiya": "東京メトロ日比谷線",
                                    "Railway:TokyoMetro.Chiyoda": "東京メトロ千代田線"
                                ] : [:])
-                .opacity(col.isPassed ? 0.45 : 1)
+                .opacity(col.isPassed || (fullWidth && col.isSkipped) ? 0.45 : 1)
                 .padding(.top, 1)
                 .frame(width: width - 1, alignment: .leading)
         } else {
@@ -1659,6 +1723,109 @@ struct TsukubaExpressLCDView: View {
         var isSkipped = false
         var gapBefore = false
         var dimmed: Bool { isPassed || isSkipped }
+    }
+
+    private func mapStops(stations: [Station], focus: Int, now: Date) -> ([LCDStop], CGFloat) {
+        let journey = itinerary?.journey ?? self.journey
+        let state = itinerary?.state ?? self.state
+        guard stations.indices.contains(focus) else { return ([], 0) }
+        let line = journey.line.stations
+        let route: [Station]
+        if journey.line.id == "Railway:MIR.TsukubaExpress", let first = stations.first, let last = stations.last,
+           let start = line.firstIndex(where: { $0.id == first.id }),
+           let end = line.firstIndex(where: { $0.id == last.id }), start != end {
+            route = start < end ? line : line.reversed()
+        } else {
+            route = stations
+        }
+        guard let index = route.firstIndex(where: { $0.id == stations[focus].id }) else { return ([], 0) }
+        let dwelling = state.currentStationIndex != nil
+        let path = journey.journeyStations
+        var boundary = index
+        if !dwelling, path.indices.contains(state.segmentFrom),
+           let from = route[..<index].lastIndex(where: { $0.id == path[state.segmentFrom].id }) {
+            boundary = min(index, from + 1 + Int(state.segmentProgress * Double(index - from)))
+        }
+        let calls = Dictionary(journey.service.timetable.map { ($0.stationId, $0) }, uniquingKeysWith: { a, _ in a })
+        let seconds = journey.railSeconds(at: now) - state.delayMinutes * 60
+        let start = min(max(0, boundary - 4), max(0, route.count - capacity))
+        let window = route[start..<min(route.count, start + capacity)]
+        let scheduled = journey.hasSchedule && !calls.isEmpty
+        let firstCall = route.firstIndex { calls[$0.id] != nil } ?? route.startIndex
+        let lastCall = route.lastIndex { calls[$0.id] != nil } ?? (route.endIndex - 1)
+        let columns = window.indices.map { i in
+            let station = route[i]
+            let call = calls[station.id]
+            let arrival = call?.arrivalSeconds() ?? call?.departureSeconds()
+            return LCDStop(id: station.id, station: station,
+                           minutes: arrival.map { max(0, ($0 - seconds + 59) / 60) },
+                           isCurrent: dwelling && i == index, isPassed: i < boundary || i > lastCall,
+                           transfers: journey.lcdTransfers(at: station),
+                           isSkipped: scheduled && call == nil && (firstCall...lastCall).contains(i))
+        }
+        let slot = CGFloat(window.endIndex - boundary) - (dwelling ? 0.5 : 0)
+        return (orientation == .right ? columns : columns.reversed(), slot)
+    }
+
+    private func mapBand(_ columns: [LCDStop], width: CGFloat, marker: CGFloat, mirrored: Bool,
+                         approaching: Bool, language: TrainLCDLanguage) -> some View {
+        let moving = !columns.contains(where: \.isCurrent)
+        let arrow = LCDPositionArrow(left: !mirrored, moving: moving, depth: moving ? 0.42 : 0.2)
+        let upcoming = columns.filter { !$0.dimmed && !$0.isCurrent }
+        let next = mirrored ? upcoming.first : upcoming.last
+        let terminal = mirrored ? upcoming.last : upcoming.first
+        let inactive = Color(hex: "#626B77")
+        let leading = columns.prefix(while: \.isPassed).count
+        let trailing = columns.reversed().prefix(while: \.isPassed).count
+        return HStack(spacing: 0) {
+            ForEach(columns) { col in
+                Group {
+                    if col.isSkipped {
+                        LCDPositionArrow(left: !mirrored, moving: true, depth: 0.6)
+                            .fill(.white.opacity(0.8))
+                            .frame(width: 5, height: 9)
+                    } else if col.isPassed || col.isCurrent {
+                        Circle().fill(.white.opacity(0.7)).frame(width: 5, height: 5)
+                    } else if approaching {
+                        Circle().fill(col.id == next?.id ? Self.markerYellow : .white)
+                            .frame(width: 12, height: 12)
+                            .overlay(Circle().stroke(.white, lineWidth: 0.6))
+                    } else {
+                        plate(col)
+                            .overlay {
+                                if col.id == terminal?.id && col.minutes != nil {
+                                    Text(verbatim: language.minuteLabel)
+                                        .font(LCDFont.label(language, size: language.isLatin ? 4.3 : 5, weight: .bold))
+                                        .foregroundStyle(.white)
+                                        .offset(x: (mirrored ? -1 : 1) * width / 2)
+                                }
+                            }
+                    }
+                }
+                .frame(width: width, height: bandHeight)
+            }
+        }
+        .background {
+            SegmentedBand(segments: LCDBandSegments.of(columns.map(\.station), on: journey,
+                                                       fallback: lineColor, columnWidth: width,
+                                                       origin: 0, travelsForward: mirrored),
+                          fallback: lineColor) { color in
+                Rectangle().fill(runFill(color))
+            }
+            .overlay(alignment: .leading) { inactive.frame(width: CGFloat(leading) * width) }
+            .overlay(alignment: .trailing) { inactive.frame(width: CGFloat(trailing) * width) }
+        }
+        .overlay(alignment: mirrored ? .trailing : .leading) {
+            arrow.fill(Self.selectedCar)
+                .overlay(arrow.stroke(.white, lineWidth: 0.7))
+                .frame(width: moving ? 9 : width, height: bandHeight + 1)
+                .overlay {
+                    if !moving { Circle().fill(.white).frame(width: 5, height: 5) }
+                }
+                .offset(x: (mirrored ? -1 : 1) * (marker - (moving ? 9 : width) / 2))
+        }
+        .padding(mirrored ? .trailing : .leading, leadIn)
+        .frame(maxWidth: .infinity, alignment: mirrored ? .trailing : .leading)
     }
 
     private func stops(stations: [Station], focus: Int, now: Date) -> ([LCDStop], CGFloat) {

@@ -31,6 +31,7 @@ enum TrainLCDStyle: String, CaseIterable, Identifiable {
     /// Keep retired display preferences on the closest available layout.
     init(stored: String) {
         switch stored {
+        case "tsukubaExpressWideMap": self = .tsukubaExpressFullWidth
         case "keiseiAE": self = .keiseiWide
         case "chuoSobu": self = .keihinTohoku
         default: self = TrainLCDStyle(rawValue: stored) ?? .joban
