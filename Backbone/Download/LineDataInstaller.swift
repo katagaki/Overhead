@@ -109,6 +109,7 @@ public final class LineDataInstaller: ObservableObject {
     /// Bumped by every wipe, so a screen watching for one sees the second in
     /// a row as well as the first.
     @Published public private(set) var wipeCount = 0
+    @Published public private(set) var assetsVersion = 0
 
     private let defaults = UserDefaults.standard
     private let etagKey = "lineData.catalogETag"
@@ -172,6 +173,7 @@ public final class LineDataInstaller: ObservableObject {
     public var isBusy: Bool { isDownloading || isChecking }
     /// A wipe in flight; a download started meanwhile waits for it.
     private var wipeTask: Task<Void, Never>?
+    private var assetsTask: Task<Void, Never>?
     /// Nothing on the device yet, so the next download is the first one.
     public var isFirstDownload: Bool { installedCount == 0 }
     public var hasPendingWork: Bool { !pending.isEmpty }
@@ -230,17 +232,8 @@ public final class LineDataInstaller: ObservableObject {
         clearValidator()
         Catalog.reload()
         StaticTrainData.invalidate()
-        defer {
-            BadgeStyles.invalidate()
-            NotificationCenter.default.post(name: StaticTrainData.didChangeNotification,
-                                            object: nil)
-        }
-        let assetsLanded = try await refreshCatalogAssets(styles: catalog.styles,
-                                                          icons: catalog.operatorIcons ?? [],
-                                                          base: Self.baseURL)
-        // A 304 would otherwise hide the missing files until the catalog itself changes.
-        if assetsLanded { storeValidator(from: http) }
         await recomputePending()
+        startCatalogAssetsRefresh(catalog: catalog, response: http, base: Self.baseURL)
         return true
     }
 
@@ -262,17 +255,8 @@ public final class LineDataInstaller: ObservableObject {
         clearValidator()
         Catalog.reload()
         StaticTrainData.invalidate()
-        defer {
-            BadgeStyles.invalidate()
-            NotificationCenter.default.post(name: StaticTrainData.didChangeNotification,
-                                            object: nil)
-        }
-        let assetsLanded = try await refreshCatalogAssets(styles: catalog.styles,
-                                                          icons: catalog.operatorIcons ?? [],
-                                                          base: Self.baseURL)
-        // A 304 would otherwise hide the missing files until the catalog itself changes.
-        if assetsLanded { storeValidator(from: http) }
         await recomputePending()
+        startCatalogAssetsRefresh(catalog: catalog, response: http, base: Self.baseURL)
         return true
     }
 
@@ -317,6 +301,30 @@ public final class LineDataInstaller: ObservableObject {
             defaults.set(etag, forKey: etagKey)
         } else if let modified = http.value(forHTTPHeaderField: "Last-Modified") {
             defaults.set(modified, forKey: modifiedKey)
+        }
+    }
+
+    private func startCatalogAssetsRefresh(catalog: LineCatalog, response: HTTPURLResponse, base: URL) {
+        assetsTask?.cancel()
+        let styles = catalog.styles
+        let icons = catalog.operatorIcons ?? []
+        let catalogVersion = catalog.version
+        let etag = response.value(forHTTPHeaderField: "Etag")
+        let modified = response.value(forHTTPHeaderField: "Last-Modified")
+        assetsTask = Task { [weak self] in
+            guard let self else { return }
+            let landed = (try? await self.refreshCatalogAssets(styles: styles, icons: icons, base: base)) ?? false
+            guard !Task.isCancelled else { return }
+            BadgeStyles.invalidate()
+            self.assetsVersion += 1
+            NotificationCenter.default.post(name: StaticTrainData.didChangeNotification, object: nil)
+            if landed, Catalog.current.version == catalogVersion {
+                if let etag {
+                    self.defaults.set(etag, forKey: self.etagKey)
+                } else if let modified {
+                    self.defaults.set(modified, forKey: self.modifiedKey)
+                }
+            }
         }
     }
 
@@ -373,6 +381,17 @@ public final class LineDataInstaller: ObservableObject {
     /// whose hash still matches is not fetched again.
     public func recomputePending() async {
         let lines = Catalog.current.lines
+        let linesDir = LineDataStore.installedRoot.appendingPathComponent("Lines", isDirectory: true)
+        if !FileManager.default.fileExists(atPath: linesDir.path) {
+            pending = lines.map { PendingLine(line: $0, needsLine: true, needsBadge: true) }
+            installedCount = 0
+            failedLines = []
+            if lines.isEmpty {
+                installedVersion = Catalog.current.version
+                defaults.set(installedVersion, forKey: installedVersionKey)
+            }
+            return
+        }
         let result = await Task.detached(priority: .utility) { () -> ([PendingLine], Int, [CatalogLine]) in
             var work: [PendingLine] = []
             var installed = 0
@@ -505,6 +524,8 @@ public final class LineDataInstaller: ObservableObject {
         try Task.checkCancellation()
 
         let dataPath = Catalog.dataPath
+        let styles = Catalog.current.styles
+        let icons = Catalog.current.operatorIcons ?? []
         let extractTask = Task.detached(priority: .userInitiated) {
             try Task.checkCancellation()
             let files = try TarGzipArchive.extract(archiveData)
@@ -512,6 +533,28 @@ public final class LineDataInstaller: ObservableObject {
             var matched: [(PendingLine, Data?, Data?)] = []
             var remaining: [PendingLine] = []
             matched.reserveCapacity(work.count)
+
+            let stylesDir = LineDataStore.installedRoot.appendingPathComponent("BadgeStyles", isDirectory: true)
+            let iconsDir = LineDataStore.installedRoot.appendingPathComponent("OperatorIcons", isDirectory: true)
+            try? FileManager.default.createDirectory(at: stylesDir, withIntermediateDirectories: true)
+            if !icons.isEmpty {
+                try? FileManager.default.createDirectory(at: iconsDir, withIntermediateDirectories: true)
+            }
+            var assetsWrote = false
+            for style in styles {
+                let dst = stylesDir.appendingPathComponent("\(style).json")
+                if !FileManager.default.fileExists(atPath: dst.path),
+                   let data = files["\(dataPath)BadgeStyles/\(style).json"] {
+                    if (try? data.write(to: dst, options: .atomic)) != nil { assetsWrote = true }
+                }
+            }
+            for icon in icons {
+                let dst = iconsDir.appendingPathComponent("\(icon).png")
+                if !FileManager.default.fileExists(atPath: dst.path),
+                   let data = files["\(dataPath)OperatorIcons/\(icon).png"] {
+                    if (try? data.write(to: dst, options: .atomic)) != nil { assetsWrote = true }
+                }
+            }
 
             for item in work {
                 if Task.isCancelled { throw CancellationError() }
@@ -536,10 +579,10 @@ public final class LineDataInstaller: ObservableObject {
                 }
                 matched.append((item, lineData, badgeData))
             }
-            return (remaining, matched)
+            return (remaining, matched, assetsWrote)
         }
 
-        let extracted: ([PendingLine], [(PendingLine, Data?, Data?)])
+        let extracted: ([PendingLine], [(PendingLine, Data?, Data?)], Bool)
         do {
             extracted = try await withTaskCancellationHandler {
                 try await extractTask.value
@@ -551,7 +594,12 @@ public final class LineDataInstaller: ObservableObject {
             return nil
         }
 
-        let (remaining, matched) = extracted
+        let (remaining, matched, assetsWrote) = extracted
+        if assetsWrote {
+            assetsTask?.cancel()
+            BadgeStyles.invalidate()
+            assetsVersion += 1
+        }
         guard !matched.isEmpty else { return nil }
 
         let installBaseBytes = max(progress?.completedBytes ?? 0, Int(Double(totalRawBytes) * 0.35))
@@ -674,6 +722,8 @@ public final class LineDataInstaller: ObservableObject {
     /// data that has gone stale in a way a patch cannot reach.
     public func removeAllData() async {
         guard !isDownloading else { return }
+        assetsTask?.cancel()
+        assetsTask = nil
         try? FileManager.default.removeItem(at: LineDataStore.installedRoot)
         defaults.removeObject(forKey: etagKey)
         defaults.removeObject(forKey: modifiedKey)
