@@ -83,6 +83,13 @@ public final class LineDataInstaller: ObservableObject {
             ?? URL(string: "https://raw.githubusercontent.com/katagaki/OverheadData/\(defaultBranch)/")!
     }
 
+    public static var archiveURL: URL {
+        let branch = branch
+        let escaped = branch.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? branch
+        return URL(string: "https://codeload.github.com/katagaki/OverheadData/tar.gz/refs/heads/\(escaped)")
+            ?? URL(string: "https://codeload.github.com/katagaki/OverheadData/tar.gz/refs/heads/\(defaultBranch)")!
+    }
+
     /// Outstanding work: missing lines on a fresh install, changed ones after.
     @Published public private(set) var pending: [PendingLine] = []
     /// Non-nil only while a download is running.
@@ -118,9 +125,7 @@ public final class LineDataInstaller: ObservableObject {
     private nonisolated let unmeteredSession: URLSession
     private var session: URLSession { restrictsToUnmeteredNetworks ? unmeteredSession : meteredSession }
 
-    /// Bytes of finished lines, plus the fraction each in-flight one has read.
     private var settledBytes = 0
-    private var partialBytes: [String: Int] = [:]
 
     private init() {
         meteredSession = URLSession(configuration: Self.configuration(unmetered: false))
@@ -230,11 +235,11 @@ public final class LineDataInstaller: ObservableObject {
             NotificationCenter.default.post(name: StaticTrainData.didChangeNotification,
                                             object: nil)
         }
-        let stylesLanded = try await refreshBadgeStyles(styles: catalog.styles, base: Self.baseURL)
-        let iconsLanded = try await refreshOperatorIcons(icons: catalog.operatorIcons ?? [],
-                                                         base: Self.baseURL)
+        let assetsLanded = try await refreshCatalogAssets(styles: catalog.styles,
+                                                          icons: catalog.operatorIcons ?? [],
+                                                          base: Self.baseURL)
         // A 304 would otherwise hide the missing files until the catalog itself changes.
-        if stylesLanded && iconsLanded { storeValidator(from: http) }
+        if assetsLanded { storeValidator(from: http) }
         await recomputePending()
         return true
     }
@@ -262,11 +267,11 @@ public final class LineDataInstaller: ObservableObject {
             NotificationCenter.default.post(name: StaticTrainData.didChangeNotification,
                                             object: nil)
         }
-        let stylesLanded = try await refreshBadgeStyles(styles: catalog.styles, base: Self.baseURL)
-        let iconsLanded = try await refreshOperatorIcons(icons: catalog.operatorIcons ?? [],
-                                                         base: Self.baseURL)
+        let assetsLanded = try await refreshCatalogAssets(styles: catalog.styles,
+                                                          icons: catalog.operatorIcons ?? [],
+                                                          base: Self.baseURL)
         // A 304 would otherwise hide the missing files until the catalog itself changes.
-        if stylesLanded && iconsLanded { storeValidator(from: http) }
+        if assetsLanded { storeValidator(from: http) }
         await recomputePending()
         return true
     }
@@ -315,59 +320,50 @@ public final class LineDataInstaller: ObservableObject {
         }
     }
 
-    /// Styles ship with the data, so a new operator needs no app release.
-    private func refreshBadgeStyles(styles: [String], base: URL) async throws -> Bool {
-        let dir = LineDataStore.installedRoot.appendingPathComponent("BadgeStyles", isDirectory: true)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        var complete = true
-        for batch in styles.chunked(into: Self.parallelism) {
-            let fetched = await withTaskGroup(of: (String, Data?).self) { group in
-                for style in batch {
-                    group.addTask { [session] in
-                        let url = base.appendingPathComponent(
-                            "\(Catalog.dataPath)BadgeStyles/\(style).json")
-                        return (style, try? await Self.fetch(url, using: session))
-                    }
-                }
-                var out: [(String, Data?)] = []
-                for await result in group { out.append(result) }
-                return out
-            }
-            for (style, data) in fetched {
-                guard let data else { complete = false; continue }
-                try data.write(to: dir.appendingPathComponent("\(style).json"), options: .atomic)
-            }
+    private func refreshCatalogAssets(styles: [String], icons: [String], base: URL) async throws -> Bool {
+        let stylesDir = LineDataStore.installedRoot.appendingPathComponent("BadgeStyles", isDirectory: true)
+        try FileManager.default.createDirectory(at: stylesDir, withIntermediateDirectories: true)
+        let iconsDir = LineDataStore.installedRoot.appendingPathComponent("OperatorIcons", isDirectory: true)
+        if !icons.isEmpty {
+            try FileManager.default.createDirectory(at: iconsDir, withIntermediateDirectories: true)
         }
-        return complete
-    }
 
-    /// The curated operator marks, for the operators whose own sites serve no
-    /// usable favicon. Data, like the styles, so a new mark needs no release.
-    private func refreshOperatorIcons(icons: [String], base: URL) async throws -> Bool {
-        guard !icons.isEmpty else { return true }
-        let dir = LineDataStore.installedRoot.appendingPathComponent("OperatorIcons",
-                                                                    isDirectory: true)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        var complete = true
-        for batch in icons.chunked(into: Self.parallelism) {
-            let fetched = await withTaskGroup(of: (String, Data?).self) { group in
-                for icon in batch {
-                    group.addTask { [session] in
-                        let url = base.appendingPathComponent(
-                            "\(Catalog.dataPath)OperatorIcons/\(icon).png")
-                        return (icon, try? await Self.fetch(url, using: session))
+        let dataPath = Catalog.dataPath
+        let jobs: [(URL, URL)] = styles.map {
+            (base.appendingPathComponent("\(dataPath)BadgeStyles/\($0).json"),
+             stylesDir.appendingPathComponent("\($0).json"))
+        } + icons.map {
+            (base.appendingPathComponent("\(dataPath)OperatorIcons/\($0).png"),
+             iconsDir.appendingPathComponent("\($0).png"))
+        }
+        guard !jobs.isEmpty else { return true }
+
+        let session = self.session
+        return await withTaskGroup(of: Bool.self) { group in
+            var nextIndex = 0
+            var complete = true
+            let limit = min(Self.assetParallelism, jobs.count)
+            for _ in 0..<limit {
+                let (source, destination) = jobs[nextIndex]
+                nextIndex += 1
+                group.addTask {
+                    guard let data = try? await Self.fetch(source, using: session) else { return false }
+                    return (try? data.write(to: destination, options: .atomic)) != nil
+                }
+            }
+            for await ok in group {
+                if !ok { complete = false }
+                if nextIndex < jobs.count {
+                    let (source, destination) = jobs[nextIndex]
+                    nextIndex += 1
+                    group.addTask {
+                        guard let data = try? await Self.fetch(source, using: session) else { return false }
+                        return (try? data.write(to: destination, options: .atomic)) != nil
                     }
                 }
-                var out: [(String, Data?)] = []
-                for await result in group { out.append(result) }
-                return out
             }
-            for (icon, data) in fetched {
-                guard let data else { complete = false; continue }
-                try data.write(to: dir.appendingPathComponent("\(icon).png"), options: .atomic)
-            }
+            return complete
         }
-        return complete
     }
 
     // MARK: - Pending work
@@ -411,9 +407,24 @@ public final class LineDataInstaller: ObservableObject {
 
     // MARK: - Download
 
-    /// A first run is 136 lines; downloading them one after another is most of
-    /// a first launch.
-    static let parallelism = 6
+    static let parallelism = 16
+    static let assetParallelism = 24
+    static let installParallelism = 8
+    nonisolated static let bulkThreshold = 20
+
+    private struct InstallOutcome: @unchecked Sendable {
+        let lines: [StaticTrainLine]
+        let badgeWrote: Bool
+        let error: Error?
+    }
+
+    nonisolated static func shouldUseBulkArchive(for work: [PendingLine], catalogBytes: Int) -> Bool {
+        let lineWork = work.filter(\.needsLine)
+        guard lineWork.count >= bulkThreshold else { return false }
+        guard catalogBytes > 0 else { return true }
+        let pendingLineBytes = lineWork.reduce(0) { $0 + $1.line.bytes }
+        return pendingLineBytes * 2 >= catalogBytes
+    }
 
     /// Brings the device up to the catalog. Everything the catalog lists ends
     /// up on disk; lines it no longer lists are dropped.
@@ -429,13 +440,11 @@ public final class LineDataInstaller: ObservableObject {
         }
 
         settledBytes = 0
-        partialBytes = [:]
         progress = LineDataProgress(totalLines: work.count, completedLines: 0,
                                     totalBytes: work.reduce(0) { $0 + $1.weight },
                                     completedBytes: 0, currentLine: nil)
         defer {
             progress = nil
-            partialBytes = [:]
         }
 
         do {
@@ -449,75 +458,201 @@ public final class LineDataInstaller: ObservableObject {
         await recomputePending()
     }
 
+    private func advanceProgress(to bytes: Int) {
+        guard let current = progress else { return }
+        if bytes > current.completedBytes {
+            progress?.completedBytes = min(bytes, current.totalBytes)
+        }
+    }
+
     private func download(_ work: [PendingLine], base: URL) async throws {
-        // One bad file should not cost the user the other 135 lines: each
-        // failure is set aside, the rest install, and the first one is raised
-        // at the end so the screen still says something went wrong.
         var failures: [Error] = []
+        if Self.shouldUseBulkArchive(for: work, catalogBytes: catalogBytes),
+           let bulk = try await downloadBulk(work) {
+            failures.append(contentsOf: bulk.failures)
+            if !bulk.remaining.isEmpty {
+                let tailFailures = try await downloadIndividual(bulk.remaining, base: base)
+                failures.append(contentsOf: tailFailures)
+            }
+        } else {
+            failures.append(contentsOf: try await downloadIndividual(work, base: base))
+        }
+        if let first = failures.first { throw first }
+    }
 
-        for batch in work.chunked(into: Self.parallelism) {
-            let fetched = await withTaskGroup(
-                of: (PendingLine, Result<(Data?, Data?), Error>).self
-            ) { group -> [(PendingLine, Result<(Data?, Data?), Error>)] in
-                for item in batch {
-                    group.addTask { [session] in
-                        do {
-                            let (_, lineData, badgeData) = try await Self.download(
-                                item, base: base, using: session
-                            ) { fraction in
-                                Task { @MainActor in self.report(fraction, for: item) }
-                            }
-                            return (item, .success((lineData, badgeData)))
-                        } catch {
-                            return (item, .failure(error))
-                        }
-                    }
-                }
-                var out: [(PendingLine, Result<(Data?, Data?), Error>)] = []
-                for await result in group { out.append(result) }
-                return out
-            }
+    private func downloadBulk(_ work: [PendingLine]) async throws -> (remaining: [PendingLine], failures: [Error])? {
+        let totalRawBytes = max(work.reduce(0) { $0 + $1.weight }, 1)
+        let archiveRawBytes = catalogBytes > 0 ? catalogBytes : totalRawBytes
+        let estimatedCompressed = max(archiveRawBytes / 13, 1)
+        let archiveURL = Self.archiveURL
+        let session = self.session
 
-            var installed: [StaticTrainLine] = []
-            var badgesChanged = false
-            for (item, result) in fetched {
-                switch result {
-                case .success(let (lineData, badgeData)):
-                    do {
-                        let dir = LineDataStore.installedDirectory(folder: item.line.folder)
-                        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-                        if let lineData {
-                            let lines = try LineStore.install(lineData, expectedID: item.line.id, in: dir)
-                            installed.append(contentsOf: lines)
-                        }
-                        if let badgeData {
-                            try badgeData.write(to: dir.appendingPathComponent("Badge.json"), options: .atomic)
-                            badgesChanged = true
-                        }
-                    } catch {
-                        failures.append(error)
-                    }
-                case .failure(let error):
-                    failures.append(error)
+        let archiveData: Data
+        do {
+            archiveData = try await Self.fetchArchiveWithProgress(
+                archiveURL, estimatedBytes: estimatedCompressed, using: session
+            ) { [weak self] fraction in
+                Task { @MainActor in
+                    guard let self else { return }
+                    self.advanceProgress(to: Int(Double(totalRawBytes) * min(0.8, fraction * 0.8)))
                 }
-                settledBytes += item.weight
-                partialBytes[item.id] = nil
-                progress?.completedLines += 1
-                progress?.currentLine = item.line.localizedName
             }
-            progress?.completedBytes = settledBytes
-            // A badge-only patch never reaches `absorb`, so its plate would
-            // stay stale until the next launch.
-            if badgesChanged, installed.isEmpty {
-                BadgeStyles.invalidate()
-                NotificationCenter.default.post(name: StaticTrainData.didChangeNotification,
-                                                object: nil)
-            }
-            // Each batch shows up as soon as it lands, rather than at the end.
-            StaticTrainData.absorb(installed)
+        } catch {
+            if Self.isCancellation(error) { throw error }
+            return nil
         }
 
-        if let first = failures.first { throw first }
+        try Task.checkCancellation()
+
+        let dataPath = Catalog.dataPath
+        let extractTask = Task.detached(priority: .userInitiated) {
+            try Task.checkCancellation()
+            let files = try TarGzipArchive.extract(archiveData)
+            try Task.checkCancellation()
+            var matched: [(PendingLine, Data?, Data?)] = []
+            var remaining: [PendingLine] = []
+            matched.reserveCapacity(work.count)
+
+            for item in work {
+                if Task.isCancelled { throw CancellationError() }
+                let folder = item.line.folder
+                var lineData: Data?
+                var badgeData: Data?
+                if item.needsLine {
+                    guard let data = files["\(dataPath)Lines/\(folder)/Line.json"],
+                          Self.hash(data) == item.line.sha256 else {
+                        remaining.append(item)
+                        continue
+                    }
+                    lineData = data
+                }
+                if item.needsBadge {
+                    guard let data = files["\(dataPath)Lines/\(folder)/Badge.json"],
+                          Self.hash(data) == item.line.badgeSha256 else {
+                        remaining.append(item)
+                        continue
+                    }
+                    badgeData = data
+                }
+                matched.append((item, lineData, badgeData))
+            }
+            return (remaining, matched)
+        }
+
+        let extracted: ([PendingLine], [(PendingLine, Data?, Data?)])
+        do {
+            extracted = try await withTaskCancellationHandler {
+                try await extractTask.value
+            } onCancel: {
+                extractTask.cancel()
+            }
+        } catch {
+            if Self.isCancellation(error) { throw error }
+            return nil
+        }
+
+        let (remaining, matched) = extracted
+        guard !matched.isEmpty else { return nil }
+
+        let installBaseBytes = max(progress?.completedBytes ?? 0, Int(Double(totalRawBytes) * 0.8))
+        let installSpanBytes = max(totalRawBytes - installBaseBytes, 1)
+        var installed: [StaticTrainLine] = []
+        var badgesChanged = false
+        var failures: [Error] = []
+
+        await withTaskGroup(of: (PendingLine, InstallOutcome).self) { group in
+            var nextIndex = 0
+            let limit = min(Self.installParallelism, matched.count)
+            for _ in 0..<limit where !Task.isCancelled {
+                let (item, lineData, badgeData) = matched[nextIndex]
+                nextIndex += 1
+                group.addTask {
+                    Self.installPayload(item: item, lineData: lineData, badgeData: badgeData)
+                }
+            }
+            for await (item, outcome) in group {
+                installed.append(contentsOf: outcome.lines)
+                if outcome.badgeWrote { badgesChanged = true }
+                if let error = outcome.error { failures.append(error) }
+                settledBytes += item.weight
+                progress?.completedLines += 1
+                progress?.currentLine = item.line.localizedName
+                let frac = Double(settledBytes) / Double(totalRawBytes)
+                advanceProgress(to: installBaseBytes + Int(Double(installSpanBytes) * frac))
+
+                if !Task.isCancelled, nextIndex < matched.count {
+                    let (nextItem, lineData, badgeData) = matched[nextIndex]
+                    nextIndex += 1
+                    group.addTask {
+                        Self.installPayload(item: nextItem, lineData: lineData, badgeData: badgeData)
+                    }
+                }
+            }
+        }
+
+        if !installed.isEmpty {
+            StaticTrainData.absorb(installed)
+        } else if badgesChanged {
+            BadgeStyles.invalidate()
+            NotificationCenter.default.post(name: StaticTrainData.didChangeNotification, object: nil)
+        }
+
+        try Task.checkCancellation()
+        return (remaining, failures)
+    }
+
+    private func downloadIndividual(_ work: [PendingLine], base: URL) async throws -> [Error] {
+        var failures: [Error] = []
+        var installed: [StaticTrainLine] = []
+        var badgesChanged = false
+        let session = self.session
+        let dataPath = Catalog.dataPath
+        let totalRawBytes = max(progress?.totalBytes ?? work.reduce(0) { $0 + $1.weight }, 1)
+        let startBytes = progress?.completedBytes ?? 0
+        let remainingSpan = max(totalRawBytes - startBytes, 1)
+        let workWeight = max(work.reduce(0) { $0 + $1.weight }, 1)
+        var individualSettled = 0
+
+        await withTaskGroup(of: (PendingLine, InstallOutcome).self) { group in
+            var nextIndex = 0
+            let limit = min(Self.parallelism, work.count)
+            for _ in 0..<limit where !Task.isCancelled {
+                let item = work[nextIndex]
+                nextIndex += 1
+                group.addTask {
+                    await Self.downloadAndInstall(item, base: base, dataPath: dataPath, using: session)
+                }
+            }
+            for await (item, outcome) in group {
+                installed.append(contentsOf: outcome.lines)
+                if outcome.badgeWrote { badgesChanged = true }
+                if let error = outcome.error { failures.append(error) }
+                settledBytes += item.weight
+                individualSettled += item.weight
+                progress?.completedLines += 1
+                let frac = Double(individualSettled) / Double(workWeight)
+                advanceProgress(to: startBytes + Int(Double(remainingSpan) * frac))
+                progress?.currentLine = item.line.localizedName
+
+                if !Task.isCancelled, nextIndex < work.count {
+                    let nextItem = work[nextIndex]
+                    nextIndex += 1
+                    group.addTask {
+                        await Self.downloadAndInstall(nextItem, base: base, dataPath: dataPath, using: session)
+                    }
+                }
+            }
+        }
+
+        if !installed.isEmpty {
+            StaticTrainData.absorb(installed)
+        } else if badgesChanged {
+            BadgeStyles.invalidate()
+            NotificationCenter.default.post(name: StaticTrainData.didChangeNotification, object: nil)
+        }
+
+        try Task.checkCancellation()
+        return failures
     }
 
     /// Removes the unreadable copies so the next sync fetches them afresh.
@@ -583,50 +718,70 @@ public final class LineDataInstaller: ObservableObject {
         }
     }
 
-    fileprivate func report(_ fraction: Double, for item: PendingLine) {
-        guard progress != nil else { return }
-        partialBytes[item.id] = Int(Double(item.weight) * min(1, max(0, fraction)))
-        progress?.completedBytes = settledBytes + partialBytes.values.reduce(0, +)
+    private nonisolated static func isCancellation(_ error: Error) -> Bool {
+        Task.isCancelled || error is CancellationError || (error as? URLError)?.code == .cancelled
     }
 
-    /// Only the files whose hashes moved are fetched, and both are verified
-    /// before either is written.
-    private nonisolated static func download(
-        _ item: PendingLine, base: URL, using session: URLSession,
-        onProgress: @escaping @Sendable (Double) -> Void
-    ) async throws -> (PendingLine, Data?, Data?) {
-        let folder = item.line.folder
-        let root = Catalog.dataPath
-        var lineData: Data?
-        var badgeData: Data?
-        if item.needsLine {
-            let data = try await fetchWithProgress(
-                base.appendingPathComponent("\(root)Lines/\(folder)/Line.json"),
-                using: session, onProgress: onProgress)
-            guard hash(data) == item.line.sha256 else {
-                throw LineDataError.checksumMismatch("\(folder)/Line.json")
-            }
-            lineData = data
+    private nonisolated static func downloadAndInstall(
+        _ item: PendingLine, base: URL, dataPath: String, using session: URLSession
+    ) async -> (PendingLine, InstallOutcome) {
+        do {
+            let folder = item.line.folder
+            async let fetchedLine: Data? = {
+                guard item.needsLine else { return nil }
+                let data = try await fetch(
+                    base.appendingPathComponent("\(dataPath)Lines/\(folder)/Line.json"),
+                    using: session)
+                guard hash(data) == item.line.sha256 else {
+                    throw LineDataError.checksumMismatch("\(folder)/Line.json")
+                }
+                return data
+            }()
+            async let fetchedBadge: Data? = {
+                guard item.needsBadge else { return nil }
+                let data = try await fetch(
+                    base.appendingPathComponent("\(dataPath)Lines/\(folder)/Badge.json"),
+                    using: session)
+                guard hash(data) == item.line.badgeSha256 else {
+                    throw LineDataError.checksumMismatch("\(folder)/Badge.json")
+                }
+                return data
+            }()
+            let (lineData, badgeData) = try await (fetchedLine, fetchedBadge)
+            return installPayload(item: item, lineData: lineData, badgeData: badgeData)
+        } catch {
+            return (item, InstallOutcome(lines: [], badgeWrote: false, error: error))
         }
-        if item.needsBadge {
-            let data = try await fetch(
-                base.appendingPathComponent("\(root)Lines/\(folder)/Badge.json"), using: session)
-            guard hash(data) == item.line.badgeSha256 else {
-                throw LineDataError.checksumMismatch("\(folder)/Badge.json")
+    }
+
+    private nonisolated static func installPayload(
+        item: PendingLine, lineData: Data?, badgeData: Data?
+    ) -> (PendingLine, InstallOutcome) {
+        var installed: [StaticTrainLine] = []
+        var badgeWrote = false
+        do {
+            let dir = LineDataStore.installedDirectory(folder: item.line.folder)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            if let lineData {
+                installed = try LineStore.install(lineData, expectedID: item.line.id, in: dir)
             }
-            badgeData = data
+            if let badgeData {
+                try badgeData.write(to: dir.appendingPathComponent("Badge.json"), options: .atomic)
+                badgeWrote = true
+            }
+            return (item, InstallOutcome(lines: installed, badgeWrote: badgeWrote, error: nil))
+        } catch {
+            return (item, InstallOutcome(lines: installed, badgeWrote: badgeWrote, error: error))
         }
-        return (item, lineData, badgeData)
     }
 
     // MARK: - Helpers
 
-    /// Line.json is the bulk of a line, so its byte count is the progress.
-    private nonisolated static func fetchWithProgress(
-        _ url: URL, using session: URLSession,
+    private nonisolated static func fetchArchiveWithProgress(
+        _ url: URL, estimatedBytes: Int, using session: URLSession,
         onProgress: @escaping @Sendable (Double) -> Void
     ) async throws -> Data {
-        let delegate = DownloadProgressDelegate(onProgress: onProgress)
+        let delegate = DownloadProgressDelegate(estimatedBytes: estimatedBytes, onProgress: onProgress)
         let (fileURL, response) = try await session.download(from: url, delegate: delegate)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
             throw LineDataError.badResponse((response as? HTTPURLResponse)?.statusCode ?? 0)
@@ -648,25 +803,20 @@ public final class LineDataInstaller: ObservableObject {
     }
 }
 
-private extension Array {
-    func chunked(into size: Int) -> [[Element]] {
-        stride(from: 0, to: count, by: size).map { Array(self[$0..<Swift.min($0 + size, count)]) }
-    }
-}
-
-/// Reports byte progress for a single download.
 private final class DownloadProgressDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+    private let estimatedBytes: Int64
     private let onProgress: @Sendable (Double) -> Void
 
-    init(onProgress: @escaping @Sendable (Double) -> Void) {
+    init(estimatedBytes: Int, onProgress: @escaping @Sendable (Double) -> Void) {
+        self.estimatedBytes = Int64(max(estimatedBytes, 1))
         self.onProgress = onProgress
     }
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
                     didWriteData bytesWritten: Int64, totalBytesWritten: Int64,
                     totalBytesExpectedToWrite totalBytesExpected: Int64) {
-        guard totalBytesExpected > 0 else { return }
-        onProgress(Double(totalBytesWritten) / Double(totalBytesExpected))
+        let expected = totalBytesExpected > 0 ? totalBytesExpected : estimatedBytes
+        onProgress(min(1, max(0, Double(totalBytesWritten) / Double(expected))))
     }
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
