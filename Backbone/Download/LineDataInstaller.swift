@@ -494,7 +494,7 @@ public final class LineDataInstaller: ObservableObject {
             ) { [weak self] fraction in
                 Task { @MainActor in
                     guard let self else { return }
-                    self.advanceProgress(to: Int(Double(totalRawBytes) * min(0.8, fraction * 0.8)))
+                    self.advanceProgress(to: Int(Double(totalRawBytes) * min(0.3, fraction * 0.3)))
                 }
             }
         } catch {
@@ -554,7 +554,8 @@ public final class LineDataInstaller: ObservableObject {
         let (remaining, matched) = extracted
         guard !matched.isEmpty else { return nil }
 
-        let installBaseBytes = max(progress?.completedBytes ?? 0, Int(Double(totalRawBytes) * 0.8))
+        let installBaseBytes = max(progress?.completedBytes ?? 0, Int(Double(totalRawBytes) * 0.35))
+        advanceProgress(to: installBaseBytes)
         let installSpanBytes = max(totalRawBytes - installBaseBytes, 1)
         var installed: [StaticTrainLine] = []
         var badgesChanged = false
