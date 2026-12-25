@@ -19,6 +19,7 @@ enum TrainLCDStyle: String, CaseIterable, Identifiable {
     case galaxy
     case rinkai
     case rinkaiClassic
+    case rinkai71000
     case tsukubaExpress
     case tsukubaExpressFullWidth
     case tsukubaExpressClassic
@@ -45,7 +46,7 @@ enum TrainLCDStyle: String, CaseIterable, Identifiable {
     var pipFrameInterval: TimeInterval {
         switch self {
         case .ledMatrix, .shinkansen, .tube: return 1.0 / 15.0
-        case .joban, .jobanRenewed, .keihinTohoku, .keihinTohokuNumbered, .yamanote, .yamanoteClassic, .tokyoMetro, .rinkai, .rinkaiClassic, .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressClassic, .keisei, .keiseiWide, .hankyu, .mrt: return 0.5
+        case .joban, .jobanRenewed, .keihinTohoku, .keihinTohokuNumbered, .yamanote, .yamanoteClassic, .tokyoMetro, .rinkai, .rinkaiClassic, .rinkai71000, .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressClassic, .keisei, .keiseiWide, .hankyu, .mrt: return 0.5
         default: return 1.0
         }
     }
@@ -53,7 +54,7 @@ enum TrainLCDStyle: String, CaseIterable, Identifiable {
     /// The rest show their own fixed languages whatever the selection.
     var followsLanguageSelection: Bool {
         switch self {
-        case .joban, .jobanRenewed, .keihinTohoku, .keihinTohokuNumbered, .yamanote, .yamanoteClassic, .tokyoMetro, .rinkai, .rinkaiClassic, .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressClassic, .keisei, .keiseiWide, .hankyu, .mrt: return true
+        case .joban, .jobanRenewed, .keihinTohoku, .keihinTohokuNumbered, .yamanote, .yamanoteClassic, .tokyoMetro, .rinkai, .rinkaiClassic, .rinkai71000, .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressClassic, .keisei, .keiseiWide, .hankyu, .mrt: return true
         case .ledMatrix, .shinkansen: return true
         case .kivotos, .tube, .find, .neon, .galaxy: return false
         }
@@ -76,6 +77,7 @@ enum TrainLCDStyle: String, CaseIterable, Identifiable {
         case .find: return ("R160", "NY地下鉄・FIND")
         case .rinkai: return ("70-000形", "りんかい線")
         case .rinkaiClassic: return ("70-000形", "りんかい線・駅番号なし")
+        case .rinkai71000: return ("71-000形", "りんかい線")
         case .tsukubaExpress: return ("TX-3000系", "つくばエクスプレス")
         case .tsukubaExpressFullWidth: return ("TX-3000系", "つくばエクスプレス・全幅")
         case .tsukubaExpressClassic: return ("TX-2000系", "つくばエクスプレス")
@@ -115,7 +117,7 @@ enum TrainLCDStyleCategory: String, CaseIterable, Identifiable {
         switch self {
         case .standard:
             return [.joban, .jobanRenewed, .yamanote, .yamanoteClassic, .keihinTohoku, .keihinTohokuNumbered, .tokyoMetro,
-                    .rinkai, .rinkaiClassic, .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressClassic, .keisei, .keiseiWide, .hankyu, .find, .mrt]
+                    .rinkai, .rinkaiClassic, .rinkai71000, .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressClassic, .keisei, .keiseiWide, .hankyu, .find, .mrt]
         case .strips: return [.ledMatrix, .shinkansen, .tube]
         case .fictional: return [.kivotos, .neon, .galaxy]
         }
