@@ -1087,7 +1087,7 @@ struct LoopLCDView: View {
         case .shinkansen(let group):
             group.icon(size: 9)
         case .line(let line):
-            if numbered && line.id.hasPrefix("Railway:JR-East.") && !line.lineSymbol.isEmpty && line.lineSymbol != "JR" {
+            if !classicArc && line.id.hasPrefix("Railway:JR-East.") && line.hasLCDLineSymbol {
                 LineSymbolBadge(symbol: line.lineSymbol, color: line.color, dimension: 9,
                                 styleOverride: line.badgeStyleId, lineId: line.id)
             } else if loopStop && (line.id.hasPrefix("Railway:Keio.") || line.id.hasPrefix("Railway:Odakyu.")) {
@@ -1112,7 +1112,7 @@ struct LoopLCDView: View {
                 Color(hex: "#2666A7")
             }
             .frame(width: 9, height: 9)
-        } else if line.id.hasPrefix("Railway:JR-East.") {
+        } else if line.id.hasPrefix("Railway:JR-East.") || !line.hasLCDLineSymbol {
             Rectangle().fill(line.color).frame(width: 9, height: 9)
         } else if line.id.hasPrefix("Railway:Keio.") || line.id.hasPrefix("Railway:Odakyu.") {
             Image(systemName: "tram.fill").font(.system(size: 7)).foregroundStyle(.white)
