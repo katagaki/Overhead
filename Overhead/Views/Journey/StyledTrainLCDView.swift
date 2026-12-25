@@ -115,7 +115,7 @@ extension TrainLCDStyle {
         switch self {
         case .keihinTohoku, .keihinTohokuNumbered:
             return !journey.line.isCustom && journey.service.usesYokohamaFormation ? 8 : 10
-        case .joban, .jobanRenewed, .rinkai, .rinkaiClassic: return 10
+        case .joban, .jobanRenewed, .rinkai, .rinkaiClassic, .rinkai71000: return 10
         case .neon, .galaxy:
             // Use the line's formation when its guides agree. Otherwise simulate ten cars.
             if !journey.line.isCustom,
@@ -196,7 +196,7 @@ struct StyledTrainLCDView: View {
         switch style {
         case .neon, .galaxy: true
         case .tokyoMetro, .joban, .jobanRenewed, .yamanote, .yamanoteClassic, .keihinTohoku, .keihinTohokuNumbered,
-             .keisei, .keiseiWide, .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressClassic, .rinkai, .rinkaiClassic, .hankyu: true
+             .keisei, .keiseiWide, .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressClassic, .rinkai, .rinkaiClassic, .rinkai71000, .hankyu: true
         default: false
         }
     }
@@ -204,7 +204,7 @@ struct StyledTrainLCDView: View {
     private var followsScheduledCalls: Bool {
         switch style {
         case .neon, .galaxy: true
-        case .joban, .jobanRenewed, .keihinTohoku, .keihinTohokuNumbered, .yamanote, .yamanoteClassic, .rinkai, .rinkaiClassic, .shinkansen, .find, .mrt, .hankyu, .tube, .ledMatrix, .tokyoMetro, .keisei, .keiseiWide, .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressClassic: true
+        case .joban, .jobanRenewed, .keihinTohoku, .keihinTohokuNumbered, .yamanote, .yamanoteClassic, .rinkai, .rinkaiClassic, .rinkai71000, .shinkansen, .find, .mrt, .hankyu, .tube, .ledMatrix, .tokyoMetro, .keisei, .keiseiWide, .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressClassic: true
         default: false
         }
     }
@@ -322,6 +322,9 @@ struct StyledTrainLCDView: View {
         case .rinkai, .rinkaiClassic:
             RinkaiLCDView(journey: journey, state: passengerState, lineColor: lineColor,
                           orientation: orientation, classic: style == .rinkaiClassic)
+        case .rinkai71000:
+            Rinkai71000LCDView(journey: journey, state: passengerState, lineColor: lineColor,
+                               orientation: orientation)
         case .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressClassic:
             TsukubaExpressLCDView(journey: journey, state: passengerState, lineColor: lineColor,
                                   orientation: orientation, style: style)
