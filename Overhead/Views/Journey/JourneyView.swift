@@ -11,11 +11,13 @@ struct JourneyView: View {
     @AppStorage(JourneyMode.storageKey) private var journeyMode = JourneyMode.hybrid
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.lcdClockPaused) private var parentClockPaused
+    @Environment(\.openURL) private var openURL
 
     /// Carried with the presentation; `isPresented` would read a stale index.
     @State private var replanTarget: ReplanTarget?
     /// The tapped stop, held while the rider says what they want to do there.
     @State private var replanChoice: ReplanChoice?
+    @State private var showingLocationNotice = false
 
     @State private var lcdVisible = true
 
@@ -67,44 +69,15 @@ struct JourneyView: View {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical, showsIndicators: false) {
                         VStack(spacing: 0) {
-                            if !session.operatorReports.isEmpty {
-                                TimelineView(.periodic(from: .now, by: 15)) { clock in
-                                    ForEach(MetroServiceReport.active(session.operatorReports, at: clock.date), id: \.lineID) { report in
-                                        if let name = report.lineName, let status = report.disruption,
-                                           let page = StaticTrainData.delayCheckInfo(forLineId: report.lineID),
-                                           let url = URL(string: page.localizedStatusPageURL) {
-                                            let rule = Catalog.line(id: report.lineID).flatMap {
-                                                Catalog.operatorInfo(id: $0.operatorId)?.serviceRule(for: report.lineID)
-                                            }
-                                            let attribution = rule?.sourceName.map { " · " + $0 } ?? ""
-                                            let source = rule?.sourceName == nil ? nil : rule?.source(statusPage: page.statusPageURL, lineID: report.lineID)
-                                            Link(destination: source ?? url) {
-                                                Label(name.localized + " · " + status.localized + attribution,
-                                                      systemImage: "exclamationmark.triangle.fill")
-                                                    .font(.subheadline.bold())
-                                            }
-                                            .padding(.top, 12)
-                                        }
-                                    }
-                                }
-                            }
-                            if state.delayMinutes > 0 {
-                                journeyHeader(state: state)
-                                    .padding(.top, 12)
-                                    .padding(.bottom, 20)
-                            }
-
-                            if session.isUnderWay {
-                                locationNotice
-                                    .padding(.horizontal)
-                                    .padding(.top, 12)
-                            }
-
                             VerticalLCDLine(
                                 journey: journey,
                                 state: state,
                                 lineColor: lineColor,
                                 selectedCar: session.lcdCarNumber,
+                                operatorReports: session.operatorReports,
+                                delayCause: session.currentDelay?.cause,
+                                locationNotice: activeLocationNotice,
+                                onSelectLocationNotice: { showingLocationNotice = true },
                                 selectableIndices: Set(session.replanAnchors.map(\.stationIndex)),
                                 onSelectStation: { index in
                                     let stations = journey.journeyStations
@@ -197,6 +170,27 @@ struct JourneyView: View {
         } message: { _ in
             Text("Replan.Choice.Message")
         }
+        .alert(
+            activeLocationNotice?.title ?? "",
+            isPresented: $showingLocationNotice,
+            presenting: activeLocationNotice
+        ) { notice in
+            switch notice {
+            case .denied:
+                Button("Button.OpenSettings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        openURL(url)
+                    }
+                }
+            case .reduced:
+                Button("Journey.Location.Reduced.Button") {
+                    session.requestFullAccuracy()
+                }
+            }
+            Button(role: .cancel) {}
+        } message: { notice in
+            Text(notice.message)
+        }
         .sheet(item: $replanTarget) { target in
             ReplanSheet(
                 viewModel: viewModel,
@@ -207,89 +201,16 @@ struct JourneyView: View {
         }
     }
 
-    // MARK: - Header
-
-    @ViewBuilder
-    private func journeyHeader(state: TrainPositionState) -> some View {
-        VStack(spacing: 10) {
-            if state.delayMinutes > 0 {
-                HStack(spacing: 6) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 12))
-                    Text("Journey.Delay.Banner \(state.delayMinutes)")
-                        .font(.system(size: 14, weight: .bold))
-                    if let cause = session.currentDelay?.cause {
-                        Text("(\(cause))")
-                            .font(.system(size: 12))
-                    }
-                }
-                .foregroundColor(.white)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-                .background(Color.red.opacity(0.9))
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-                .padding(.horizontal, 24)
-            }
-        }
-    }
-
     // MARK: - Location Notice
 
-    @ViewBuilder
-    private var locationNotice: some View {
+    private var activeLocationNotice: VerticalLCDLine.LocationNotice? {
+        guard session.isUnderWay else { return nil }
         let usesGPS = journeyMode == .gps || journeyMode == .hybrid
         switch session.locationAccess {
-        case .denied:
-            noticeCard(
-                icon: "location.slash",
-                title: "Journey.Location.Denied.Title",
-                message: "Journey.Location.Denied.Message"
-            ) {
-                if let url = URL(string: UIApplication.openSettingsURLString) {
-                    Link("Button.OpenSettings", destination: url)
-                }
-            }
-        case .reduced where usesGPS:
-            noticeCard(
-                icon: "location.circle",
-                title: "Journey.Location.Reduced.Title",
-                message: "Journey.Location.Reduced.Message"
-            ) {
-                Button("Journey.Location.Reduced.Button") {
-                    session.requestFullAccuracy()
-                }
-            }
-        default:
-            EmptyView()
+        case .denied: return .denied
+        case .reduced where usesGPS: return .reduced
+        default: return nil
         }
-    }
-
-    private func noticeCard(
-        icon: String,
-        title: LocalizedStringKey,
-        message: LocalizedStringKey,
-        @ViewBuilder action: () -> some View
-    ) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: icon)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .frame(width: 22)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(.subheadline.weight(.semibold))
-                Text(message)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                action()
-                    .font(.footnote.weight(.semibold))
-                    .padding(.top, 2)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(14)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     // MARK: - Manual Station Flipper (schedule-less journeys)
