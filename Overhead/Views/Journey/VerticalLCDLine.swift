@@ -19,7 +19,36 @@ struct VerticalLCDLine: View {
     let journey: Journey
     let state: TrainPositionState
     let lineColor: Color
+    enum LocationNotice {
+        case denied, reduced
+
+        var icon: String {
+            switch self {
+            case .denied: return "location.slash"
+            case .reduced: return "location.circle"
+            }
+        }
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .denied: return "Journey.Location.Denied.Title"
+            case .reduced: return "Journey.Location.Reduced.Title"
+            }
+        }
+
+        var message: LocalizedStringKey {
+            switch self {
+            case .denied: return "Journey.Location.Denied.Message"
+            case .reduced: return "Journey.Location.Reduced.Message"
+            }
+        }
+    }
+
     var selectedCar: Int?
+    var operatorReports: [MetroServiceReport] = []
+    var delayCause: String? = nil
+    var locationNotice: LocationNotice? = nil
+    var onSelectLocationNotice: (() -> Void)? = nil
     /// Stops the rider can still act on; these rows become tappable.
     var selectableIndices: Set<Int> = []
     var onSelectStation: ((Int) -> Void)?
@@ -95,7 +124,7 @@ struct VerticalLCDLine: View {
         let isSelectable = selectableIndices.contains(index)
         let bottomSpan = target == nil ? markerHeight : stationSpacing
 
-        let row = HStack(alignment: .top, spacing: 0) {
+        let headerRow = HStack(alignment: .top, spacing: 0) {
             timeColumn(for: station, timetable: timetable, isPast: isPast, isCurrent: isCurrent,
                        preferArrival: isTransfer)
                 // Same height as the marker so the time centers on the dot.
@@ -109,26 +138,15 @@ struct VerticalLCDLine: View {
             )
             .frame(width: 40, height: markerHeight, alignment: .center)
 
-            VStack(alignment: .leading, spacing: 5) {
-                stationLabel(
-                    station: station,
-                    isPast: isPast,
-                    isCurrent: isCurrent,
-                    isTerminal: isTerminal,
-                    isTransfer: isTransfer,
-                    color: stationColor(station),
-                    platform: isFirst ? journey.boardingTrack(leg: 0) : nil
-                )
-                if isFirst { boardingAdvice(leg: 0).padding(.leading, 8) }
-                if !isFirst,
-                   let arrival = journey.platformArrival(at: station.id, leg: leg), arrival.side != nil {
-                    stationInfo {
-                        PlatformDirections(arrival: arrival, presentation: .arrival)
-                    }
-                    .padding(.leading, 8)
-                }
-            }
-            .padding(.bottom, isLast || bottomSpan == markerHeight ? 0 : 14)
+            stationLabel(
+                station: station,
+                isPast: isPast,
+                isCurrent: isCurrent,
+                isTerminal: isTerminal,
+                isTransfer: isTransfer,
+                color: stationColor(station),
+                platform: isFirst ? journey.boardingTrack(leg: 0) : nil
+            )
 
             Spacer()
 
@@ -139,6 +157,36 @@ struct VerticalLCDLine: View {
                     .frame(height: markerHeight)
             }
         }
+
+        VStack(alignment: .leading, spacing: 5) {
+            if isSelectable {
+                Button {
+                    onSelectStation?(index)
+                } label: {
+                    headerRow.contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Replan.Station.Hint")
+            } else {
+                headerRow
+            }
+
+            if isFirst {
+                VStack(alignment: .leading, spacing: 5) {
+                    inlineDelays(leg: 0)
+                    boardingAdvice(leg: 0)
+                }
+                .padding(.leading, timeColumnWidth + 48)
+            }
+            if !isFirst,
+               let arrival = journey.platformArrival(at: station.id, leg: leg), arrival.side != nil {
+                stationInfo {
+                    PlatformDirections(arrival: arrival, presentation: .arrival)
+                }
+                .padding(.leading, timeColumnWidth + 48)
+            }
+        }
+        .padding(.bottom, isLast || bottomSpan == markerHeight ? 0 : 14)
         .frame(minHeight: isLast ? 0 : bottomSpan, alignment: .top)
         .background(alignment: .topLeading) {
             if !isLast {
@@ -164,20 +212,7 @@ struct VerticalLCDLine: View {
                     .padding(.top, stationSpacing / 2)
             }
         }
-
-        if isSelectable {
-            Button {
-                onSelectStation?(index)
-            } label: {
-                row.contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint("Replan.Station.Hint")
-            .id("station_\(index)")
-        } else {
-            row
-                .id("station_\(index)")
-        }
+        .id("station_\(index)")
 
         // Boarding point after the transfer: own dot and departure time
         if let target {
@@ -457,6 +492,7 @@ struct VerticalLCDLine: View {
                     platformBadge(transferTrack(from: station, boarding: target.station, next: next), color: target.line.color)
                 }
                 if let index = journey.transferStationIds.firstIndex(of: station.id) {
+                    inlineDelays(leg: index + 1)
                     boardingAdvice(leg: index + 1)
                 }
             }
@@ -568,6 +604,78 @@ struct VerticalLCDLine: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
             .background(.bar, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    private func disruptionTint(for status: LocalizedText) -> Color {
+        if status.ja.contains("見合わせ") || status.ja.contains("運休") {
+            return .red
+        }
+        return .orange
+    }
+
+    @ViewBuilder
+    private func inlineDelays(leg: Int) -> some View {
+        if leg == journey.displayLegIndex(at: state) {
+            if !operatorReports.isEmpty {
+                TimelineView(.periodic(from: .now, by: 15)) { clock in
+                    let active = MetroServiceReport.active(operatorReports, at: clock.date)
+                    ForEach(active, id: \.lineID) { report in
+                        inlineServiceAlert(report)
+                    }
+                }
+            }
+            if state.delayMinutes > 0 {
+                InlineStatusBadge(icon: "clock.badge.exclamationmark.fill", tint: .orange) {
+                    Text("Journey.Delay.Banner \(state.delayMinutes)")
+                        .font(.caption.weight(.semibold))
+                    if let delayCause, !delayCause.isEmpty {
+                        Text("· " + delayCause)
+                            .font(.caption)
+                            .opacity(0.85)
+                    }
+                }
+            }
+            if let locationNotice {
+                Button {
+                    onSelectLocationNotice?()
+                } label: {
+                    InlineStatusBadge(icon: locationNotice.icon, tint: .orange, trailingIcon: "chevron.right") {
+                        Text(locationNotice.title)
+                            .font(.caption.weight(.semibold))
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func inlineServiceAlert(_ report: MetroServiceReport) -> some View {
+        if let status = report.disruption,
+           let page = StaticTrainData.delayCheckInfo(forLineId: report.lineID),
+           let url = URL(string: page.localizedStatusPageURL) {
+            let rule = Catalog.line(id: report.lineID).flatMap {
+                Catalog.operatorInfo(id: $0.operatorId)?.serviceRule(for: report.lineID)
+            }
+            let source = rule?.sourceName == nil ? nil : rule?.source(statusPage: page.statusPageURL, lineID: report.lineID)
+            let tint = disruptionTint(for: status)
+            Link(destination: source ?? url) {
+                InlineStatusBadge(
+                    icon: "exclamationmark.triangle.fill",
+                    tint: tint,
+                    trailingIcon: "arrow.up.right"
+                ) {
+                    Text(status.localized)
+                        .font(.caption.weight(.semibold))
+                    if let sourceName = rule?.sourceName {
+                        Text("· " + sourceName)
+                            .font(.caption2)
+                            .opacity(0.85)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+        }
     }
 
     @ViewBuilder
