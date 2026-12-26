@@ -17,7 +17,7 @@ BUILD*/
 
 // Plots every station in a folder of line JSONs on a MapKit map.
 //
-//   ./Assets/StationMap.swift              # defaults to Backbone/StaticData/Lines
+//   ./Assets/StationMap.swift              # defaults to ../Data/Lines, beside this repo
 //   ./Assets/StationMap.swift <lines-dir>
 //
 // Pick another folder with the フォルダ button (remembered across launches).
@@ -30,10 +30,14 @@ import SwiftUI
 
 // MARK: - Data
 
+struct NameJSON: Decodable {
+    let ja: String
+    let en: String?
+}
+
 struct StationJSON: Decodable {
     let id: String
-    let name: String
-    let nameEn: String
+    let name: NameJSON
     let stationCode: String
     let latitude: Double?
     let longitude: Double?
@@ -41,16 +45,13 @@ struct StationJSON: Decodable {
 
 struct LineJSON: Decodable {
     let id: String
-    let nameJa: String
-    let nameEn: String
+    let name: NameJSON
     let colorHex: String
-    let operatorId: String
     let stations: [StationJSON]
 }
 
 struct Stop: Identifiable {
     let id: String          // line id + station id, unique per row
-    let stationID: String
     let name: String
     let nameEn: String
     let code: String
@@ -58,7 +59,6 @@ struct Stop: Identifiable {
     let lineID: String
     let lineName: String
     let color: NSColor
-    let file: String
     var previous: CLLocationCoordinate2D?
 
     var movedMeters: Double? {
@@ -72,7 +72,6 @@ struct Stop: Identifiable {
 struct LineGroup: Identifiable {
     let id: String
     let nameJa: String
-    let nameEn: String
     let color: NSColor
     let file: String
     let count: Int
@@ -134,7 +133,9 @@ func gitContext(for dir: URL) -> (root: URL, prefix: String)? {
 func loadStops(linesDir: URL) -> ([Stop], [LineGroup]) {
     let fm = FileManager.default
     let files = ((try? fm.contentsOfDirectory(atPath: linesDir.path)) ?? [])
-        .filter { $0.hasSuffix(".json") }.sorted()
+        .map { $0.hasSuffix(".json") ? $0 : "\($0)/Line.json" }
+        .filter { fm.fileExists(atPath: linesDir.appendingPathComponent($0).path) }
+        .sorted()
 
     var stops: [Stop] = []
     var groups: [LineGroup] = []
@@ -175,13 +176,13 @@ func loadStops(linesDir: URL) -> ([Stop], [LineGroup]) {
                    abs(p.latitude - la) < 1e-9, abs(p.longitude - lo) < 1e-9 {
                     prev = nil   // unchanged
                 }
-                stops.append(Stop(id: l.id + "|" + s.id, stationID: s.id, name: s.name,
-                                  nameEn: s.nameEn, code: s.stationCode, coord: now,
-                                  lineID: l.id, lineName: l.nameJa, color: c,
-                                  file: file, previous: prev))
+                stops.append(Stop(id: l.id + "|" + s.id, name: s.name.ja,
+                                  nameEn: s.name.en ?? "", code: s.stationCode, coord: now,
+                                  lineID: l.id, lineName: l.name.ja, color: c,
+                                  previous: prev))
                 n += 1
             }
-            groups.append(LineGroup(id: l.id, nameJa: l.nameJa, nameEn: l.nameEn,
+            groups.append(LineGroup(id: l.id, nameJa: l.name.ja,
                                     color: c, file: file, count: n))
         }
     }
@@ -397,7 +398,7 @@ struct ContentView: View {
 
                 List {
                     ForEach(byFile, id: \.0) { file, ls in
-                        Section(file.replacingOccurrences(of: ".json", with: "")) {
+                        Section(file.replacingOccurrences(of: "/Line.json", with: "").replacingOccurrences(of: ".json", with: "")) {
                             ForEach(ls) { g in
                                 Toggle(isOn: Binding(
                                     get: { enabled.contains(g.id) },
@@ -438,7 +439,7 @@ let repoRoot = URL(fileURLWithPath: ProcessInfo.processInfo.environment["STATION
 let positional = args.filter { !$0.hasPrefix("--") }
 let linesDir: URL = positional.first.map { URL(fileURLWithPath: $0) }
     ?? rememberedLinesDir()
-    ?? repoRoot.appendingPathComponent("Backbone/StaticData/Lines")
+    ?? repoRoot.deletingLastPathComponent().appendingPathComponent("Data/Lines")
 
 let (stops, groups) = loadStops(linesDir: linesDir)
 print("loaded \(stops.count) stations across \(groups.count) lines from \(linesDir.path)")
