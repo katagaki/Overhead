@@ -57,18 +57,7 @@ public struct TrainLine: Identifiable, Codable, Hashable {
     }
 
     public var localizedName: String {
-        let lang = Locale.current.language.languageCode?.identifier ?? "ja"
-        switch lang {
-        case "en": return nameEn.isEmpty ? name : nameEn
-        case "ko": return nameKo.isEmpty ? name : nameKo
-        case "zh":
-            let script = Locale.current.language.script?.identifier ?? ""
-            if script == "Hant" {
-                return nameZhHant.isEmpty ? name : nameZhHant
-            }
-            return nameZhHans.isEmpty ? name : nameZhHans
-        default: return name
-        }
+        LocalizedText(ja: name, en: nameEn, ko: nameKo, zhHans: nameZhHans, zhHant: nameZhHant).localized
     }
 }
 

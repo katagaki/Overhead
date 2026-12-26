@@ -189,7 +189,6 @@ public enum Catalog {
 
     private struct Index {
         let byId: [String: CatalogLine]
-        let byFolder: [String: CatalogLine]
         let stationsByLine: [String: [CatalogStation]]
     }
 
@@ -202,7 +201,6 @@ public enum Catalog {
         let catalog = current
         let built = Index(
             byId: Dictionary(catalog.lines.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }),
-            byFolder: Dictionary(catalog.lines.map { ($0.folder, $0) }, uniquingKeysWith: { a, _ in a }),
             stationsByLine: Dictionary(grouping: catalog.stations, by: \.lineId)
         )
         cachedIndex = built
@@ -214,17 +212,8 @@ public enum Catalog {
     public static var dataPath: String { current.dataPath ?? "" }
 
     public static func line(id: String) -> CatalogLine? { index.byId[id] }
-    public static func line(folder: String) -> CatalogLine? { index.byFolder[folder] }
     public static func stations(ofLine id: String) -> [CatalogStation] {
         (index.stationsByLine[id] ?? []).sorted { $0.index < $1.index }
-    }
-
-    public static var operators: [String] {
-        Array(Set(current.lines.map(\.operatorId))).sorted()
-    }
-
-    public static func lines(ofOperator operatorId: String) -> [CatalogLine] {
-        current.lines.filter { $0.operatorId == operatorId }.sorted { $0.id < $1.id }
     }
 
     // MARK: Operators

@@ -58,11 +58,6 @@ public enum LineDataStore {
             atPath: installedURL(folder: folder, file: "Line.json").path)
     }
 
-    /// Folders the app can actually read right now, downloaded or bundled.
-    public static var availableFolders: Set<String> {
-        Set(Catalog.current.lines.map(\.folder).filter(isPresent))
-    }
-
     // MARK: Catalog and styles
 
     static func catalogData() -> Data? {

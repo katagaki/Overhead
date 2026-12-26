@@ -77,7 +77,6 @@ extension TrainLCDLanguage {
         }
     }
 
-    /// 号車
     var carLabel: String {
         switch self {
         case .ja: return "号車"
@@ -87,7 +86,6 @@ extension TrainLCDLanguage {
         }
     }
 
-    /// 現在時刻
     var clockLabel: String {
         switch self {
         case .ja: return "現在時刻"
@@ -107,7 +105,6 @@ extension TrainLCDLanguage {
         }
     }
 
-    /// のりかえ
     var transferLabel: String {
         switch self {
         case .ja: return "のりかえ"
@@ -117,7 +114,6 @@ extension TrainLCDLanguage {
         }
     }
 
-    /// 〜方面
     func directionLabel(_ name: String) -> String {
         switch self {
         case .ja: return "\(name)方面"
@@ -137,7 +133,6 @@ extension TrainLCDLanguage {
         }
     }
 
-    /// 〜行き
     func destinationLabel(_ name: String) -> String {
         switch self {
         case .ja: return "\(name)行"
@@ -233,13 +228,6 @@ enum LCDLanguageRotation {
     static func tickerLanguages(raw: String) -> [TrainLCDLanguage] {
         let supported = selected(raw: raw).filter { $0 == .ja || $0 == .en }
         return supported.isEmpty ? [.ja] : supported
-    }
-
-    static func store(_ languages: [TrainLCDLanguage],
-                      in defaults: UserDefaults = .standard) {
-        let ordered = TrainLCDLanguage.allCases.filter { languages.contains($0) }
-        guard !ordered.isEmpty else { return }
-        defaults.set(ordered.map(\.rawValue).joined(separator: ","), forKey: storageKey)
     }
 
     /// Reduce Motion holds each language twice as long.

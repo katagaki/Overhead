@@ -225,6 +225,11 @@ public final class LineDataInstaller: ObservableObject {
         }
         if !needsAppUpdate { pin(toLegacy: false) }
 
+        try await adopt(catalog, data: data, response: http)
+        return true
+    }
+
+    private func adopt(_ catalog: LineCatalog, data: Data, response: HTTPURLResponse) async throws {
         try FileManager.default.createDirectory(at: LineDataStore.installedRoot,
                                                 withIntermediateDirectories: true)
         try data.write(to: LineDataStore.installedRoot.appendingPathComponent("catalog.json"),
@@ -233,8 +238,7 @@ public final class LineDataInstaller: ObservableObject {
         Catalog.reload()
         StaticTrainData.invalidate()
         await recomputePending()
-        startCatalogAssetsRefresh(catalog: catalog, response: http, base: Self.baseURL)
-        return true
+        startCatalogAssetsRefresh(catalog: catalog, response: response, base: Self.baseURL)
     }
 
     /// Fetches the catalog frozen for this build's schema. False when the
@@ -248,15 +252,7 @@ public final class LineDataInstaller: ObservableObject {
               Catalog.supportedSchemaVersions.contains(catalog.schemaVersion)
         else { return false }
 
-        try FileManager.default.createDirectory(at: LineDataStore.installedRoot,
-                                                withIntermediateDirectories: true)
-        try data.write(to: LineDataStore.installedRoot.appendingPathComponent("catalog.json"),
-                       options: .atomic)
-        clearValidator()
-        Catalog.reload()
-        StaticTrainData.invalidate()
-        await recomputePending()
-        startCatalogAssetsRefresh(catalog: catalog, response: http, base: Self.baseURL)
+        try await adopt(catalog, data: data, response: http)
         return true
     }
 
@@ -266,8 +262,7 @@ public final class LineDataInstaller: ObservableObject {
         needsAppUpdate = pinned
         defaults.set(pinned, forKey: pinnedKey)
         defaults.set(pinned ? Catalog.supportedSchemaVersions.upperBound : 0, forKey: pinnedSchemaKey)
-        defaults.removeObject(forKey: etagKey)
-        defaults.removeObject(forKey: modifiedKey)
+        clearValidator()
     }
 
     /// Only claim to hold a copy if one is actually on disk: otherwise a 304
@@ -294,14 +289,6 @@ public final class LineDataInstaller: ObservableObject {
     private func clearValidator() {
         defaults.removeObject(forKey: etagKey)
         defaults.removeObject(forKey: modifiedKey)
-    }
-
-    private func storeValidator(from http: HTTPURLResponse) {
-        if let etag = http.value(forHTTPHeaderField: "Etag") {
-            defaults.set(etag, forKey: etagKey)
-        } else if let modified = http.value(forHTTPHeaderField: "Last-Modified") {
-            defaults.set(modified, forKey: modifiedKey)
-        }
     }
 
     private func startCatalogAssetsRefresh(catalog: LineCatalog, response: HTTPURLResponse, base: URL) {
@@ -639,15 +626,19 @@ public final class LineDataInstaller: ObservableObject {
             }
         }
 
+        publish(installed, badgesChanged: badgesChanged)
+
+        try Task.checkCancellation()
+        return (remaining, failures)
+    }
+
+    private func publish(_ installed: [StaticTrainLine], badgesChanged: Bool) {
         if !installed.isEmpty {
             StaticTrainData.absorb(installed)
         } else if badgesChanged {
             BadgeStyles.invalidate()
             NotificationCenter.default.post(name: StaticTrainData.didChangeNotification, object: nil)
         }
-
-        try Task.checkCancellation()
-        return (remaining, failures)
     }
 
     private func downloadIndividual(_ work: [PendingLine], base: URL) async throws -> [Error] {
@@ -693,12 +684,7 @@ public final class LineDataInstaller: ObservableObject {
             }
         }
 
-        if !installed.isEmpty {
-            StaticTrainData.absorb(installed)
-        } else if badgesChanged {
-            BadgeStyles.invalidate()
-            NotificationCenter.default.post(name: StaticTrainData.didChangeNotification, object: nil)
-        }
+        publish(installed, badgesChanged: badgesChanged)
 
         try Task.checkCancellation()
         return failures
@@ -725,8 +711,7 @@ public final class LineDataInstaller: ObservableObject {
         assetsTask?.cancel()
         assetsTask = nil
         try? FileManager.default.removeItem(at: LineDataStore.installedRoot)
-        defaults.removeObject(forKey: etagKey)
-        defaults.removeObject(forKey: modifiedKey)
+        clearValidator()
         defaults.removeObject(forKey: checkedKey)
         defaults.removeObject(forKey: installedVersionKey)
         lastChecked = nil

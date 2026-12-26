@@ -159,19 +159,7 @@ struct FavoritesSection: View {
             Task { await FavoriteDeparture.start(place, resolved: resolved, viewModel: viewModel) }
         } label: {
             VStack(alignment: .leading, spacing: 5) {
-                HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    Image(systemName: place.kind.iconName)
-                        .scaledFont(size: 11, weight: .semibold)
-                        .foregroundStyle(.white)
-                        .frame(width: kindIconSize, height: kindIconSize)
-                        .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 7))
-                    Text(displayName(of: place))
-                        .scaledFont(size: 17, weight: .bold)
-                        .foregroundColor(.primary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                    Spacer(minLength: 0)
-                }
+                cardHeader(place, tint: .accentColor)
 
                 routeLine(resolved)
 
@@ -193,6 +181,22 @@ struct FavoritesSection: View {
         .contextMenu {
             editButton(for: place)
             deleteButton(for: place)
+        }
+    }
+
+    private func cardHeader(_ place: SavedPlace, tint: Color) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+            Image(systemName: place.kind.iconName)
+                .scaledFont(size: 11, weight: .semibold)
+                .foregroundStyle(.white)
+                .frame(width: kindIconSize, height: kindIconSize)
+                .background(tint, in: RoundedRectangle(cornerRadius: 7))
+            Text(displayName(of: place))
+                .scaledFont(size: 17, weight: .bold)
+                .foregroundColor(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Spacer(minLength: 0)
         }
     }
 
@@ -301,19 +305,7 @@ struct FavoritesSection: View {
             }
         } label: {
             VStack(alignment: .leading, spacing: 5) {
-                HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    Image(systemName: place.kind.iconName)
-                        .scaledFont(size: 11, weight: .semibold)
-                        .foregroundStyle(.white)
-                        .frame(width: kindIconSize, height: kindIconSize)
-                        .background(Color(.systemGray3), in: RoundedRectangle(cornerRadius: 7))
-                    Text(displayName(of: place))
-                        .scaledFont(size: 17, weight: .bold)
-                        .foregroundColor(.primary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                    Spacer(minLength: 0)
-                }
+                cardHeader(place, tint: Color(.systemGray3))
                 HStack(spacing: 5) {
                     ForEach(missing.prefix(3)) { line in
                         LineSymbolBadge(symbol: line.symbol, color: Color(hex: line.colorHex),
@@ -356,18 +348,7 @@ struct FavoritesSection: View {
 
     private func brokenPlaceCard(place: SavedPlace) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            HStack(alignment: .firstTextBaseline, spacing: 7) {
-                Image(systemName: place.kind.iconName)
-                    .scaledFont(size: 11, weight: .semibold)
-                    .foregroundStyle(.white)
-                    .frame(width: kindIconSize, height: kindIconSize)
-                    .background(Color(.systemGray3), in: RoundedRectangle(cornerRadius: 7))
-                Text(displayName(of: place))
-                    .scaledFont(size: 17, weight: .bold)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Spacer(minLength: 0)
-            }
+            cardHeader(place, tint: Color(.systemGray3))
             Text("Place.Unresolvable")
                 .scaledFont(size: 13)
                 .foregroundStyle(.secondary)

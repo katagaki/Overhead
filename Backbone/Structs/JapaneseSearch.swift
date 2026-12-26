@@ -125,10 +125,6 @@ public enum JapaneseSearch {
                 index = text.index(after: index)
                 continue
             }
-            if character == "ー" || character == "〜" {
-                index = text.index(after: index)
-                continue
-            }
 
             let next = text.index(after: index)
             if next < text.endIndex {
@@ -193,7 +189,6 @@ public enum JapaneseSearch {
 
     private static let monographs: [Character: String] = [
         "あ": "a", "い": "i", "う": "u", "え": "e", "お": "o",
-        "ぁ": "a", "ぃ": "i", "ぅ": "u", "ぇ": "e", "ぉ": "o",
         "か": "ka", "き": "ki", "く": "ku", "け": "ke", "こ": "ko", "ゕ": "ka", "ゖ": "ke",
         "が": "ga", "ぎ": "gi", "ぐ": "gu", "げ": "ge", "ご": "go",
         "さ": "sa", "し": "si", "す": "su", "せ": "se", "そ": "so",

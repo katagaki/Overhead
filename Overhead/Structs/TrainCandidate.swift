@@ -81,6 +81,5 @@ nonisolated struct TrainCandidate: Identifiable {
     }
 
     var leaveDate: Date { serviceDay.date(atRailSeconds: leaveSeconds) }
-    var departureDate: Date { serviceDay.date(atRailSeconds: departureSeconds) }
     var arrivalDate: Date { serviceDay.date(atRailSeconds: arrivalSeconds) }
 }

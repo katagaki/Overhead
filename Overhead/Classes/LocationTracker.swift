@@ -217,26 +217,8 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         }
     }
 
-    func updateDelay(_ delay: DelayInfo?) {
-        self.delay = delay
-        // Immediately recompute — delay changes affect both modes
-        recalculate()
-    }
-
-    // Called from the Live Activity refresh button
-    func forceRefresh() {
-        tickTimetable()
-    }
-
     // MARK: - Timetable Tick
 
-    /// Schedules the next timetable tick adaptively:
-    /// - Background without PiP: wakes at the next station transition (10–60s)
-    ///   since the Live Activity progress bar is timer-driven.
-    /// - Active GPS in foreground: wakes only when GPS would go stale, avoiding
-    ///   redundant timetable recomputations while GPS drives.
-    /// - Foreground timetable / PiP: wakes every 15s (or sooner for an imminent
-    ///   station transition).
     private func scheduleNextTimetableTick() {
         timetableTimer?.invalidate()
         timetableTimer = nil
@@ -739,7 +721,6 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
 
         let eta = estimateArrival(
             journey: journey,
-            currentProgress: snapResult.progress,
             delay: delay
         )
 
@@ -781,11 +762,6 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
 
     private func snapToLine(location: CLLocationCoordinate2D) -> SnapResult {
         let coords = stationCoordinates
-        guard coords.count >= 2 else {
-            return SnapResult(progress: 0, segmentFrom: 0, segmentTo: 0,
-                              segmentProgress: 0, distance: .infinity)
-        }
-
         var bestDistance = Double.infinity
         var bestSegment = 0
         var bestT: Double = 0
@@ -883,7 +859,6 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
 
     private func estimateArrival(
         journey: Journey,
-        currentProgress: Double,
         delay: DelayInfo?
     ) -> Date {
         let timetable = journey.journeyTimetable
@@ -892,13 +867,6 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         if let lastEntry = timetable.last,
            let arrSec = lastEntry.arrivalSeconds() ?? lastEntry.departureSeconds() {
             return journey.railDate(arrSec + delaySeconds)
-        }
-
-        if let firstDep = timetable.first?.departureSeconds(),
-           let lastArr = timetable.last?.arrivalSeconds() {
-            let totalDuration = Double(lastArr - firstDep)
-            let remaining = totalDuration * (1.0 - currentProgress)
-            return RailClock.now.addingTimeInterval(remaining + Double(delaySeconds))
         }
 
         return RailClock.now.addingTimeInterval(600)
@@ -964,12 +932,6 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         }
     }
 
-    /// Adaptive CoreLocation power profile:
-    /// - Timetable mode: coarse 3km keep-alive only.
-    /// - Background without PiP: 100m/150m station-grade (or 3km keep-alive when underground/stale).
-    /// - Pre-departure (>2 min before train leaves) or underground/GPS-degraded: 100m probe
-    ///   so GNSS doesn't burn power hunting satellites in tunnels or while waiting.
-    /// - Active surface GPS: 10m accuracy with 40m filter near stations, 100m mid-segment.
     private func applyAccuracyProfile() {
         let targetAccuracy: CLLocationAccuracy
         let targetFilter: CLLocationDistance

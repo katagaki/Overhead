@@ -2,22 +2,16 @@ import SwiftUI
 
 // MARK: - Section Header
 
-/// Title, optional collapse chevron, and a trailing `SectionAction` or
-/// `SectionStatus`. Fixed height so headers align whatever the slot holds.
+/// Title, optional collapse chevron, and a trailing `SectionAction`.
+/// Fixed height so headers align whatever the slot holds.
 struct SectionHeader<Trailing: View>: View {
-    let title: Title
+    let title: LocalizedStringKey
     var collapsed: Bool?
     var onTitleTap: (() -> Void)?
     @ViewBuilder var trailing: Trailing
 
     /// Grows with the body text the header is set in, so tall text isn't clipped.
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = 24
-
-    /// Operator names arrive already localized, so they bypass the key lookup.
-    enum Title {
-        case key(LocalizedStringKey)
-        case verbatim(String)
-    }
 
     var body: some View {
         let row = HStack(spacing: 8) {
@@ -40,14 +34,9 @@ struct SectionHeader<Trailing: View>: View {
     @ViewBuilder
     private var titleView: some View {
         let label = HStack(spacing: 4) {
-            Group {
-                switch title {
-                case .key(let key): Text(key)
-                case .verbatim(let string): Text(string)
-                }
-            }
-            .font(.body.weight(.semibold))
-            .foregroundColor(.secondary)
+            Text(title)
+                .font(.body.weight(.semibold))
+                .foregroundColor(.secondary)
             if let collapsed {
                 Image(systemName: "chevron.down")
                     .font(.caption.weight(.semibold))
@@ -66,32 +55,13 @@ struct SectionHeader<Trailing: View>: View {
     }
 }
 
-extension SectionHeader {
-    init(
-        title: LocalizedStringKey,
-        collapsed: Bool? = nil,
-        onTitleTap: (() -> Void)? = nil,
-        @ViewBuilder trailing: () -> Trailing
-    ) {
-        self.init(title: .key(title), collapsed: collapsed, onTitleTap: onTitleTap, trailing: trailing)
-    }
-}
-
 extension SectionHeader where Trailing == EmptyView {
     init(
         title: LocalizedStringKey,
         collapsed: Bool? = nil,
         onTitleTap: (() -> Void)? = nil
     ) {
-        self.init(title: .key(title), collapsed: collapsed, onTitleTap: onTitleTap) { EmptyView() }
-    }
-
-    init(
-        verbatim title: String,
-        collapsed: Bool? = nil,
-        onTitleTap: (() -> Void)? = nil
-    ) {
-        self.init(title: .verbatim(title), collapsed: collapsed, onTitleTap: onTitleTap) { EmptyView() }
+        self.init(title: title, collapsed: collapsed, onTitleTap: onTitleTap) { EmptyView() }
     }
 }
 
@@ -117,16 +87,5 @@ struct SectionAction: View {
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
-    }
-}
-
-/// State a section reports but can't act on: never tinted, never tappable.
-struct SectionStatus: View {
-    let text: LocalizedStringKey
-
-    var body: some View {
-        Text(text)
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
     }
 }

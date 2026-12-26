@@ -181,7 +181,6 @@ struct NearbyStationsSection: View {
     }
 
     private var loadingCard: some View {
-        // The header's 測位中… gives way to the label here, so it isn't doubled.
         VStack(spacing: 12) {
             ProgressView()
             Text("Nearby.Locating")

@@ -1012,15 +1012,10 @@ nonisolated extension StationBoardSnapshot {
     }
 
     private static var tozaiDeps: [BoardDeparture] {
-        let now = BoardSnapshotStore.railNowMinutes()
-        func t(_ offset: Int) -> String {
-            let m = now + offset
-            return "\(m / 60):" + String(format: "%02d", m % 60)
-        }
-        return [
-            BoardDeparture(time: t(3), typeName: "快速", tier: .rapid, destName: "西船橋", destCode: "T23", isOrigin: true),
-            BoardDeparture(time: t(9), typeName: "各停", tier: .local, destName: "東陽町", destCode: "T14", isOrigin: true),
-            BoardDeparture(time: t(16), typeName: "快速", tier: .rapid, destName: "西船橋", destCode: "T23", isOrigin: true),
+        [
+            BoardDeparture(time: sampleTime(3), typeName: "快速", tier: .rapid, destName: "西船橋", destCode: "T23", isOrigin: true),
+            BoardDeparture(time: sampleTime(9), typeName: "各停", tier: .local, destName: "東陽町", destCode: "T14", isOrigin: true),
+            BoardDeparture(time: sampleTime(16), typeName: "快速", tier: .rapid, destName: "西船橋", destCode: "T23", isOrigin: true),
         ]
     }
 }

@@ -12,7 +12,7 @@ struct OverheadApp: App {
     @State private var branchField = ""
 
     init() {
-        let viewModel = JourneyViewModel(previewMode: false)
+        let viewModel = JourneyViewModel()
         _viewModel = StateObject(wrappedValue: viewModel)
         // Siri can run intents without a scene, so the journeys must exist from launch.
         AppDependencyManager.shared.add(dependency: viewModel)

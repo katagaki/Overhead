@@ -38,7 +38,7 @@ struct CustomTimetableEditorView: View {
                     railTimeRow(label: "CustomLine.FirstDeparture", value: patternBinding(\.firstDeparture))
                     railTimeRow(label: "CustomLine.LastDeparture", value: patternBinding(\.lastDeparture))
 
-                    Stepper(value: headwayBinding, in: 1...60) {
+                    Stepper(value: patternBinding(\.headwayMinutes), in: 1...60) {
                         LabeledContent {
                             Text("CustomLine.Minutes \(pattern.headwayMinutes)")
                         } label: {
@@ -62,24 +62,13 @@ struct CustomTimetableEditorView: View {
         line.timetable?.pattern(for: calendar) ?? CustomServicePattern()
     }
 
-    private func patternBinding(_ keyPath: WritableKeyPath<CustomServicePattern, String>) -> Binding<String> {
+    private func patternBinding<Value>(_ keyPath: WritableKeyPath<CustomServicePattern, Value>) -> Binding<Value> {
         Binding(
             get: { pattern[keyPath: keyPath] },
             set: { newValue in
                 guard line.timetable != nil else { return }
                 if calendar == .weekday { line.timetable!.weekday[keyPath: keyPath] = newValue }
                 else { line.timetable!.saturdayHoliday[keyPath: keyPath] = newValue }
-            }
-        )
-    }
-
-    private var headwayBinding: Binding<Int> {
-        Binding(
-            get: { pattern.headwayMinutes },
-            set: { newValue in
-                guard line.timetable != nil else { return }
-                if calendar == .weekday { line.timetable!.weekday.headwayMinutes = newValue }
-                else { line.timetable!.saturdayHoliday.headwayMinutes = newValue }
             }
         )
     }

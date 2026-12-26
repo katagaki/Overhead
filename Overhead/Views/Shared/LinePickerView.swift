@@ -107,17 +107,6 @@ struct StationPickerView: View {
         }
     }
 
-    private func connectingLine(for through: ThroughService) -> TrainLine? {
-        guard let id = through.connectingLineId else { return nil }
-        return StaticTrainData.line(withId: id)?.trainLine
-    }
-
-    private func junctionName(for through: ThroughService) -> String {
-        line.stations.first(where: { $0.id == through.junctionStationId })?.localizedName
-            ?? through.junctionStationId.components(separatedBy: ".").last
-            ?? through.junctionStationId
-    }
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
@@ -328,7 +317,7 @@ struct StationPickerView: View {
 
     @ViewBuilder
     private func throughBranchRow(through: ThroughService, isLast: Bool) -> some View {
-        if let connecting = connectingLine(for: through) {
+        if let connecting = through.connectingLine {
             if let openTabDestination {
                 Button {
                     openTabDestination(.line(connecting.id))
@@ -354,7 +343,7 @@ struct StationPickerView: View {
         through: ThroughService, isLast: Bool, navigable: Bool
     ) -> some View {
         HStack(spacing: 12) {
-            Text("StationTimetable.ThroughService \(junctionName(for: through)) \(through.localizedLineName) \(through.localizedToward)")
+            Text("StationTimetable.ThroughService \(through.junctionName(on: line)) \(through.localizedLineName) \(through.localizedToward)")
                 .padding(.leading, dotColumnWidth + 12)
                 .font(.system(size: 13, weight: .medium))
                 .foregroundColor(.primary)
@@ -498,5 +487,17 @@ struct StationPickerView: View {
             }
         }
         return best.merging(tomorrowFirst) { current, _ in current }
+    }
+}
+
+extension ThroughService {
+    var connectingLine: TrainLine? {
+        connectingLineId.flatMap { StaticTrainData.line(withId: $0)?.trainLine }
+    }
+
+    func junctionName(on line: TrainLine) -> String {
+        line.stations.first(where: { $0.id == junctionStationId })?.localizedName
+            ?? junctionStationId.components(separatedBy: ".").last
+            ?? junctionStationId
     }
 }

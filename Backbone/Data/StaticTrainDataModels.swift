@@ -1,7 +1,5 @@
 import Foundation
 
-// MARK: - Static Train Data Models
-
 // MARK: - Schedule Calendar
 
 public enum ScheduleCalendar: String, Codable, CaseIterable, Sendable {
@@ -90,13 +88,6 @@ public struct DelayCheckInfo: Codable, Hashable {
 
     public var statusPageURL: String { statusPageURLText.ja }
     public var statusPageURLEn: String { statusPageURLText.en }
-    public var checkMethodJa: String { checkMethodText.ja }
-    public var checkMethodEn: String { checkMethodText.en }
-
-    public var localizedCheckMethod: String {
-        let lang = Locale.current.language.languageCode?.identifier ?? "ja"
-        return lang == "ja" ? checkMethodJa : checkMethodEn
-    }
 
     public var localizedStatusPageURL: String {
         let lang = Locale.current.language.languageCode?.identifier ?? "ja"
@@ -165,14 +156,6 @@ public struct IntermediateOrigin: Codable, Hashable {
     public let saturdayHolidayDepartures: [String]
     public let weekdayRuns: [ExactRun]?
     public let saturdayHolidayRuns: [ExactRun]?
-
-    public init(stationId: String, weekday: [String], saturdayHoliday: [String]) {
-        self.stationId = stationId
-        self.weekdayDepartures = weekday
-        self.saturdayHolidayDepartures = saturdayHoliday
-        self.weekdayRuns = nil
-        self.saturdayHolidayRuns = nil
-    }
 
     public init(stationId: String, weekdayRuns: [ExactRun], saturdayHolidayRuns: [ExactRun]) {
         self.stationId = stationId
@@ -437,22 +420,12 @@ public struct StaticTrainLine: Codable, Hashable {
                 stopPatterns: [TrainService.TrainType: Set<Int>] = [:],
                 scheduleRevisions: [ScheduleRevision]? = nil,
                 segment: String? = nil) {
-        self.id = id
-        self.name = LocalizedText(ja: nameJa, en: nameEn)
-        self.operatorId = operatorId
-        self.colorHex = colorHex
-        self.stations = stations
-        self.hopTimesMinutes = hopTimesMinutes
-        self.upHopTimesMinutes = upHopTimesMinutes
-        self.exactStationTimes = exactStationTimes
-        self.timetableRuns = timetableRuns
-        self.isLoop = isLoop
-        self.directions = directions
-        self.delayInfo = delayInfo
-        self.throughServices = throughServices
-        self.stopPatterns = stopPatterns
-        self.scheduleRevisions = scheduleRevisions
-        self.segment = segment
+        self.init(id: id, name: LocalizedText(ja: nameJa, en: nameEn), operatorId: operatorId,
+                  colorHex: colorHex, stations: stations, hopTimesMinutes: hopTimesMinutes,
+                  upHopTimesMinutes: upHopTimesMinutes, exactStationTimes: exactStationTimes,
+                  timetableRuns: timetableRuns, isLoop: isLoop, directions: directions,
+                  delayInfo: delayInfo, throughServices: throughServices, stopPatterns: stopPatterns,
+                  scheduleRevisions: scheduleRevisions, segment: segment)
     }
 
     /// This line's timetable as it stands on `dayKey` (yyyyMMdd, JST), with every
@@ -627,13 +600,13 @@ public enum StaticTrainData {
         Catalog.current.lines.map(\.folder).filter(LineDataStore.isPresent)
     }
 
-    /// The bundled data exactly as authored — every line's pre-revision timetable.
-    /// Everything outside this file wants `allLines`, which resolves 改正 first.
     private static let linesLock = NSLock()
     private static var cachedLines: [StaticTrainLine]?
 
     private static var linesVersion = 0
 
+    /// The data exactly as authored — every line's pre-revision timetable.
+    /// Everything outside this file wants `allLines`, which resolves 改正 first.
     /// Decoded outside the lock, so a reader never waits behind another thread's decode.
     private static var loadedLines: [StaticTrainLine] {
         linesLock.lock()
@@ -682,7 +655,6 @@ public enum StaticTrainData {
         // Derived views are cheap to rebuild and hold no file I/O.
         displayLock.lock()
         cachedTrainLines = nil
-        cachedLinesByStationName = nil
         cachedLinesByStationId = nil
         displayLock.unlock()
         snapshotLock.lock(); snapshots.removeAll(); generation += 1; snapshotLock.unlock()
@@ -696,7 +668,6 @@ public enum StaticTrainData {
         linesLock.lock(); cachedLines = nil; linesVersion += 1; linesLock.unlock()
         displayLock.lock()
         cachedTrainLines = nil
-        cachedLinesByStationName = nil
         cachedLinesByStationId = nil
         displayLock.unlock()
         snapshotLock.lock(); snapshots.removeAll(); generation += 1; snapshotLock.unlock()
@@ -833,11 +804,6 @@ public enum StaticTrainData {
         snapshot(on: RailClock.now).byId[lineId]?.delayInfo
     }
 
-    /// The line's own colour, straight from the data (no 改正 resolution needed).
-    public static func colorHex(forLineId id: String) -> String? {
-        loadedLines.first { $0.id == id }?.colorHex
-    }
-
     /// Its own lock: building the list reaches back through `loadedLines`,
     /// and NSLock is not recursive.
     private static let displayLock = NSLock()
@@ -855,7 +821,6 @@ public enum StaticTrainData {
         return built
     }
 
-    private static var cachedLinesByStationName: [String: [TrainLine]]?
     private static var cachedLinesByStationId: [String: [TrainLine]]?
 
     /// Every line serving the same physical station as `stationId` (matched by
@@ -897,26 +862,6 @@ public enum StaticTrainData {
         return map[stationId] ?? []
     }
 
-    /// Every line serving a station of this name, in `trainLines()` order.
-    /// Indexed: the journey LCDs look up transfers on every frame.
-    public static func trainLines(atStationNamed name: String) -> [TrainLine] {
-        displayLock.lock()
-        if let cachedLinesByStationName {
-            displayLock.unlock()
-            return cachedLinesByStationName[name] ?? []
-        }
-        displayLock.unlock()
-
-        var map: [String: [TrainLine]] = [:]
-        for line in trainLines() {
-            for stationName in Set(line.stations.map(\.name)) {
-                map[stationName, default: []].append(line)
-            }
-        }
-        displayLock.lock(); cachedLinesByStationName = map; displayLock.unlock()
-        return map[name] ?? []
-    }
-
     private static func buildTrainLines() -> [TrainLine] {
         allLines
             .map(\.trainLine)
@@ -926,16 +871,6 @@ public enum StaticTrainData {
                 }
                 return $0.nameEn < $1.nameEn
             }
-    }
-
-    public static var railDirections: [String: (ja: String, en: String)] {
-        var map: [String: (ja: String, en: String)] = [:]
-        for line in allLines {
-            for direction in line.directions {
-                map[direction.id] = (ja: direction.nameJa, en: direction.nameEn)
-            }
-        }
-        return map
     }
 
     // MARK: Through Services (直通運転)
@@ -1486,8 +1421,6 @@ public enum StaticTrainData {
 
     public struct ResolvedJourneyLine {
         public let staticLine: StaticTrainLine
-        public let isThrough: Bool
-        public let throughService: ThroughService?
     }
 
     public static func resolveJourneyLine(
@@ -1500,7 +1433,7 @@ public enum StaticTrainData {
         else { return nil }
 
         if line.stations.contains(where: { $0.id == toStationId }) {
-            return ResolvedJourneyLine(staticLine: line, isThrough: false, throughService: nil)
+            return ResolvedJourneyLine(staticLine: line)
         }
 
         for service in line.throughServices {
@@ -1514,7 +1447,7 @@ public enum StaticTrainData {
 
             if group.stations.contains(where: { $0.id == toStationId }) {
                 guard let composite = compositeLine(origin: line, group: group) else { continue }
-                return ResolvedJourneyLine(staticLine: composite, isThrough: true, throughService: service)
+                return ResolvedJourneyLine(staticLine: composite)
             }
 
             // Two-junction chain onto a third line
@@ -1543,7 +1476,7 @@ public enum StaticTrainData {
                     connectingAscending: g2.connectingAscending
                 )
                 guard let composite = compositeLine(origin: first, group: secondGroup) else { continue }
-                return ResolvedJourneyLine(staticLine: composite, isThrough: true, throughService: service)
+                return ResolvedJourneyLine(staticLine: composite)
             }
         }
         return nil

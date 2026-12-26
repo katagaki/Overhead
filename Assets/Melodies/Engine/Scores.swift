@@ -540,7 +540,7 @@ let scores: [(name: String, score: Score)] = [
 
     // MARK: 16-minuet  メヌエット
     // After the Minuet in G, BWV Anh. 114 (Petzold, c.1725), public
-    // domain. The only piece in 3/4, so chord spans and arpeggio run in threes.
+    // domain. In 3/4, so chord spans and arpeggio run in threes.
     ("16-minuet", Score(
         bpm: 126,
         melody: [
@@ -570,11 +570,7 @@ let scores: [(name: String, score: Score)] = [
         melAmp: 0.45, bassAmp: 0.17)),
 
     // MARK: 17-spring  春
-    // After Vivaldi, "La primavera" Op. 8 No. 1 (1725), public domain. Transcribed
-    // against a source rather than from memory, which corrected three errors in an
-    // earlier version of this score: the theme opens E then a repeated G#, not on
-    // repeated E's; the movement is 12/8, not 4/4; and it uses D# and C#, which
-    // were missing entirely.
+    // After Vivaldi, "La primavera" Op. 8 No. 1 (1725), public domain. In 12/8.
     //
     // Metre is handled by making one beat an eighth note, so bpm here is the
     // eighth-note pulse: 176 eighths is a dotted-quarter around 59, the usual
@@ -582,9 +578,7 @@ let scores: [(name: String, score: Score)] = [
     // dotted-quarters of 3.
     //
     // The rhythm is the whole character: the theme sits on long notes landing on
-    // the dotted-quarter pulse, with quick three-eighth runs between them. Writing
-    // it as a stream of even eighths, as an earlier version did, flattens it into
-    // something mechanical no matter how correct the pitches are.
+    // the dotted-quarter pulse, with quick three-eighth runs between them.
     ("17-spring", Score(
         bpm: 176,
         melody: [
@@ -631,8 +625,6 @@ let scores: [(name: String, score: Score)] = [
     //
     // Every strike is given far more ring than the gap before the next one, so the
     // four tones overlap and decay together the way struck metal actually does.
-    // Cutting each strike at its notated length is what made an earlier version
-    // sound like a held key being released.
     ("18-tobira", Score(
         bpm: 140,
         melody: [], chords: [], bass: [],

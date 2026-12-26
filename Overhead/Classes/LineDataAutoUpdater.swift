@@ -51,15 +51,7 @@ final class LineDataAutoUpdater {
     /// Asks once, the first time the user turns the notification on. Returns
     /// false when the user has said no, so the toggle can go back.
     func requestNotificationAuthorization() async -> Bool {
-        let center = UNUserNotificationCenter.current()
-        switch await center.notificationSettings().authorizationStatus {
-        case .authorized, .provisional, .ephemeral:
-            return true
-        case .notDetermined:
-            return (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
-        default:
-            return false
-        }
+        await UNUserNotificationCenter.current().requestAlertAuthorization()
     }
 
     // MARK: - Scheduling
@@ -203,5 +195,18 @@ private final class Locked: @unchecked Sendable {
         guard !value else { return false }
         value = true
         return true
+    }
+}
+
+extension UNUserNotificationCenter {
+    func requestAlertAuthorization() async -> Bool {
+        switch await notificationSettings().authorizationStatus {
+        case .authorized, .provisional, .ephemeral:
+            return true
+        case .notDetermined:
+            return (try? await requestAuthorization(options: [.alert, .sound])) ?? false
+        default:
+            return false
+        }
     }
 }

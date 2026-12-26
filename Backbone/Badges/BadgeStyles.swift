@@ -134,11 +134,6 @@ public enum BadgeStyles {
         }
     }
 
-    public static func category(_ id: String) -> BadgeStyleCategory {
-        guard let spec = spec(id) else { return .other }
-        return category(spec)
-    }
-
     public static func displayName(_ id: String) -> String {
         guard let spec = specs[id] else { return id }
         let ja = Locale.current.language.languageCode?.identifier != "en"
@@ -166,14 +161,5 @@ public enum BadgeStyles {
         if let ratio = layer.radiusRatio { return (false, ratio) }
         if let radius = layer.radius, side > 0 { return (false, radius / side) }
         return (false, fallback)
-    }
-
-    public static func styleId(for style: BadgeStyle) -> String {
-        switch style {
-        case .rounded: return "jr"
-        case .ring:    return "metro"
-        case .filled:  return "tokyu"
-        case .square:  return "square"
-        }
     }
 }

@@ -17,8 +17,6 @@ final class LiveActivityManager {
     private var activeJourney: Journey?
     private var lastSentKey: TrainJourneyAttributes.ContentState?
 
-    var hasActiveActivity: Bool { currentActivity != nil }
-
     /// Lets Siri say tracking stopped with the app, rather than that none was started.
     static var endedLeftoversAtLaunch = false
 
@@ -129,10 +127,6 @@ final class LiveActivityManager {
 
     private func staleDate(for state: TrainJourneyAttributes.ContentState) -> Date {
         max(state.estimatedArrival.addingTimeInterval(600), Date().addingTimeInterval(600))
-    }
-
-    func markDelayRefreshed() {
-        lastDelayFetchTime = Date()
     }
 
     /// The returned task finishes once the system has taken the end.

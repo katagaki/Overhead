@@ -40,11 +40,8 @@ final class JourneyViewModel: ObservableObject {
     @Published var focusedSessionID: UUID? {
         didSet { if focusedSessionID != oldValue { updatePiP() } }
     }
-    @Published var isLoading = false
-    @Published var isStartingJourney = false
     @Published var showOverwriteConfirmation = false
     @Published var startFailure: StartFailure?
-    @Published var railDirections: [String: (ja: String, en: String)] = [:]
     @Published var plannerFromRequest: StationSearchHit?
     @Published var plannerToRequest: StationSearchHit?
 
@@ -55,14 +52,11 @@ final class JourneyViewModel: ObservableObject {
 
     private var pendingStart: (() -> Void)?
 
-    init(previewMode: Bool = false) {
+    init() {
         bindLineData()
         // Journeys do not outlive the app, so neither do their alerts.
         JourneyNotificationManager.shared.cancelAll()
         LiveActivityManager.endLeftoverActivities()
-        if previewMode {
-            loadPreviewData()
-        }
     }
 
     /// Line data arrives after launch on a fresh install, and again whenever an
@@ -153,7 +147,6 @@ final class JourneyViewModel: ObservableObject {
 
         availableLines = StaticTrainData.trainLines()
         linesLoaded = true
-        loadRailDirections()
     }
 
     func forceRefreshLines() async {
@@ -162,34 +155,6 @@ final class JourneyViewModel: ObservableObject {
     }
 
     // MARK: - Start Journey
-
-    func startJourney(
-        line: TrainLine,
-        from boardingStation: Station,
-        to alightingStation: Station
-    ) async {
-        if focusedSession?.isStarted == true {
-            pendingStart = { [weak self] in
-                Task { await self?.performStartJourney(line: line, from: boardingStation, to: alightingStation) }
-            }
-            showOverwriteConfirmation = true
-            return
-        }
-        await performStartJourney(line: line, from: boardingStation, to: alightingStation)
-    }
-
-    private func performStartJourney(
-        line: TrainLine,
-        from boardingStation: Station,
-        to alightingStation: Station
-    ) async {
-        isStartingJourney = true
-        switch prepareJourney(line: line, from: boardingStation, to: alightingStation) {
-        case .success(let session): begin(session)
-        case .failure(let failure): startFailure = failure
-        }
-        isStartingJourney = false
-    }
 
     /// The next train from one station to the other on `line`, as an unstarted session.
     func prepareJourney(
@@ -1280,12 +1245,6 @@ final class JourneyViewModel: ObservableObject {
         return Color(hex: hex)
     }
 
-    // MARK: - Force Refresh (from Live Activity button)
-
-    func forceRefresh() {
-        sessions.forEach { $0.forceRefresh() }
-    }
-
     // MARK: - Station Timetable
 
     func stationTimetables(stationId: String) async -> [StationTimetableData] {
@@ -1302,13 +1261,6 @@ final class JourneyViewModel: ObservableObject {
         }.value
     }
 
-    // MARK: - Rail Directions
-
-    func loadRailDirections() {
-        guard railDirections.isEmpty else { return }
-        railDirections = StaticTrainData.railDirections
-    }
-
     // MARK: - Delay Check Sources
 
     func delayCheckInfo(for lineId: String) -> DelayCheckInfo? {
@@ -1317,17 +1269,6 @@ final class JourneyViewModel: ObservableObject {
         }
         guard let originId = lineId.split(separator: "+").first else { return nil }
         return StaticTrainData.delayCheckInfo(forLineId: String(originId))
-    }
-
-    func directionName(for directionId: String) -> String {
-        guard let names = railDirections[directionId] else {
-            return directionId
-        }
-        let lang = Locale.current.language.languageCode?.identifier ?? "ja"
-        switch lang {
-        case "en": return names.en.isEmpty ? names.ja : names.en
-        default: return names.ja
-        }
     }
 
     // MARK: - Train Matching
@@ -1359,71 +1300,6 @@ final class JourneyViewModel: ObservableObject {
         .min { $0.1 < $1.1 }?.0
     }
 
-    // MARK: - Preview Data
-
-    private func loadPreviewData() {
-        let stations = [
-            Station(id: "s1", name: "新宿", nameEn: "Shinjuku", stationCode: "JC05",
-                    latitude: 35.6896, longitude: 139.7006),
-            Station(id: "s2", name: "中野", nameEn: "Nakano", stationCode: "JC06",
-                    latitude: 35.7056, longitude: 139.6659),
-            Station(id: "s3", name: "高円寺", nameEn: "Koenji", stationCode: "JC07",
-                    latitude: 35.7053, longitude: 139.6496),
-            Station(id: "s4", name: "阿佐ヶ谷", nameEn: "Asagaya", stationCode: "JC08",
-                    latitude: 35.7043, longitude: 139.6358),
-            Station(id: "s5", name: "荻窪", nameEn: "Ogikubo", stationCode: "JC09",
-                    latitude: 35.7041, longitude: 139.6200),
-            Station(id: "s6", name: "西荻窪", nameEn: "Nishi-Ogikubo", stationCode: "JC10",
-                    latitude: 35.7032, longitude: 139.5993),
-            Station(id: "s7", name: "吉祥寺", nameEn: "Kichijoji", stationCode: "JC11",
-                    latitude: 35.7030, longitude: 139.5796),
-            Station(id: "s8", name: "三鷹", nameEn: "Mitaka", stationCode: "JC12",
-                    latitude: 35.7027, longitude: 139.5607),
-        ]
-
-        let line = TrainLine(
-            id: "Railway:JR-East.ChuoRapid",
-            name: "中央線快速", nameEn: "Chuo Rapid Line",
-            operatorId: "Operator:JR-East",
-            stations: stations,
-            colorHex: LineColors.chuoRapid
-        )
-
-        let timetable = [
-            TimetableEntry(id: "t1", stationId: "s1", arrivalTime: nil, departureTime: "08:00"),
-            TimetableEntry(id: "t2", stationId: "s2", arrivalTime: "08:04", departureTime: "08:05"),
-            TimetableEntry(id: "t3", stationId: "s3", arrivalTime: "08:07", departureTime: "08:08"),
-            TimetableEntry(id: "t4", stationId: "s4", arrivalTime: "08:10", departureTime: "08:11"),
-            TimetableEntry(id: "t5", stationId: "s5", arrivalTime: "08:13", departureTime: "08:14"),
-            TimetableEntry(id: "t6", stationId: "s6", arrivalTime: "08:16", departureTime: "08:17"),
-            TimetableEntry(id: "t7", stationId: "s7", arrivalTime: "08:19", departureTime: "08:20"),
-            TimetableEntry(id: "t8", stationId: "s8", arrivalTime: "08:23", departureTime: nil),
-        ]
-
-        let service = TrainService(
-            id: "preview_001", lineId: line.id,
-            trainType: .rapid, direction: .outbound,
-            timetable: timetable, destinationStationId: "s8"
-        )
-
-        let journey = Journey(
-            id: UUID(), service: service, line: line,
-            boardingStationId: "s1", alightingStationId: "s8", startedAt: Date(),
-            serviceDay: .today
-        )
-        let state = TrainPositionState(
-            progress: 0.35, segmentFrom: 2, segmentTo: 3,
-            segmentProgress: 0.6, currentStationIndex: nil,
-            nextStationName: "阿佐ヶ谷", nextStationNameEn: "Asagaya",
-            delayMinutes: 3, estimatedArrival: Date().addingTimeInterval(1200),
-            status: .delayed,
-            trackingModeRaw: "Timetable"
-        )
-        sessions = [JourneySession(
-            journey: journey, line: line, fixedState: state,
-            delay: DelayInfo(lineId: line.id, delayMinutes: 3, cause: "混雑のため", updatedAt: Date())
-        )]
-    }
 }
 
 /// Generated services keyed by line, calendar, service day and data generation; searches read it off the main actor.

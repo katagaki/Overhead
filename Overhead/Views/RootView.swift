@@ -944,9 +944,7 @@ private struct JourneyEndButton: View {
             titleVisibility: .visible
         ) {
             Button("Button.EndJourney", role: .destructive, action: onEnd)
-            Button("Button.KeepJourney", role: .cancel) {
-                // Dismissal is handled by the dialog
-            }
+            Button("Button.KeepJourney", role: .cancel) {}
         }
     }
 }

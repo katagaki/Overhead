@@ -124,10 +124,6 @@ public struct MetroServiceReport: Decodable, Sendable {
         return languages.isEmpty ? nil : TickerHeading(languages: languages)
     }
 
-    public func tickerHeadline(fallback: LocalizedText?) -> String? {
-        tickerHeading(fallback: fallback)?.text
-    }
-
     /// Only include supplied prose. Some feeds repeat the short status
     /// in the message field or include line breaks for a taller display.
     public var tickerDetails: [String] {

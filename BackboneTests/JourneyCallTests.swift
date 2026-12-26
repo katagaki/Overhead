@@ -169,7 +169,7 @@ struct JourneyCallTests {
         let restored = try decoder.decode(Station.self, from: encoder.encode(marked))
         #expect(restored.findConnections == "E-F")
         #expect(restored.wheelchairAccessible == true)
-        #expect(restored.displayCode == station.displayCode)
+        #expect(restored.stationCode == station.stationCode)
     }
 
     private func journey(scheduled: Bool, reverse: Bool = false, change: Bool = false, short: Bool = false, empty: Bool = false) -> Journey {

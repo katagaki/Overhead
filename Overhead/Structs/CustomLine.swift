@@ -212,7 +212,6 @@ extension CustomLinePackage {
 // MARK: - Color palette
 
 enum CustomLinePalette {
-    /// Same swatch set as the design prototype.
     static let colors = [
         "#F15A22", "#E60012", "#F5A200", "#009944", "#00A5B3", "#0067C0",
         "#003686", "#8250DF", "#E85298", "#9B7CB6", "#6E3219", "#535B63",
@@ -265,7 +264,6 @@ final class CustomLineStore: ObservableObject {
         lines.first { $0.id == id }
     }
 
-    /// Inserts a new line or replaces the existing one with the same id.
     func upsert(_ line: CustomLine) {
         var line = line
         line.normalizeHopMinutes()
@@ -301,16 +299,7 @@ final class CustomLineStore: ObservableObject {
         }
     }
 
-    // MARK: Export / import documents
-
-    func package(for ids: [String], author: String? = nil) -> CustomLinePackage {
-        let set = Set(ids)
-        return CustomLinePackage(author: author, lines: lines.filter { set.contains($0.id) })
-    }
-
-    func packageForAll(author: String? = nil) -> CustomLinePackage {
-        CustomLinePackage(author: author, lines: lines)
-    }
+    // MARK: Import documents
 
     @discardableResult
     func receiveFile(at url: URL) -> Bool {

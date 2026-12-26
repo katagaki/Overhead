@@ -99,9 +99,9 @@ struct MetroServiceReportTests {
         #expect(try MetroServiceReport.decode(data).count == 1)
         let active = MetroServiceReport.active(records, at: now)
         #expect(active.count == 2)
-        #expect(active.first?.tickerHeadline(fallback: nil) == "【東北新幹線 遅延 Tohoku Shinkansen Delay】")
-        #expect(active.last?.tickerHeadline(fallback: nil) == nil)
-        #expect(active.last?.tickerHeadline(fallback: LocalizedText(ja: "りんかい線")) == "【りんかい線 遅延】")
+        #expect(active.first?.tickerHeading(fallback: nil)?.text == "【東北新幹線 遅延 Tohoku Shinkansen Delay】")
+        #expect(active.last?.tickerHeading(fallback: nil)?.text == nil)
+        #expect(active.last?.tickerHeading(fallback: LocalizedText(ja: "りんかい線"))?.text == "【りんかい線 遅延】")
         #expect(MetroServiceReport.active(records, at: now.addingTimeInterval(60)).isEmpty)
     }
 

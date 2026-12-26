@@ -3,7 +3,6 @@ import Backbone
 
 // MARK: - Line Grid
 
-/// 2-up grid of line cells, as the home catalog used to draw them.
 struct LineGrid: View {
     let lines: [TrainLine]
     let onSelect: (TrainLine) -> Void

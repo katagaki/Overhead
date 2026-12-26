@@ -81,7 +81,6 @@ struct CustomLineImportView: View {
                 .buttonBorderShape(.capsule)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
-                .disabled(package.lines.isEmpty)
             }
         }
         .presentationDetents([.medium, .large])

@@ -35,9 +35,5 @@ public struct Station: Identifiable, Codable, Hashable {
         self.wheelchairAccessible = wheelchairAccessible
     }
 
-    public var displayCode: String {
-        stationCode.isEmpty ? "" : stationCode
-    }
-
     public var localizedName: String { names.localized }
 }
