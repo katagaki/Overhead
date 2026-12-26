@@ -25,12 +25,10 @@ struct CustomStationsEditorView: View {
                     }
                 }
                 .onMove { indices, destination in
-                    line.stations.move(fromOffsets: indices, toOffset: destination)
-                    line.normalizeHopMinutes()
+                    line.editStations { $0.move(fromOffsets: indices, toOffset: destination) }
                 }
                 .onDelete { offsets in
-                    line.stations.remove(atOffsets: offsets)
-                    line.normalizeHopMinutes()
+                    line.editStations { $0.remove(atOffsets: offsets) }
                 }
             } header: {
                 if line.stations.isEmpty {

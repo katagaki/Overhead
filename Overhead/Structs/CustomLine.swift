@@ -121,6 +121,21 @@ struct CustomLine: Identifiable, Codable, Hashable {
         return name
     }
 
+    /// Edits `stations` and keeps each hop with its pair; a removed stop's hops merge, and other new neighbours get 2 min.
+    mutating func editStations(_ edit: (inout [CustomStation]) -> Void) {
+        normalizeHopMinutes()
+        let hops = hopMinutes
+        let oldIndex = Dictionary(stations.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+        edit(&stations)
+        let kept = Set(stations.compactMap { oldIndex[$0.id] })
+        hopMinutes = zip(stations, stations.dropFirst()).map { from, to in
+            guard let a = oldIndex[from.id], let b = oldIndex[to.id], a != b,
+                  !((min(a, b) + 1)..<max(a, b)).contains(where: kept.contains)
+            else { return 2 }
+            return min(hops[min(a, b)..<max(a, b)].reduce(0, +), Self.hopMinutesRange.upperBound)
+        }
+    }
+
     /// Keeps `hopMinutes` sized to the station count (2 min default per new gap).
     mutating func normalizeHopMinutes() {
         let needed = max(0, stations.count - 1)
