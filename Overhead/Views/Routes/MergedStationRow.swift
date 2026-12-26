@@ -62,7 +62,6 @@ struct MergedStationRow: View {
                 code: hit.station.stationCode,
                 color: hit.line.color,
                 size: .compact,
-                stationName: hit.station.name,
                 styleOverride: hit.line.badgeStyleId,
                 lineId: hit.line.id
             )

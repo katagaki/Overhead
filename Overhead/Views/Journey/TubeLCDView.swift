@@ -7,7 +7,6 @@ import Backbone
 struct TubeLCDView: View {
     let journey: Journey
     let state: TrainPositionState
-    let lineColor: Color
 
     @Environment(\.displayScale) private var displayScale
 
@@ -308,12 +307,7 @@ struct TubeLCDView: View {
         return stations.indices.contains(index) && journey.scheduledCall(from: index)?.id == stations[index].id
     }
 
-    private var headlineStation: Station? {
-        let stations = journey.journeyStations
-        guard !stations.isEmpty else { return nil }
-        let index = state.currentStationIndex ?? state.segmentTo
-        return journey.scheduledCall(from: index) ?? stations[max(0, min(index, stations.count - 1))]
-    }
+    private var headlineStation: Station? { journey.lcdHeadlineStation(state) }
 }
 
 // MARK: - Tube Page

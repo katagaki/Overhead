@@ -292,7 +292,7 @@ struct LoopLCDView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
-            .modifier(CarNumberSkew())
+            .modifier(MetroSkewEffect(shear: 0.18))
             .frame(width: 28)
             .frame(maxHeight: .infinity, alignment: .top)
             .padding(.horizontal, 4)
@@ -479,7 +479,7 @@ struct LoopLCDView: View {
                         stops[run.range.lowerBound].id.hasPrefix("Station:JR-East.Yamanote.") ? displayColor : run.color
                     ctx.fill(bandPath(from: t0, to: t1), with: .color(color))
                     ctx.stroke(
-                        shadowPath(from: t0, to: t1), with: .color(arcShadow(color)),
+                        shadowPath(from: t0, to: t1), with: .color(color.luminanceScaled(by: 0.55)),
                         style: StrokeStyle(lineWidth: 2.0, lineCap: .butt)
                     )
                 }
@@ -917,15 +917,6 @@ struct LoopLCDView: View {
         )
     }
 
-    private func arcShadow(_ base: Color) -> Color {
-        let ui = UIColor(base)
-        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        guard ui.getHue(&h, saturation: &s, brightness: &b, alpha: &a) else {
-            return base
-        }
-        return Color(hue: h, saturation: s, brightness: b * 0.55, opacity: a)
-    }
-
     private func arcTangent(_ t: CGFloat, control: CGPoint) -> CGPoint {
         let mt = 1 - t
         let a = 3 * mt * mt
@@ -1072,12 +1063,7 @@ struct LoopLCDView: View {
         return path.indices.contains(index) && journey.scheduledCall(from: index)?.id == path[index].id
     }
 
-    private var headlineStation: Station? {
-        let stations = journey.journeyStations
-        guard !stations.isEmpty else { return nil }
-        let index = state.currentStationIndex ?? state.segmentTo
-        return journey.scheduledCall(from: index) ?? stations[max(0, min(index, stations.count - 1))]
-    }
+    private var headlineStation: Station? { journey.lcdHeadlineStation(state) }
 
     // The older curved display groups JR services by route and uses filled
     // squares, train pictograms and subway roundels in the transfer key.
@@ -1151,15 +1137,6 @@ struct LoopLCDView: View {
                      "JR-East.SaikyoKawagoe", "Odakyu.Odawara", "Keio.Keio",
                      "TokyoMetro.Marunouchi", "Toei.Shinjuku", "Toei.Oedo"]
         return order.compactMap { key in lines.first { $0.id == "Railway:" + key } }.map(LCDTransferSign.line)
-    }
-
-    private struct CarNumberSkew: GeometryEffect {
-        func effectValue(size: CGSize) -> ProjectionTransform {
-            ProjectionTransform(CGAffineTransform(
-                a: 1, b: 0, c: -0.18, d: 1,
-                tx: 0.18 * size.height / 2, ty: 0
-            ))
-        }
     }
 }
 

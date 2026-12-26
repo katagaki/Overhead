@@ -222,26 +222,23 @@ struct JourneyPlannerSection: View {
 
     // MARK: - Search Button
 
-    @ViewBuilder
     private var searchButton: some View {
-        let label = HStack(spacing: 6) {
-            if isSearching {
-                ProgressView()
-                    .controlSize(.small)
-            } else {
-                Image(systemName: "magnifyingglass")
-                    .scaledFont(size: 15, weight: .semibold)
-            }
-            Text(hasSearched ? "Setup.SearchAgain" : "Setup.SearchTrains")
-                .scaledFont(size: 16, weight: .bold)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
-        
         Button {
             search()
         } label: {
-            label
+            HStack(spacing: 6) {
+                if isSearching {
+                    ProgressView()
+                        .controlSize(.small)
+                } else {
+                    Image(systemName: "magnifyingglass")
+                        .scaledFont(size: 15, weight: .semibold)
+                }
+                Text(hasSearched ? "Setup.SearchAgain" : "Setup.SearchTrains")
+                    .scaledFont(size: 16, weight: .bold)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
         }
         .buttonStyle(.glassProminent)
         .buttonBorderShape(.capsule)
@@ -279,7 +276,6 @@ struct JourneyPlannerSection: View {
         }
     }
 
-    /// Saves the planner's current route as-is, or unsaves it if it's already there.
     private func toggleFavorite() {
         guard let from = fromSelection?.hit, let to = toSelection?.hit else { return }
         var places = SavedPlaceStore.load()
@@ -405,13 +401,8 @@ struct JourneyPlannerSection: View {
 
             if candidate.transferCount > 0 {
                 Text("Candidate.Transfers \(candidate.transferCount)")
-                    .scaledFont(size: 11, weight: .semibold)
-                    .foregroundColor(.secondary)
                     .lineLimit(1)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Color(.tertiarySystemFill))
-                    .clipShape(Capsule())
+                    .modifier(CandidateBadge())
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -435,12 +426,7 @@ struct JourneyPlannerSection: View {
             WrappingRow(spacing: 8) {
                 if isNextDay(candidate) {
                     Text(NextDayLabel.key(departing: candidate.leaveDate))
-                        .scaledFont(size: 11, weight: .semibold)
-                        .foregroundColor(.secondary)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color(.tertiarySystemFill))
-                        .clipShape(Capsule())
+                        .modifier(CandidateBadge())
                 }
 
                 Text("Candidate.Duration \(candidate.doorToDoorMinutes)")
@@ -458,22 +444,12 @@ struct JourneyPlannerSection: View {
                 if candidate.legs.count == 1,
                    let platform = boardingPlatform(for: candidate.legs.first, on: candidate.serviceDay) {
                     Text("Candidate.Platform \(platform)")
-                        .scaledFont(size: 11, weight: .semibold)
-                        .foregroundColor(.secondary)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color(.tertiarySystemFill))
-                        .clipShape(Capsule())
+                        .modifier(CandidateBadge())
                 }
 
                 if candidate.transferCount > 0 {
                     Text("Candidate.Transfers \(candidate.transferCount)")
-                        .scaledFont(size: 11, weight: .semibold)
-                        .foregroundColor(.secondary)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color(.tertiarySystemFill))
-                        .clipShape(Capsule())
+                        .modifier(CandidateBadge())
                 }
             }
         }
@@ -525,12 +501,7 @@ struct JourneyPlannerSection: View {
         Label("Candidate.Walk \((candidate.accessSeconds + candidate.egressSeconds) / 60)",
               systemImage: "figure.walk")
             .labelStyle(.titleAndIcon)
-            .scaledFont(size: 11, weight: .semibold)
-            .foregroundColor(.secondary)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(Color(.tertiarySystemFill))
-            .clipShape(Capsule())
+            .modifier(CandidateBadge())
     }
 
     /// 始発 — you board where the train starts, so there is a seat waiting.
@@ -673,7 +644,6 @@ struct JourneyPlannerSection: View {
         return max(0, minutes)
     }
 
-    /// Resolve the first boarding track using the scheduled departure and service day.
     private func boardingPlatform(for leg: CandidateLeg?, on day: ServiceDay) -> String? {
         guard let leg,
               let line = StaticTrainData.line(containingStationId: leg.fromStation.id, on: day.midday),
@@ -947,5 +917,17 @@ struct JourneyPlannerSection: View {
               let station = line.stations.first(where: { $0.id == stored.stationId })
         else { return nil }
         return StationSearchHit(line: line, station: station)
+    }
+}
+
+private struct CandidateBadge: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .scaledFont(size: 11, weight: .semibold)
+            .foregroundColor(.secondary)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Color(.tertiarySystemFill))
+            .clipShape(Capsule())
     }
 }

@@ -26,7 +26,6 @@ struct JourneyStationToolbarButton: View {
                     code: station.stationCode,
                     color: session.badgeLineColor(arrivingAt: station.id),
                     size: .regular,
-                    stationName: station.name,
                     styleOverride: session.journey.line.badgeStyleId
                 )
                 .frame(width: 32, height: 32)

@@ -160,7 +160,14 @@ public struct TrainService: Identifiable, Codable {
             return lineId.split(separator: "+").contains("Railway:Keisei.NaritaSkyAccess")
         }
 
-        public var displayName: String { rawValue }
+        /// The raw name with its words spaced, e.g. "Commuter Rapid".
+        public var spacedName: String {
+            rawValue.reduce(into: "") { result, char in
+                if char.isUppercase && !result.isEmpty { result.append(" ") }
+                result.append(char)
+            }
+        }
+
         public var displayNameJa: String {
             switch self {
             case .local: return "各停"

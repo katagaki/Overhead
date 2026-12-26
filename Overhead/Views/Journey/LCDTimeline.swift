@@ -1,16 +1,9 @@
 import SwiftUI
 import Backbone
 
-private struct LCDClockPausedKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
 extension EnvironmentValues {
     /// Freezes LCD animation; the app stays alive in the background on a journey.
-    var lcdClockPaused: Bool {
-        get { self[LCDClockPausedKey.self] }
-        set { self[LCDClockPausedKey.self] = newValue }
-    }
+    @Entry var lcdClockPaused = false
 
     /// Pins LCDTimeline to a deterministic timestamp (e.g. picker thumbnails).
     @Entry var lcdFixedDate: Date? = nil

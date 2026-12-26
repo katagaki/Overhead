@@ -231,7 +231,6 @@ struct CustomStationDetailView: View {
                 code: code,
                 color: color,
                 size: .regular,
-                stationName: station.name,
                 styleOverride: style
             )
             .scaleEffect(2)

@@ -38,26 +38,19 @@ enum LCDBandSegments {
     static func of(_ stations: [Station], on journey: Journey? = nil, fallback: Color,
                    columnWidth: CGFloat, origin: CGFloat = 0,
                    travelsForward: Bool = false) -> [LCDBandSegment] {
-        guard !stations.isEmpty else { return [] }
         let anchor: CGFloat = travelsForward ? -0.5 : 0.5
-        let lines = stations.map { line($0, on: journey) }
-        var segments: [LCDBandSegment] = []
-        var runStart = 0
-        for index in 1...stations.count where
-            index == stations.count || lines[index]?.id != lines[index - 1]?.id {
-            segments.append(LCDBandSegment(
-                id: segments.count,
-                color: lines[runStart].map(JourneyViewModel.lcdColor) ?? fallback,
-                start: runStart == 0 ? 0 : origin + (CGFloat(runStart) + anchor) * columnWidth,
-                end: index == stations.count ? nil : origin + (CGFloat(index) + anchor) * columnWidth
-            ))
-            runStart = index
+        return runs(stations, on: journey, fallback: fallback).enumerated().map { index, run in
+            let next = run.range.upperBound + 1
+            return LCDBandSegment(
+                id: index,
+                color: run.color,
+                start: index == 0 ? 0 : origin + (CGFloat(run.range.lowerBound) + anchor) * columnWidth,
+                end: next == stations.count ? nil : origin + (CGFloat(next) + anchor) * columnWidth
+            )
         }
-        return segments
     }
 
-    /// Fractions of `total` at which the colour changes, for bands drawn along
-    /// a path rather than laid out in points.
+    /// Station index ranges per line, for bands drawn along a path.
     static func runs(_ stations: [Station], on journey: Journey? = nil, fallback: Color) -> [(color: Color, range: ClosedRange<Int>)] {
         guard !stations.isEmpty else { return [] }
         let lines = stations.map { line($0, on: journey) }

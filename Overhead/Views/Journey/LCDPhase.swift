@@ -5,6 +5,14 @@ import Backbone
 enum LCDPhase {
     case next, approaching, dwelling
 
+    var japanese: String {
+        switch self {
+        case .next: return "つぎは"
+        case .approaching: return "まもなく"
+        case .dwelling: return "ただいま"
+        }
+    }
+
     /// Within this many seconds of the scheduled arrival counts as まもなく.
     static let approachSeconds = 45
 
@@ -32,6 +40,31 @@ enum LCDClock {
 }
 
 extension Journey {
+    /// The stop to announce: the next scheduled call, or the nearest station on the path.
+    func lcdHeadlineStation(_ state: TrainPositionState) -> Station? {
+        let stations = journeyStations
+        guard !stations.isEmpty else { return nil }
+        let index = state.currentStationIndex ?? state.segmentTo
+        return scheduledCall(from: index) ?? stations[max(0, min(index, stations.count - 1))]
+    }
+
+    var lcdTypeNameJa: String {
+        service.trainType == .local ? "各駅停車" : service.trainType.displayNameJa
+    }
+
+    /// First leg's line name without a trailing train-type qualifier.
+    var lcdStrippedLineName: String {
+        let component = line.name.components(separatedBy: "〜").first
+            ?? line.name
+        // Longest first so 特別快速 strips before 快速
+        let suffixes = ["通勤快速", "特別快速", "各駅停車", "快速", "急行", "特急"]
+        for suffix in suffixes
+        where component.hasSuffix(suffix) && component.count > suffix.count {
+            return String(component.dropLast(suffix.count))
+        }
+        return component
+    }
+
     /// Linear maps keep the stop even when its arrival time is unknown.
     var lcdStationTimes: [String: TimetableEntry] {
         guard hasSchedule else { return [:] }

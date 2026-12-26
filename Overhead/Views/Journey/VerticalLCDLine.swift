@@ -3,7 +3,6 @@ import Backbone
 
 // MARK: - Vertical Dash Line
 
-/// A vertical line through the center of its rect, for dashed stroking.
 private struct VerticalDashLine: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path()
@@ -213,7 +212,6 @@ struct VerticalLCDLine: View {
         }
         .id("station_\(index)")
 
-        // Boarding point after the transfer: own dot and departure time
         if let target {
             transferBoardingRow(
                 station: station,
@@ -391,16 +389,7 @@ struct VerticalLCDLine: View {
                 .mask { VerticalDashLine().stroke(style: dots) }
             }
         } else {
-            ZStack(alignment: .top) {
-                RoundedRectangle(cornerRadius: trackWidth / 2)
-                    .fill(Color(.quaternarySystemFill))
-
-                GeometryReader { geo in
-                    RoundedRectangle(cornerRadius: trackWidth / 2)
-                        .fill(color)
-                        .frame(height: max(0, geo.size.height * fillFraction))
-                }
-            }
+            RoundedRectangle(cornerRadius: trackWidth / 2).fill(color)
         }
     }
 
@@ -422,7 +411,6 @@ struct VerticalLCDLine: View {
 
     // MARK: - Transfer Boarding Row
 
-    /// The boarding point on the connecting line, rendered as its own stop.
     @ViewBuilder
     private func transferBoardingRow(
         station: Station,
@@ -478,7 +466,6 @@ struct VerticalLCDLine: View {
                             color: target.line.color,
                             opacity: isPast && !isCurrent ? 0.6 : 1.0,
                             size: .regular,
-                            stationName: target.station.name,
                             styleOverride: journey.line.badgeStyleId,
                             lineId: journey.line.id
                         )
@@ -566,7 +553,6 @@ struct VerticalLCDLine: View {
                     color: accent,
                     opacity: isPast && !isCurrent ? 0.4 : 1.0,
                     size: .regular,
-                    stationName: station.name,
                     styleOverride: journey.line.badgeStyleId,
                     lineId: journey.line.id
                 )

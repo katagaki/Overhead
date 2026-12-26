@@ -660,7 +660,6 @@ struct RinkaiLCDView: View {
         // Z9 keeps the short caption against the right edge of the line label.
         let captionWidth: CGFloat = switch language {
         case .ja: card.caption.count <= 2 ? 26 : card.caption.count == 3 ? 38 : 49
-        case .en: 36
         case .zh where boundary: 51
         default: 52
         }
@@ -707,12 +706,11 @@ struct RinkaiLCDView: View {
                             .frame(width: 52, height: 19, alignment: .trailing)
                     } else {
                         LCDMapLabel(text: card.caption,
-                                    font: language.isLatin ? .system(size: 19, weight: .regular, design: .monospaced)
-                                                           : LCDFont.gothic(size: 17, weight: .medium),
+                                    font: LCDFont.gothic(size: 17, weight: .medium),
                                     color: .white, anchor: .trailing)
                             .frame(width: captionWidth, height: 19)
-                            .padding(.trailing, language == .ja || language == .en || (boundary && language == .zh) ? 3 : 0)
-                            .offset(x: language == .en ? 0.6 : 0, y: language == .en ? 2.6 : 1.5)
+                            .padding(.trailing, language == .ja || (boundary && language == .zh) ? 3 : 0)
+                            .offset(y: 1.5)
                             .frame(width: 52, alignment: .trailing)
                     }
                 }

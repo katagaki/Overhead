@@ -192,13 +192,7 @@ struct KeihinTohokuLineLCDView: View {
 
     private func header(language: TrainLCDLanguage, now: Date) -> some View {
         let phase = LCDPhase.of(journey: journey, state: state, now: now, nextStop: headlineStation)
-        let label = language.headline(phase) {
-            switch $0 {
-            case .next: return "つぎは"
-            case .approaching: return "まもなく"
-            case .dwelling: return "ただいま"
-            }
-        }
+        let label = language.headline(phase, japanese: \.japanese)
         let originalEnglish = !numbered && language.isLatin
         let originalJapanese = !numbered && language == .ja
         let boxWidth: CGFloat = numbered ? 218 : originalEnglish || originalJapanese ? 198 : 202

@@ -1,44 +1,11 @@
 import SwiftUI
 import Backbone
 
-private struct LCDScreenCornerRadiusKey: EnvironmentKey {
-    static let defaultValue: CGFloat = 6
-}
-
 extension EnvironmentValues {
-    /// Corner rounding of the LCD screen inside the bezel; PiP bumps it up.
-    var lcdScreenCornerRadius: CGFloat {
-        get { self[LCDScreenCornerRadiusKey.self] }
-        set { self[LCDScreenCornerRadiusKey.self] = newValue }
-    }
-}
-
-private struct LCDBezelCornerRadiusKey: EnvironmentKey {
-    static let defaultValue: CGFloat = 12
-}
-
-extension EnvironmentValues {
-    /// Corner rounding of the glass bezel around the LCD.
-    var lcdBezelCornerRadius: CGFloat {
-        get { self[LCDBezelCornerRadiusKey.self] }
-        set { self[LCDBezelCornerRadiusKey.self] = newValue }
-    }
-}
-
-private struct LCDBezelHiddenKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
-extension EnvironmentValues {
+    @Entry var lcdScreenCornerRadius: CGFloat = 6
     /// PiP drops the bezel so the screen fills the window.
-    var lcdBezelHidden: Bool {
-        get { self[LCDBezelHiddenKey.self] }
-        set { self[LCDBezelHiddenKey.self] = newValue }
-    }
-}
-
-/// Only the Millennium design adds a reflection over the display artwork.
-extension EnvironmentValues {
+    @Entry var lcdBezelHidden = false
+    /// Only the Millennium design adds a reflection over the display artwork.
     @Entry var lcdGlassReflection = false
 }
 
@@ -86,7 +53,6 @@ struct LCDScreenClip: ViewModifier {
 
 /// The glass bezel every LCD style wraps itself in.
 struct LCDBezel: ViewModifier {
-    @Environment(\.lcdBezelCornerRadius) private var radius
     @Environment(\.lcdBezelHidden) private var hidden
 
     @ViewBuilder
@@ -98,7 +64,7 @@ struct LCDBezel: ViewModifier {
                 .padding(6)
                 .glassEffect(
                     .regular.tint(Color(red: 0.2, green: 0.26, blue: 0.33).opacity(0.4)),
-                    in: RoundedRectangle(cornerRadius: radius)
+                    in: RoundedRectangle(cornerRadius: 12)
                 )
         }
     }
@@ -201,16 +167,7 @@ struct StyledTrainLCDView: View {
         }
     }
 
-    private var followsScheduledCalls: Bool {
-        switch style {
-        case .neon, .galaxy: true
-        case .joban, .jobanRenewed, .keihinTohoku, .keihinTohokuNumbered, .yamanote, .yamanoteClassic, .rinkai, .rinkaiClassic, .rinkai71000, .shinkansen, .find, .mrt, .hankyu, .tube, .ledMatrix, .tokyoMetro, .keisei, .keiseiWide, .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressClassic: true
-        default: false
-        }
-    }
-
     private var passengerState: TrainPositionState {
-        guard followsScheduledCalls else { return state }
         let showOrigin: Bool = switch style {
         case .ledMatrix, .shinkansen, .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressClassic: true
         default: false
@@ -256,7 +213,7 @@ struct StyledTrainLCDView: View {
         } else if let index = state.currentStationIndex, stations.indices.contains(index) {
             position = String(localized: "LCD.A11y.NowAt \(stations[index].localizedName)")
         } else if stations.indices.contains(state.segmentTo) {
-            var next = followsScheduledCalls ? journey.scheduledCall(from: state.segmentTo) : nil
+            var next = journey.scheduledCall(from: state.segmentTo)
             if keisei, let call = journey.skylinerCall(), next?.id == call.before,
                journey.railSeconds(at: RailClock.now) < call.seconds + state.delayMinutes * 60 {
                 next = call.station
@@ -304,7 +261,7 @@ struct StyledTrainLCDView: View {
         case .tokyoMetro:
             MetroLCDView(journey: journey, state: passengerState, lineColor: lineColor, orientation: orientation)
         case .ledMatrix:
-            LEDMatrixView(journey: journey, state: passengerState, lineColor: lineColor)
+            LEDMatrixView(journey: journey, state: passengerState)
         case .kivotos:
             MillenniumLCDView(journey: journey, state: state, lineColor: lineColor, orientation: orientation)
         case .shinkansen:
@@ -312,7 +269,7 @@ struct StyledTrainLCDView: View {
         case .hankyu:
             HankyuLCDView(journey: journey, state: passengerState, lineColor: lineColor, orientation: orientation)
         case .tube:
-            TubeLCDView(journey: journey, state: passengerState, lineColor: lineColor)
+            TubeLCDView(journey: journey, state: passengerState)
         case .find:
             FindLCDView(journey: journey, state: passengerState, lineColor: lineColor, orientation: orientation)
         case .neon:

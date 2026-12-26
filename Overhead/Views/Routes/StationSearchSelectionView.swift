@@ -9,8 +9,6 @@ struct StationSearchSelectionView: View {
     var title: LocalizedStringKey = "ViewTitle.Stations"
     /// For sheet presentation; a pushed nav stack uses the back button instead.
     var showsCloseButton: Bool = false
-    /// Merges same-named stations into one row with every line's badge.
-    var mergesStations: Bool = false
     /// Set for 出発/到着: offers 現在地 and landmark search alongside stations.
     var onSelectPlace: ((RouteEndpoint) -> Void)?
     let onSelect: (StationSearchHit) -> Void
@@ -137,7 +135,7 @@ struct StationSearchSelectionView: View {
 
     @ViewBuilder
     private var emptyQueryContent: some View {
-        let allHits = mergesStations ? hitsByName : [:]
+        let allHits = hitsByName
 
         if onSelectPlace != nil {
             Section {
@@ -157,14 +155,10 @@ struct StationSearchSelectionView: View {
             Section(line.localizedName) {
                 ForEach(line.stations) { station in
                     let hit = StationSearchHit(line: line, station: station)
-                    if mergesStations {
-                        mergedRow(
-                            primary: hit,
-                            hits: samePlaceHits(for: hit, in: allHits)
-                        )
-                    } else {
-                        selectionRow(hit: hit)
-                    }
+                    mergedRow(
+                        primary: hit,
+                        hits: samePlaceHits(for: hit, in: allHits)
+                    )
                 }
             }
         }
@@ -201,7 +195,7 @@ struct StationSearchSelectionView: View {
             }
 
             if !stationsNearPlaces.isEmpty {
-                let allHits = mergesStations ? hitsByName : [:]
+                let allHits = hitsByName
                 Section("StationSearch.NearPlaces") {
                     ForEach(stationsNearPlaces) { nearby in
                         nearbyRow(nearby, allHits: allHits)
@@ -222,19 +216,11 @@ struct StationSearchSelectionView: View {
     @ViewBuilder
     private func stationResultsContent(_ results: [StationSearchHit]) -> some View {
         if results.isEmpty {
-            HStack {
-                Image(systemName: "magnifyingglass")
-                Text("StationSearch.NoResults")
-            }
-            .foregroundColor(.secondary)
-        } else if mergesStations {
+            noResultsRow
+        } else {
             let merged = mergeByStationName(results)
             ForEach(merged, id: \.primary.id) { group in
                 mergedRow(primary: group.primary, hits: group.hits)
-            }
-        } else {
-            ForEach(results) { hit in
-                selectionRow(hit: hit)
             }
         }
     }
@@ -316,16 +302,6 @@ struct StationSearchSelectionView: View {
         .foregroundColor(.primary)
     }
 
-    private func selectionRow(hit: StationSearchHit) -> some View {
-        Button {
-            onSelect(hit)
-            dismiss()
-        } label: {
-            StationSearchRow(hit: hit)
-        }
-        .foregroundColor(.primary)
-    }
-
     private func mergedRow(
         primary: StationSearchHit,
         hits: [StationSearchHit],
@@ -340,28 +316,11 @@ struct StationSearchSelectionView: View {
         .foregroundColor(.primary)
     }
 
-    @ViewBuilder
-    private func nearbyRow(_ nearby: NearbyStation, allHits: [String: [StationSearchHit]] = [:]) -> some View {
-        if mergesStations {
-            mergedRow(
-                primary: nearby.hit,
-                hits: samePlaceHits(for: nearby.hit, in: allHits),
-                subtitle: nearby.formattedDistance
-            )
-        } else {
-            Button {
-                onSelect(nearby.hit)
-                dismiss()
-            } label: {
-                HStack {
-                    StationSearchRow(hit: nearby.hit)
-                    Spacer()
-                    Text(nearby.formattedDistance)
-                        .font(.system(size: 12, design: .rounded))
-                        .foregroundColor(.secondary)
-                }
-            }
-            .foregroundColor(.primary)
-        }
+    private func nearbyRow(_ nearby: NearbyStation, allHits: [String: [StationSearchHit]]) -> some View {
+        mergedRow(
+            primary: nearby.hit,
+            hits: samePlaceHits(for: nearby.hit, in: allHits),
+            subtitle: nearby.formattedDistance
+        )
     }
 }

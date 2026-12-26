@@ -216,13 +216,10 @@ struct MillenniumLCDView: View {
             StationNumberBadge(
                 code: station.stationCode,
                 color: stationColor(station),
-                size: .regular,
-                stationName: station.name,
                 styleOverride: journey.line.badgeStyleId,
                 lineId: journey.line.id
             )
-            .scaleEffect(dimension / 28)
-            .frame(width: dimension, height: dimension)
+            .scaled(to: dimension)
             .grayscale(dimmed ? 1 : 0)
             .opacity(dimmed ? 0.6 : 1)
         }
@@ -274,12 +271,7 @@ struct MillenniumLCDView: View {
         return (cols, markerSlot)
     }
 
-    private var headlineStation: Station? {
-        let stations = journey.journeyStations
-        guard !stations.isEmpty else { return nil }
-        let index = state.currentStationIndex ?? state.segmentTo
-        return stations[max(0, min(index, stations.count - 1))]
-    }
+    private var headlineStation: Station? { journey.lcdHeadlineStation(state) }
 
     private var typeName: String {
         journey.service.trainType == .local ? "各駅停車" : journey.service.trainType.displayNameJa

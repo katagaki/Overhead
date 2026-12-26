@@ -1111,10 +1111,10 @@ struct ShinkansenTickerView: View {
                     [Segment("Change trains at ", "\(TrainLCDLanguage.en.name(change)).", color: Self.white)])
         }
         let shinkansen = journey.line.name.contains("新幹線") || journey.line.nameEn.localizedCaseInsensitiveContains("Shinkansen")
-        let ja = service?.japanese ?? (shinkansen ? strippedLineName : typeNameJa)
+        let ja = service?.japanese ?? (shinkansen ? journey.lcdStrippedLineName : journey.lcdTypeNameJa)
         let englishLine = journey.line.nameEn
         let hasLatinName = englishLine.contains { $0.isASCII && $0.isLetter }
-        let en = service?.english.uppercased() ?? (shinkansen ? (hasLatinName ? englishLine : "Shinkansen") : typeNameEn)
+        let en = service?.english.uppercased() ?? (shinkansen ? (hasLatinName ? englishLine : "Shinkansen") : journey.service.trainType.spacedName)
         let color = service?.color ?? Self.serviceGreen
         let kind = service == nil ? "train" : "superexpress"
         var japanese = [
@@ -1141,29 +1141,5 @@ struct ShinkansenTickerView: View {
         guard !stations.isEmpty else { return nil }
         let index = state.currentStationIndex ?? state.segmentTo
         return stations[max(0, min(index, stations.count - 1))]
-    }
-
-    private var typeNameJa: String {
-        journey.service.trainType == .local ? "各駅停車" : journey.service.trainType.displayNameJa
-    }
-
-    private var typeNameEn: String {
-        journey.service.trainType.rawValue
-            .replacingOccurrences(
-                of: "([a-z])([A-Z])", with: "$1 $2",
-                options: .regularExpression
-            )
-    }
-
-    /// First leg's line name without a trailing train-type qualifier.
-    private var strippedLineName: String {
-        let component = journey.line.name.components(separatedBy: "〜").first
-            ?? journey.line.name
-        let suffixes = ["通勤快速", "特別快速", "各駅停車", "快速", "急行", "特急"]
-        for suffix in suffixes
-        where component.hasSuffix(suffix) && component.count > suffix.count {
-            return String(component.dropLast(suffix.count))
-        }
-        return component
     }
 }
