@@ -483,20 +483,12 @@ struct StationTimetableView: View {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(throughs, id: \.self) { through in
                     if let connecting = through.connectingLine {
-                        if let openTabDestination {
-                            Button {
-                                openTabDestination(.line(connecting.id))
-                            } label: {
-                                throughServiceLabel(through, color: connecting.color)
-                            }
-                            .buttonStyle(.plain)
-                        } else {
-                            NavigationLink {
-                                StationPickerView(line: connecting, viewModel: viewModel)
-                            } label: {
-                                throughServiceLabel(through, color: connecting.color)
-                            }
+                        Button {
+                            openTabDestination?(.line(connecting.id))
+                        } label: {
+                            throughServiceLabel(through, color: connecting.color)
                         }
+                        .buttonStyle(.plain)
                     } else {
                         throughServiceLabel(through, color: .secondary)
                     }

@@ -174,41 +174,20 @@ struct StationPickerView: View {
 
             VStack(spacing: 0) {
                 ForEach(Array(stations.enumerated()), id: \.element.id) { index, station in
-                    Group {
-                        if let openTabDestination {
-                            Button {
-                                openTabDestination(.stationWithDirection(
-                                    lineId: line.id,
-                                    stationId: station.id,
-                                    directionId: selectedDirection?.id
-                                ))
-                            } label: {
-                                stationMapRow(
-                                    station: station,
-                                    isFirst: index == 0,
-                                    isLast: index == stations.count - 1,
-                                    continuesBelow: index == stations.count - 1 && !branches.isEmpty,
-                                    next: nextArrivals[station.id]
-                                )
-                            }
-                        } else {
-                            NavigationLink {
-                                StationTimetableView(
-                                    station: station,
-                                    line: line,
-                                    preferredDirectionId: selectedDirection?.id,
-                                    viewModel: viewModel
-                                )
-                            } label: {
-                                stationMapRow(
-                                    station: station,
-                                    isFirst: index == 0,
-                                    isLast: index == stations.count - 1,
-                                    continuesBelow: index == stations.count - 1 && !branches.isEmpty,
-                                    next: nextArrivals[station.id]
-                                )
-                            }
-                        }
+                    Button {
+                        openTabDestination?(.stationWithDirection(
+                            lineId: line.id,
+                            stationId: station.id,
+                            directionId: selectedDirection?.id
+                        ))
+                    } label: {
+                        stationMapRow(
+                            station: station,
+                            isFirst: index == 0,
+                            isLast: index == stations.count - 1,
+                            continuesBelow: index == stations.count - 1 && !branches.isEmpty,
+                            next: nextArrivals[station.id]
+                        )
                     }
                     .buttonStyle(.plain)
                 }
@@ -318,21 +297,12 @@ struct StationPickerView: View {
     @ViewBuilder
     private func throughBranchRow(through: ThroughService, isLast: Bool) -> some View {
         if let connecting = through.connectingLine {
-            if let openTabDestination {
-                Button {
-                    openTabDestination(.line(connecting.id))
-                } label: {
-                    throughBranchLabel(through: through, isLast: isLast, navigable: true)
-                }
-                .buttonStyle(.plain)
-            } else {
-                NavigationLink {
-                    StationPickerView(line: connecting, viewModel: viewModel)
-                } label: {
-                    throughBranchLabel(through: through, isLast: isLast, navigable: true)
-                }
-                .buttonStyle(.plain)
+            Button {
+                openTabDestination?(.line(connecting.id))
+            } label: {
+                throughBranchLabel(through: through, isLast: isLast, navigable: true)
             }
+            .buttonStyle(.plain)
         } else {
             throughBranchLabel(through: through, isLast: isLast, navigable: false)
         }
