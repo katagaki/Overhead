@@ -249,11 +249,12 @@ struct MillenniumLCDView: View {
             uniquingKeysWith: { a, _ in a }
         )
         let dwellIndex = state.currentStationIndex.map { max(0, min($0, stations.count - 1)) }
-        let ref = dwellIndex ?? max(0, min(state.segmentFrom, stations.count - 1))
-        let highlightIndex = dwellIndex
-            ?? max(0, min(state.segmentTo, stations.count - 1))
-
         let stops = stations.indices.filter { entries[stations[$0].id] != nil }
+        let from = max(0, min(state.segmentFrom, stations.count - 1))
+        let to = max(0, min(state.segmentTo, stations.count - 1))
+        let ref = dwellIndex ?? stops.last { $0 <= from } ?? from
+        let highlightIndex = dwellIndex ?? stops.first { $0 >= to } ?? to
+
         let passed = stops.filter { $0 < ref }.suffix(5)
         let remaining = stops.filter { $0 >= ref }
         let window = Array(passed) + remaining
