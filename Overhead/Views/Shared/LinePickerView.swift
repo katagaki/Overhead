@@ -107,17 +107,6 @@ struct StationPickerView: View {
         }
     }
 
-    private func connectingLine(for through: ThroughService) -> TrainLine? {
-        guard let id = through.connectingLineId else { return nil }
-        return StaticTrainData.line(withId: id)?.trainLine
-    }
-
-    private func junctionName(for through: ThroughService) -> String {
-        line.stations.first(where: { $0.id == through.junctionStationId })?.localizedName
-            ?? through.junctionStationId.components(separatedBy: ".").last
-            ?? through.junctionStationId
-    }
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
@@ -151,27 +140,10 @@ struct StationPickerView: View {
     private var directionPicker: some View {
         Picker("Label.Direction", selection: $selectedDirectionIndex) {
             ForEach(Array(directionOptions.enumerated()), id: \.offset) { index, direction in
-                Text(shortDirectionName(of: direction)).tag(index)
+                Text(direction.name.localizedWithoutNote).tag(index)
             }
         }
         .pickerStyle(.segmented)
-    }
-
-    private func shortDirectionName(of direction: StaticLineDirection) -> String {
-        let lang = Locale.current.language.languageCode?.identifier ?? "ja"
-        if lang == "ja" {
-            return direction.nameJa.components(separatedBy: "（")[0]
-        }
-        let name = direction.nameEn.isEmpty ? direction.nameJa : direction.nameEn
-        return name.components(separatedBy: " (")[0]
-    }
-
-    private func fullDirectionName(of direction: StaticLineDirection) -> String {
-        let lang = Locale.current.language.languageCode?.identifier ?? "ja"
-        if lang == "ja" || direction.nameEn.isEmpty {
-            return direction.nameJa
-        }
-        return direction.nameEn
     }
 
     @ViewBuilder
@@ -180,7 +152,7 @@ struct StationPickerView: View {
             Image(systemName: "arrow.right.circle.fill")
                 .foregroundColor(line.color)
             if let direction = selectedDirection {
-                Text(fullDirectionName(of: direction))
+                Text(direction.name.localized)
                     .font(.system(size: 14, weight: .semibold))
             } else {
                 Text("Section.Stations")
@@ -202,41 +174,20 @@ struct StationPickerView: View {
 
             VStack(spacing: 0) {
                 ForEach(Array(stations.enumerated()), id: \.element.id) { index, station in
-                    Group {
-                        if let openTabDestination {
-                            Button {
-                                openTabDestination(.stationWithDirection(
-                                    lineId: line.id,
-                                    stationId: station.id,
-                                    directionId: selectedDirection?.id
-                                ))
-                            } label: {
-                                stationMapRow(
-                                    station: station,
-                                    isFirst: index == 0,
-                                    isLast: index == stations.count - 1,
-                                    continuesBelow: index == stations.count - 1 && !branches.isEmpty,
-                                    next: nextArrivals[station.id]
-                                )
-                            }
-                        } else {
-                            NavigationLink {
-                                StationTimetableView(
-                                    station: station,
-                                    line: line,
-                                    preferredDirectionId: selectedDirection?.id,
-                                    viewModel: viewModel
-                                )
-                            } label: {
-                                stationMapRow(
-                                    station: station,
-                                    isFirst: index == 0,
-                                    isLast: index == stations.count - 1,
-                                    continuesBelow: index == stations.count - 1 && !branches.isEmpty,
-                                    next: nextArrivals[station.id]
-                                )
-                            }
-                        }
+                    Button {
+                        openTabDestination?(.stationWithDirection(
+                            lineId: line.id,
+                            stationId: station.id,
+                            directionId: selectedDirection?.id
+                        ))
+                    } label: {
+                        stationMapRow(
+                            station: station,
+                            isFirst: index == 0,
+                            isLast: index == stations.count - 1,
+                            continuesBelow: index == stations.count - 1 && !branches.isEmpty,
+                            next: nextArrivals[station.id]
+                        )
                     }
                     .buttonStyle(.plain)
                 }
@@ -283,7 +234,6 @@ struct StationPickerView: View {
                     code: station.stationCode,
                     color: line.color,
                     size: .compact,
-                    stationName: station.name,
                     styleOverride: line.badgeStyleId,
                     lineId: line.id
                 )
@@ -346,22 +296,13 @@ struct StationPickerView: View {
 
     @ViewBuilder
     private func throughBranchRow(through: ThroughService, isLast: Bool) -> some View {
-        if let connecting = connectingLine(for: through) {
-            if let openTabDestination {
-                Button {
-                    openTabDestination(.line(connecting.id))
-                } label: {
-                    throughBranchLabel(through: through, isLast: isLast, navigable: true)
-                }
-                .buttonStyle(.plain)
-            } else {
-                NavigationLink {
-                    StationPickerView(line: connecting, viewModel: viewModel)
-                } label: {
-                    throughBranchLabel(through: through, isLast: isLast, navigable: true)
-                }
-                .buttonStyle(.plain)
+        if let connecting = through.connectingLine {
+            Button {
+                openTabDestination?(.line(connecting.id))
+            } label: {
+                throughBranchLabel(through: through, isLast: isLast, navigable: true)
             }
+            .buttonStyle(.plain)
         } else {
             throughBranchLabel(through: through, isLast: isLast, navigable: false)
         }
@@ -372,7 +313,7 @@ struct StationPickerView: View {
         through: ThroughService, isLast: Bool, navigable: Bool
     ) -> some View {
         HStack(spacing: 12) {
-            Text("StationTimetable.ThroughService \(junctionName(for: through)) \(through.localizedLineName) \(through.localizedToward)")
+            Text("StationTimetable.ThroughService \(through.junctionName(on: line)) \(through.localizedLineName) \(through.localizedToward)")
                 .padding(.leading, dotColumnWidth + 12)
                 .font(.system(size: 13, weight: .medium))
                 .foregroundColor(.primary)
@@ -516,5 +457,17 @@ struct StationPickerView: View {
             }
         }
         return best.merging(tomorrowFirst) { current, _ in current }
+    }
+}
+
+extension ThroughService {
+    var connectingLine: TrainLine? {
+        connectingLineId.flatMap { StaticTrainData.line(withId: $0)?.trainLine }
+    }
+
+    func junctionName(on line: TrainLine) -> String {
+        line.stations.first(where: { $0.id == junctionStationId })?.localizedName
+            ?? junctionStationId.components(separatedBy: ".").last
+            ?? junctionStationId
     }
 }

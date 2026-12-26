@@ -97,10 +97,12 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		AC78218428B712380AEE1102 /* Shared Kōnan badges */ = {
+		AC78218428B712380AEE1102 /* Exceptions for "Backbone" folder in "LCDExtension" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				Badges/BadgeShapes.swift,
 				Badges/KonanBadge.swift,
+				"Structs/Color+Hex.swift",
 			);
 			target = 7B5E01DB2F76257200861ADF /* LCDExtension */;
 		};
@@ -110,6 +112,13 @@
 				Info.plist,
 			);
 			target = 7B5E01DB2F76257200861ADF /* LCDExtension */;
+		};
+		AA10FEEE2F76FFEE00861ADF /* Exceptions for "LCD" folder in "Overhead" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				LCDSharedTypes.swift,
+			);
+			target = 7B5E01C92F7624FC00861ADF /* Overhead */;
 		};
 		7B5E02002F76300000861ADF /* Exceptions for "Overhead" folder in "Overhead" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
@@ -147,6 +156,7 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				7B5E01EF2F76257500861ADF /* Exceptions for "LCD" folder in "LCDExtension" target */,
+				AA10FEEE2F76FFEE00861ADF /* Exceptions for "LCD" folder in "Overhead" target */,
 			);
 			path = LCD;
 			sourceTree = "<group>";
@@ -154,7 +164,7 @@
 		E4D93A0C2FF7F7C6004D37D7 /* Backbone */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				AC78218428B712380AEE1102 /* Shared Kōnan badges */,
+				AC78218428B712380AEE1102 /* Exceptions for "Backbone" folder in "LCDExtension" target */,
 			);
 			path = Backbone;
 			sourceTree = "<group>";

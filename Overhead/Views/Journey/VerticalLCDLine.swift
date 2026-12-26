@@ -3,7 +3,6 @@ import Backbone
 
 // MARK: - Vertical Dash Line
 
-/// A vertical line through the center of its rect, for dashed stroking.
 private struct VerticalDashLine: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path()
@@ -109,15 +108,14 @@ struct VerticalLCDLine: View {
         let isFirst = index == 0
         let isLast = index == stations.count - 1
         let isTerminal = isFirst || isLast
-        let frac = stations.count > 1 ? Double(index) / Double(stations.count - 1) : 0
-        let isPast = frac <= state.progress + 0.005
+        let isPast = index <= state.currentStationIndex ?? (state.status == .arrived ? state.segmentTo : state.segmentFrom)
         let isCurrent = state.currentStationIndex == index
         let isTransfer = transferIds.contains(station.id)
         let leg = stations.prefix(index).filter { transferIds.contains($0.id) }.count
         let target = isTransfer && index < stations.count - 1
             ? transferTarget(at: station, nextStation: stations[index + 1])
             : nil
-        let segFrac = segmentFillFraction(stationIndex: index, totalStations: stations.count)
+        let segFrac = segmentFillFraction(stationIndex: index)
         let rowColor = trackColor(station)
         // Track below a row runs toward the NEXT station, so it takes that station's color.
         let segColor = index < stations.count - 1 ? trackColor(stations[index + 1]) : rowColor
@@ -214,7 +212,6 @@ struct VerticalLCDLine: View {
         }
         .id("station_\(index)")
 
-        // Boarding point after the transfer: own dot and departure time
         if let target {
             transferBoardingRow(
                 station: station,
@@ -392,16 +389,7 @@ struct VerticalLCDLine: View {
                 .mask { VerticalDashLine().stroke(style: dots) }
             }
         } else {
-            ZStack(alignment: .top) {
-                RoundedRectangle(cornerRadius: trackWidth / 2)
-                    .fill(Color(.quaternarySystemFill))
-
-                GeometryReader { geo in
-                    RoundedRectangle(cornerRadius: trackWidth / 2)
-                        .fill(color)
-                        .frame(height: max(0, geo.size.height * fillFraction))
-                }
-            }
+            RoundedRectangle(cornerRadius: trackWidth / 2).fill(color)
         }
     }
 
@@ -423,7 +411,6 @@ struct VerticalLCDLine: View {
 
     // MARK: - Transfer Boarding Row
 
-    /// The boarding point on the connecting line, rendered as its own stop.
     @ViewBuilder
     private func transferBoardingRow(
         station: Station,
@@ -479,7 +466,6 @@ struct VerticalLCDLine: View {
                             color: target.line.color,
                             opacity: isPast && !isCurrent ? 0.6 : 1.0,
                             size: .regular,
-                            stationName: target.station.name,
                             styleOverride: journey.line.badgeStyleId,
                             lineId: journey.line.id
                         )
@@ -567,7 +553,6 @@ struct VerticalLCDLine: View {
                     color: accent,
                     opacity: isPast && !isCurrent ? 0.4 : 1.0,
                     size: .regular,
-                    stationName: station.name,
                     styleOverride: journey.line.badgeStyleId,
                     lineId: journey.line.id
                 )
@@ -764,16 +749,11 @@ struct VerticalLCDLine: View {
 
     // MARK: - Helpers
 
-    private func segmentFillFraction(stationIndex: Int, totalStations: Int) -> Double {
-        let stationFrac = totalStations > 1 ? Double(stationIndex) / Double(totalStations - 1) : 0
-        let nextFrac = totalStations > 1 ? Double(stationIndex + 1) / Double(totalStations - 1) : 0
-
-        if state.progress >= nextFrac { return 1.0 }
-        if state.progress <= stationFrac { return 0.0 }
-
-        let segRange = nextFrac - stationFrac
-        guard segRange > 0 else { return 0 }
-        return (state.progress - stationFrac) / segRange
+    /// `progress` can follow elapsed time, so this goes by the segment's station indices.
+    private func segmentFillFraction(stationIndex: Int) -> Double {
+        let position = state.currentStationIndex.map(Double.init)
+            ?? Double(state.segmentFrom) + state.segmentProgress * Double(state.segmentTo - state.segmentFrom)
+        return min(1, max(0, position - Double(stationIndex)))
     }
 
     private func adjustedTime(_ original: String, delayMinutes: Int) -> String {

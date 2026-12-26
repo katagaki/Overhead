@@ -2123,15 +2123,11 @@ private extension Color {
     /// The line's own hue, pushed to a fixed brightness for LCD chrome.
     /// Saturation scales from the source so grey lines stay grey.
     func lcdTint(saturation satFactor: CGFloat, brightness: CGFloat) -> Color {
-        #if canImport(UIKit)
         var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         UIColor(self).getHue(&h, saturation: &s, brightness: &b, alpha: &a)
         return Color(hue: h,
                      saturation: min(1, max(0, s * satFactor)),
                      brightness: min(1, max(0, brightness)),
                      opacity: a)
-        #else
-        return self
-        #endif
     }
 }

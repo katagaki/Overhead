@@ -28,7 +28,7 @@ struct NeonLCDView: View {
             HStack(spacing: 6) {
                 if let station, !station.stationCode.isEmpty {
                     StationNumberBadge(code: station.stationCode, color: lineColor, size: .regular,
-                                       stationName: station.name, styleOverride: journey.line.badgeStyleId,
+                                       styleOverride: journey.line.badgeStyleId,
                                        lineId: journey.line.id)
                         .background(.white, in: RoundedRectangle(cornerRadius: 5))
                 }

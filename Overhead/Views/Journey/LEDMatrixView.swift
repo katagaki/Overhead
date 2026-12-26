@@ -9,7 +9,6 @@ import Backbone
 struct LEDMatrixView: View {
     let journey: Journey
     let state: TrainPositionState
-    let lineColor: Color
     @AppStorage(LCDLanguageRotation.storageKey) private var languagesRaw = ""
 
     private static let designWidth: CGFloat = 360
@@ -163,7 +162,7 @@ struct LEDMatrixView: View {
         // A changed through destination or edited custom stop can keep the same ID.
         let change = journey.lcdNextChange(state)
         return [change?.name, change?.nameEn, headlineStation?.id, headlineStation?.stationCode, headlineStation?.nameEn, headlineStation?.name, journey.destinationNameEn, journey.destinationNameJa,
-         typeNameJa, journey.line.name, journey.line.nameEn, journey.line.operatorId,
+         journey.lcdTypeNameJa, journey.line.name, journey.line.nameEn, journey.line.operatorId,
          String(state.currentStationIndex != nil), state.status.rawValue, String(state.delayMinutes)].compactMap { $0 }.joined(separator: "\u{1F}")
     }
 
@@ -179,8 +178,8 @@ struct LEDMatrixView: View {
     private func buildPages() -> LEDPanelPages {
         let dwelling = state.currentStationIndex != nil
         guard let station = headlineStation else { return LEDPanelPages(top: [], bottom: []) }
-        let type = typeNameJa
-        let lineJa = strippedLineName
+        let type = journey.lcdTypeNameJa
+        let lineJa = journey.lcdStrippedLineName
 
         var top: [LEDPage] = []
         top.append(japaneseHeadline(station.name, dwelling: dwelling))
@@ -317,29 +316,7 @@ struct LEDMatrixView: View {
         "武蔵小杉": "ムサシコスギ", "西大井": "ニシオオイ"
     ]
 
-    private var headlineStation: Station? {
-        let stations = journey.journeyStations
-        guard !stations.isEmpty else { return nil }
-        let index = state.currentStationIndex ?? state.segmentTo
-        return journey.scheduledCall(from: index) ?? stations[max(0, min(index, stations.count - 1))]
-    }
-
-    private var typeNameJa: String {
-        journey.service.trainType == .local ? "各駅停車" : journey.service.trainType.displayNameJa
-    }
-
-    /// First leg's line name without a trailing train-type qualifier.
-    private var strippedLineName: String {
-        let component = journey.line.name.components(separatedBy: "〜").first
-            ?? journey.line.name
-        // Longest first so 特別快速 strips before 快速
-        let suffixes = ["通勤快速", "特別快速", "各駅停車", "快速", "急行", "特急"]
-        for suffix in suffixes
-        where component.hasSuffix(suffix) && component.count > suffix.count {
-            return String(component.dropLast(suffix.count))
-        }
-        return component
-    }
+    private var headlineStation: Station? { journey.lcdHeadlineStation(state) }
 
     /// Announcement form: "Chuo Line Rapid Service", "Chuo-Sobu Line local",
     /// plain "Keihin-Tohoku Line" for locals.

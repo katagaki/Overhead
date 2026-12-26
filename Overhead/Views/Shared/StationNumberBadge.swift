@@ -8,7 +8,6 @@ struct StationNumberBadge: View {
     let color: Color
     var opacity: Double = 1.0
     var size: BadgeSize = .regular
-    var stationName: String? = nil
     /// Style id, set by user-created lines whose codes match no operator.
     var styleOverride: String? = nil
     /// Set when the caller knows which line this is.
@@ -35,24 +34,27 @@ struct StationNumberBadge: View {
         }
     }
 
+    func scaled(to dimension: CGFloat) -> some View {
+        scaleEffect(dimension / size.side)
+            .frame(width: dimension, height: dimension)
+    }
+
     /// An outline at the wrong radius reads as a second, mismatched badge.
     static func cornerRadiusRatio(code: String, color: Color,
                                   styleOverride: String? = nil,
-                                  lineId: String? = nil,
-                                  size: BadgeSize = .regular) -> CGFloat {
+                                  lineId: String? = nil) -> CGFloat {
         let resolved = BadgeResolution(code: code, color: color,
                                        styleOverride: styleOverride, lineId: lineId)
-        return BadgeStyles.stationOutline(styleId: resolved.styleId, side: size.side)
+        return BadgeStyles.stationOutline(styleId: resolved.styleId, side: BadgeSize.regular.side)
             .cornerRadiusRatio
     }
 
     static func rendersAsCircle(code: String, color: Color,
                                 styleOverride: String? = nil,
-                                lineId: String? = nil,
-                                size: BadgeSize = .regular) -> Bool {
+                                lineId: String? = nil) -> Bool {
         let resolved = BadgeResolution(code: code, color: color,
                                        styleOverride: styleOverride, lineId: lineId)
-        return BadgeStyles.stationOutline(styleId: resolved.styleId, side: size.side).isCircle
+        return BadgeStyles.stationOutline(styleId: resolved.styleId, side: BadgeSize.regular.side).isCircle
     }
 }
 
@@ -80,7 +82,7 @@ struct StationNumberBadge: View {
         ForEach(badges, id: \.code) { badge in
             VStack(spacing: 4) {
                 StationNumberBadge(code: badge.code, color: badge.color,
-                                   opacity: 1.0, size: .regular, stationName: badge.station)
+                                   opacity: 1.0, size: .regular)
                 Text(badge.station).font(.system(size: 9)).foregroundColor(.secondary)
             }
         }

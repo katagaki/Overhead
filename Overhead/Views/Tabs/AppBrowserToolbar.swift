@@ -10,10 +10,13 @@ struct JourneyStationToolbarButton: View {
         let journey = session.journey
         guard let state = session.positionState,
               !journey.journeyStations.isEmpty else { return nil }
-        let current = state.currentStationIndex
-            ?? (state.status == .notStarted ? state.segmentFrom : state.segmentTo)
-        let next = state.status == .notStarted ? current : current + 1
-        return journey.journeyStations[max(0, min(next, journey.journeyStations.count - 1))]
+        // A delayed train still at the origin reports no dwell and no progress.
+        let waiting = state.status == .notStarted
+            || (state.status == .delayed && state.progress == 0 && state.segmentProgress == 0)
+        let next = waiting ? state.currentStationIndex ?? state.segmentFrom
+            : state.currentStationIndex.map { $0 + 1 } ?? state.segmentTo
+        return journey.scheduledCall(from: next)
+            ?? journey.journeyStations[max(0, min(next, journey.journeyStations.count - 1))]
     }
 
     var body: some View {
@@ -23,7 +26,6 @@ struct JourneyStationToolbarButton: View {
                     code: station.stationCode,
                     color: session.badgeLineColor(arrivingAt: station.id),
                     size: .regular,
-                    stationName: station.name,
                     styleOverride: session.journey.line.badgeStyleId
                 )
                 .frame(width: 32, height: 32)

@@ -65,12 +65,6 @@ public extension PlatformGuide {
             .min { rank($0) < rank($1) }
     }
 
-    func gates(for point: Access) -> [Gate] {
-        if point.toConnectingGate == true { return connectingGate.map { [$0] } ?? [] }
-        let indices = point.sharedGateIndices ?? point.gateIndex.map { [$0] } ?? []
-        return indices.compactMap { gates.indices.contains($0) ? gates[$0] : nil }
-    }
-
     /// Prefer the selected car. Without a selection, suggest access near the train's center.
     func nearbyAccess(car: Int?) -> [Access] {
         let center = car.flatMap { (1...cars).contains($0) ? Double($0) - 0.5 : nil } ?? Double(cars) / 2

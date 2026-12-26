@@ -143,7 +143,7 @@ struct RenewedJobanLCDView: View {
         } else if !station.stationCode.isEmpty {
             let line = StaticTrainData.line(containingStationId: station.id)?.trainLine ?? journey.line
             StationNumberBadge(code: station.stationCode, color: line.color, size: .regular,
-                               stationName: station.name, styleOverride: line.badgeStyleId, lineId: line.id)
+                               styleOverride: line.badgeStyleId, lineId: line.id)
                 .scaleEffect(size / 28).frame(width: size, height: size)
         }
     }

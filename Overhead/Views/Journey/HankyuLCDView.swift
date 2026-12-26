@@ -205,7 +205,7 @@ struct HankyuLCDView: View {
                 .overlay {
                     if korean || chinese {
                         HStack(spacing: 0) {
-                            LCDMapLabel(text: language.headline(.approaching, japanese: headlineLabel),
+                            LCDMapLabel(text: language.headline(.approaching, japanese: \.japanese),
                                         font: LCDFont.gothic(size: 10), color: Self.inkBlack)
                                 .frame(width: 66)
                             Spacer(minLength: 0)
@@ -224,7 +224,7 @@ struct HankyuLCDView: View {
         .overlay {
             if approaching {
                 HStack(spacing: 0) {
-                    Text(verbatim: headlineLabel(phase: .approaching))
+                    Text(verbatim: LCDPhase.approaching.japanese)
                         .frame(width: 71)
                         .offset(x: 7)
                     Spacer(minLength: 0)
@@ -326,7 +326,7 @@ struct HankyuLCDView: View {
                 LCDMapLabel(text: reading(next) ?? "", font: LCDFont.gothic(size: 8, weight: .bold))
                     .frame(width: 134, height: 15)
                 HStack(spacing: 3) {
-                    Text(verbatim: headlineLabel(phase: phase)).frame(width: 37)
+                    Text(verbatim: phase.japanese).frame(width: 37)
                     HStack(spacing: 3) {
                         LCDMapLabel(text: next.name, font: LCDFont.gothic(size: 23, weight: .bold),
                                     tracking: next.name.count == 2 ? 7 : 0)
@@ -341,7 +341,7 @@ struct HankyuLCDView: View {
                 HStack(spacing: 2) {
                     if korean || chinese {
                         let prefix = korean && phase == .next ? "다음역은"
-                            : language.headline(phase, japanese: headlineLabel)
+                            : language.headline(phase, japanese: \.japanese)
                         LCDMapLabel(text: prefix, font: LCDFont.gothic(size: 8))
                             .frame(width: 36)
                     }
@@ -733,7 +733,7 @@ struct HankyuLCDView: View {
                 // The Kobe header leaves a narrower gap either side of
                 // the pale station panel than between the tab and destination.
                 HStack(alignment: .center, spacing: language == .ja ? 2.5 : 4) {
-                    Text(language.headline(phase, japanese: headlineLabel))
+                    Text(language.headline(phase, japanese: \.japanese))
                         .font(LCDFont.label(language, size: language == .ja ? 9 : 8.5, weight: .bold))
                         .foregroundColor(.white)
                         .offset(y: language == .ja ? 2.3 : 0)
@@ -1149,14 +1149,6 @@ struct HankyuLCDView: View {
         )
     }
 
-    private func headlineLabel(phase: LCDPhase) -> String {
-        switch phase {
-        case .next: return "つぎは"
-        case .approaching: return "まもなく"
-        case .dwelling: return "ただいま"
-        }
-    }
-
     private var typeName: String {
         journey.displayTrainType(at: state) == .local ? "普通" : journey.displayTrainType(at: state).displayNameJa
     }
@@ -1188,7 +1180,7 @@ private extension Color.Resolved {
     }
 }
 
-private extension Color {
+extension Color {
     /// The same hue and saturation with HSB brightness scaled by `factor`.
     func luminanceScaled(by factor: CGFloat) -> Color {
         hsbScaled(saturation: 1, brightness: factor)
@@ -1196,7 +1188,6 @@ private extension Color {
 
     /// The same hue with HSB saturation and brightness scaled.
     func hsbScaled(saturation satFactor: CGFloat, brightness briFactor: CGFloat) -> Color {
-        #if canImport(UIKit)
         var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         UIColor(self).getHue(&h, saturation: &s, brightness: &b, alpha: &a)
         return Color(
@@ -1205,8 +1196,5 @@ private extension Color {
             brightness: min(1, max(0, b * briFactor)),
             opacity: a
         )
-        #else
-        return self
-        #endif
     }
 }

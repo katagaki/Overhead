@@ -216,13 +216,10 @@ struct MillenniumLCDView: View {
             StationNumberBadge(
                 code: station.stationCode,
                 color: stationColor(station),
-                size: .regular,
-                stationName: station.name,
                 styleOverride: journey.line.badgeStyleId,
                 lineId: journey.line.id
             )
-            .scaleEffect(dimension / 28)
-            .frame(width: dimension, height: dimension)
+            .scaled(to: dimension)
             .grayscale(dimmed ? 1 : 0)
             .opacity(dimmed ? 0.6 : 1)
         }
@@ -249,11 +246,12 @@ struct MillenniumLCDView: View {
             uniquingKeysWith: { a, _ in a }
         )
         let dwellIndex = state.currentStationIndex.map { max(0, min($0, stations.count - 1)) }
-        let ref = dwellIndex ?? max(0, min(state.segmentFrom, stations.count - 1))
-        let highlightIndex = dwellIndex
-            ?? max(0, min(state.segmentTo, stations.count - 1))
-
         let stops = stations.indices.filter { entries[stations[$0].id] != nil }
+        let from = max(0, min(state.segmentFrom, stations.count - 1))
+        let to = max(0, min(state.segmentTo, stations.count - 1))
+        let ref = dwellIndex ?? stops.last { $0 <= from } ?? from
+        let highlightIndex = dwellIndex ?? stops.first { $0 >= to } ?? to
+
         let passed = stops.filter { $0 < ref }.suffix(5)
         let remaining = stops.filter { $0 >= ref }
         let window = Array(passed) + remaining
@@ -273,12 +271,7 @@ struct MillenniumLCDView: View {
         return (cols, markerSlot)
     }
 
-    private var headlineStation: Station? {
-        let stations = journey.journeyStations
-        guard !stations.isEmpty else { return nil }
-        let index = state.currentStationIndex ?? state.segmentTo
-        return stations[max(0, min(index, stations.count - 1))]
-    }
+    private var headlineStation: Station? { journey.lcdHeadlineStation(state) }
 
     private var typeName: String {
         journey.service.trainType == .local ? "各駅停車" : journey.service.trainType.displayNameJa

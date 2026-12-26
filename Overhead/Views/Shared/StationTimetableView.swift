@@ -437,10 +437,6 @@ struct StationTimetableView: View {
                           systemImage: "moon.circle.fill")
                         .foregroundStyle(.red)
                 }
-                if !departure.trainNumber.isEmpty {
-                    Label(departure.trainNumber, systemImage: "number.circle")
-                        .foregroundStyle(.secondary)
-                }
             }
             .scaledFont(size: 13, weight: .medium)
         }
@@ -470,23 +466,13 @@ struct StationTimetableView: View {
         }
     }
 
-    private func detailTag(_ key: LocalizedStringKey, color: Color) -> some View {
-        Text(key)
-            .scaledFont(size: 11, weight: .bold)
-            .foregroundColor(.white)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 2)
-            .background(color)
-            .clipShape(Capsule())
-    }
-
     // MARK: - Through Services
 
     private func boardNotice(for timetable: StationTimetableData) -> String? {
         let throughs = throughServices(for: timetable)
         guard !throughs.isEmpty else { return nil }
         return throughs.map {
-            String(localized: "Board.ThroughNotice \(junctionName(for: $0)) \($0.localizedLineName) \($0.localizedToward)")
+            String(localized: "Board.ThroughNotice \($0.junctionName(on: line)) \($0.localizedLineName) \($0.localizedToward)")
         }.joined(separator: "  ")
     }
 
@@ -496,21 +482,13 @@ struct StationTimetableView: View {
         if !throughs.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(throughs, id: \.self) { through in
-                    if let connecting = connectingLine(for: through) {
-                        if let openTabDestination {
-                            Button {
-                                openTabDestination(.line(connecting.id))
-                            } label: {
-                                throughServiceLabel(through, color: connecting.color)
-                            }
-                            .buttonStyle(.plain)
-                        } else {
-                            NavigationLink {
-                                StationPickerView(line: connecting, viewModel: viewModel)
-                            } label: {
-                                throughServiceLabel(through, color: connecting.color)
-                            }
+                    if let connecting = through.connectingLine {
+                        Button {
+                            openTabDestination?(.line(connecting.id))
+                        } label: {
+                            throughServiceLabel(through, color: connecting.color)
                         }
+                        .buttonStyle(.plain)
                     } else {
                         throughServiceLabel(through, color: .secondary)
                     }
@@ -525,16 +503,11 @@ struct StationTimetableView: View {
             Image(systemName: "arrow.triangle.branch")
                 .scaledFont(size: 12)
                 .foregroundColor(color)
-            Text("StationTimetable.ThroughService \(junctionName(for: through)) \(through.localizedLineName) \(through.localizedToward)")
+            Text("StationTimetable.ThroughService \(through.junctionName(on: line)) \(through.localizedLineName) \(through.localizedToward)")
                 .scaledFont(size: 12)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.leading)
         }
-    }
-
-    private func connectingLine(for through: ThroughService) -> TrainLine? {
-        guard let id = through.connectingLineId else { return nil }
-        return StaticTrainData.line(withId: id)?.trainLine
     }
 
     private func throughServices(for timetable: StationTimetableData) -> [ThroughService] {
@@ -545,12 +518,6 @@ struct StationTimetableView: View {
         return staticLine.throughServices.filter {
             ($0.end == .ascending) == direction.isAscending
         }
-    }
-
-    private func junctionName(for through: ThroughService) -> String {
-        line.stations.first(where: { $0.id == through.junctionStationId })?.localizedName
-            ?? through.junctionStationId.components(separatedBy: ".").last
-            ?? through.junctionStationId
     }
 
     // MARK: - No Data

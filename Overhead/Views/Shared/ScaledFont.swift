@@ -39,11 +39,10 @@ extension View {
     func scaledFont(
         size: CGFloat,
         weight: Font.Weight = .regular,
-        design: Font.Design = .default,
-        relativeTo style: Font.TextStyle? = nil
+        design: Font.Design = .default
     ) -> some View {
         modifier(ScaledSystemFont(size: size, weight: weight, design: design,
-                                  relativeTo: style ?? .nearest(to: size)))
+                                  relativeTo: .nearest(to: size)))
     }
 }
 

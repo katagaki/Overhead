@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-/// From StaticData/Lines/<Folder>/Badge.json.
+/// From Lines/<Folder>/Badge.json.
 public struct LineBadgeConfig: Decodable {
     public var symbol: String
     public var style: String
@@ -14,7 +14,7 @@ public struct LineBadgeConfig: Decodable {
     }
 }
 
-// MARK: - Style specification, from StaticData/BadgeStyles/<style>.json
+// MARK: - Style specification, from BadgeStyles/<style>.json
 
 /// `$name` a slot from the style's `colors` block, `lineColor` the line's own
 /// colour, `#RRGGBB` a literal.

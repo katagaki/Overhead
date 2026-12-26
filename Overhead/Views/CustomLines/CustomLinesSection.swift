@@ -15,8 +15,6 @@ struct CustomLinesSection: View {
     @ObservedObject var viewModel: JourneyViewModel
     @ObservedObject private var store = CustomLineStore.shared
     @State private var showImporter = false
-    @State private var importError: String?
-    @State private var pendingImport: CustomLinePackage?
     @AppStorage("customLines.collapsed") private var isCollapsed = false
 
     var body: some View {
@@ -42,14 +40,6 @@ struct CustomLinesSection: View {
             allowsMultipleSelection: false
         ) { result in
             handleImport(result)
-        }
-        .sheet(item: $pendingImport) { package in
-            CustomLineImportView(package: package)
-        }
-        .alert(Text("CustomLine.ImportFailed"), isPresented: .constant(importError != nil)) {
-            Button(role: .cancel) { importError = nil } label: { Text("Button.OK") }
-        } message: {
-            Text(verbatim: importError ?? "")
         }
     }
 
@@ -159,15 +149,9 @@ struct CustomLinesSection: View {
         switch result {
         case .success(let urls):
             guard let url = urls.first else { return }
-            let needsScope = url.startAccessingSecurityScopedResource()
-            defer { if needsScope { url.stopAccessingSecurityScopedResource() } }
-            do {
-                pendingImport = try CustomLinePackage.decodeValidated(from: Data(contentsOf: url))
-            } catch {
-                importError = error.localizedDescription
-            }
+            store.receiveFile(at: url)
         case .failure(let error):
-            importError = error.localizedDescription
+            store.incomingError = error.localizedDescription
         }
     }
 }

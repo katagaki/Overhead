@@ -179,7 +179,7 @@ public struct LineBadge: View {
         let nudge = nudgeBase * f * 0.085
 
         Text(face.literal ?? symbol)
-            .font(font(face, size: size))
+            .font(badgeFont(family: face.family, weight: face.weight, width: face.width, size: size))
             .kerning((face.kerning ?? false) && multi ? -0.5 * f : 0)
             .lineLimit(1)
             .minimumScaleFactor(face.minimumScaleFactor ?? 0.5)
@@ -189,19 +189,18 @@ public struct LineBadge: View {
                     y: nudge + (face.offsetY ?? 0) * f + (face.glyphOffsetY?[symbol] ?? 0) * f)
             .padding(.horizontal, (face.insetH ?? 0) * f)
     }
+}
 
-    private func font(_ face: LineFace, size: CGFloat) -> Font {
-        if let family = face.family {
-            return .custom(family, fixedSize: size)
-        }
-        var f = Font.system(size: size, weight: swiftUIWeight(face.weight) ?? .regular)
-        switch face.width {
-        case "condensed": f = f.width(.condensed)
-        case "expanded":  f = f.width(.expanded)
-        case "standard":  f = f.width(.standard)
-        default: break
-        }
-        return f
+private func badgeFont(family: String?, weight: String?, width: String?, size: CGFloat) -> Font {
+    if let family {
+        return .custom(family, fixedSize: size)
+    }
+    let font = Font.system(size: size, weight: swiftUIWeight(weight) ?? .regular)
+    switch width {
+    case "condensed": return font.width(.condensed)
+    case "expanded":  return font.width(.expanded)
+    case "standard":  return font.width(.standard)
+    default: return font
     }
 }
 
@@ -312,17 +311,7 @@ public struct StationBadge: View {
                       face: StationFace? = nil) -> Font {
         let override = r.kind == "prefix" ? face?.prefixSizes?[prefix] : nil
         let size = (override ?? r.sizeRatio ?? 0.5) * side
-        if let family = r.family {
-            return .custom(family, size: size)
-        }
-        var f = Font.system(size: size, weight: swiftUIWeight(r.weight) ?? .regular)
-        switch r.width {
-        case "condensed": f = f.width(.condensed)
-        case "expanded":  f = f.width(.expanded)
-        case "standard":  f = f.width(.standard)
-        default: break
-        }
-        return f
+        return badgeFont(family: r.family, weight: r.weight, width: r.width, size: size)
     }
 }
 

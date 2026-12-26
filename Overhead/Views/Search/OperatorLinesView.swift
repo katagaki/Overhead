@@ -3,7 +3,7 @@ import Backbone
 
 // MARK: - Operator Lines
 
-/// Every line one operator runs, in the same 2-up grid the home catalog used.
+/// Every line one operator runs.
 struct OperatorLinesView: View {
     let operatorId: String
     @ObservedObject var viewModel: JourneyViewModel

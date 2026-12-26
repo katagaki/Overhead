@@ -537,13 +537,10 @@ struct Rinkai71000LCDView: View {
         StationNumberBadge(
             code: station.stationCode,
             color: LCDBandSegments.color(station, on: journey, fallback: lineColor),
-            size: .regular,
-            stationName: station.name,
             styleOverride: journey.line.badgeStyleId,
             lineId: journey.line.id
         )
-        .scaleEffect(dimension / 28)
-        .frame(width: dimension, height: dimension)
+        .scaled(to: dimension)
     }
 }
 

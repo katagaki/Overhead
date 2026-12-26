@@ -1,8 +1,5 @@
 import SwiftUI
 import Backbone
-#if canImport(UIKit)
-import UIKit
-#endif
 
 // MARK: - Metro LCD View
 
@@ -172,7 +169,7 @@ struct MetroLCDView: View {
     }
 
     private func typeBox(language: TrainLCDLanguage) -> some View {
-        Text(language.typeName(journey.displayTrainType(at: state), english: typeNameEn))
+        Text(language.typeName(journey.displayTrainType(at: state), english: journey.displayTrainType(at: state).spacedName))
             .font(language.isLatin ? LCDFont.latin(size: 13, weight: .heavy)
                           : LCDFont.gothic(size: chiyodaBadge ? 14.5 : 13, weight: .heavy))
             .foregroundColor(.white)
@@ -764,27 +761,11 @@ struct MetroLCDView: View {
     }
 
     private func headlineLabel(language: TrainLCDLanguage, phase: LCDPhase) -> String {
-        language.headline(phase) { japanese(phase: $0) }
-    }
-
-    private func japanese(phase: LCDPhase) -> String {
-        switch phase {
-        case .next: return "つぎは"
-        case .approaching: return "まもなく"
-        case .dwelling: return "ただいま"
-        }
+        language.headline(phase, japanese: \.japanese)
     }
 
     private var headlineStation: Station? {
         journey.scheduledCall(from: state.currentStationIndex ?? state.segmentTo)
-    }
-
-    /// Raw type names are camel-cased ("CommuterRapid") — space them out.
-    private var typeNameEn: String {
-        journey.displayTrainType(at: state).rawValue.reduce(into: "") { result, char in
-            if char.isUppercase && !result.isEmpty { result.append(" ") }
-            result.append(char)
-        }
     }
 
     private func stationColor(_ station: Station) -> Color {
@@ -796,13 +777,10 @@ struct MetroLCDView: View {
         StationNumberBadge(
             code: station.stationCode,
             color: stationColor(station),
-            size: .regular,
-            stationName: station.name,
             styleOverride: journey.line.badgeStyleId,
             lineId: journey.line.id
         )
-        .scaleEffect(dimension / 28)
-        .frame(width: dimension, height: dimension)
+        .scaled(to: dimension)
     }
 }
 
@@ -830,7 +808,7 @@ private struct GinzaHeadlineBadge: View {
 
 // MARK: - Skew Effect
 
-private struct MetroSkewEffect: GeometryEffect {
+struct MetroSkewEffect: GeometryEffect {
     var shear: CGFloat
 
     func effectValue(size: CGSize) -> ProjectionTransform {
@@ -866,18 +844,6 @@ private struct MetalBandGradient: ViewModifier {
 private extension View {
     func metalBandGradient(_ base: Color) -> some View {
         modifier(MetalBandGradient(base: base))
-    }
-}
-
-private extension Color {
-    func luminanceScaled(by factor: CGFloat) -> Color {
-        #if canImport(UIKit)
-        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        UIColor(self).getHue(&h, saturation: &s, brightness: &b, alpha: &a)
-        return Color(hue: h, saturation: s, brightness: min(1, max(0, b * factor)), opacity: a)
-        #else
-        return self
-        #endif
     }
 }
 

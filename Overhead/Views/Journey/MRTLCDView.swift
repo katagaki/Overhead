@@ -644,12 +644,7 @@ struct MRTLCDView: View {
         }
     }
 
-    private var headlineStation: Station? {
-        let stations = journey.journeyStations
-        guard !stations.isEmpty else { return nil }
-        let index = state.currentStationIndex ?? state.segmentTo
-        return journey.scheduledCall(from: index) ?? stations[max(0, min(index, stations.count - 1))]
-    }
+    private var headlineStation: Station? { journey.lcdHeadlineStation(state) }
 
     private func stationColor(_ station: Station) -> Color {
         StaticTrainData.line(containingStationId: station.id)?.trainLine.color ?? lineColor

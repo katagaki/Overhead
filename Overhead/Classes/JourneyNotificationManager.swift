@@ -54,7 +54,7 @@ final class JourneyNotificationManager: NSObject, UNUserNotificationCenterDelega
         // Ordered: identifiers are reused, so a late cancel would drop the new alerts.
         Task {
             await cancelPending(prefix: Self.prefix(for: id))
-            guard !planned.isEmpty, await requestAuthorization() else { return }
+            guard !planned.isEmpty, await center.requestAlertAuthorization() else { return }
             for request in planned {
                 try? await center.add(request)
             }
@@ -96,7 +96,7 @@ final class JourneyNotificationManager: NSObject, UNUserNotificationCenterDelega
         let prefix = Self.prefix(for: id)
         await cancelPending(prefix: prefix)
         await removeDelivered(prefix: prefix)
-        guard isEnabled, await requestAuthorization() else { return }
+        guard isEnabled, await center.requestAlertAuthorization() else { return }
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Notification.Arrived.Title")
         content.body = String(localized: "Notification.Arrived.Body \(destination.localizedName)")
@@ -209,19 +209,6 @@ final class JourneyNotificationManager: NSObject, UNUserNotificationCenterDelega
             content: content,
             trigger: UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
         )]
-    }
-
-    // MARK: - Authorization
-
-    private func requestAuthorization() async -> Bool {
-        switch await center.notificationSettings().authorizationStatus {
-        case .authorized, .provisional, .ephemeral:
-            return true
-        case .notDetermined:
-            return (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
-        default:
-            return false
-        }
     }
 
     // MARK: - UNUserNotificationCenterDelegate

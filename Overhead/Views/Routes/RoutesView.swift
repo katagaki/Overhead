@@ -8,6 +8,7 @@ struct FavoritesSection: View {
     @State private var places: [SavedPlace] = []
     @ObservedObject private var installer = LineDataInstaller.shared
     @State private var editorTarget: EditorTarget?
+    @State private var downloadError: String?
     /// Upcoming departures from each favorite's origin, as rail seconds.
     @State private var departuresByPlace: [UUID: [Int]] = [:]
 
@@ -88,6 +89,13 @@ struct FavoritesSection: View {
             }
         }
 #endif
+        .alert("LineData.Error", isPresented: Binding(
+            get: { downloadError != nil }, set: { if !$0 { downloadError = nil } }
+        )) {
+            Button("Shared.OK") {}
+        } message: {
+            Text(downloadError ?? "")
+        }
         .sheet(item: $editorTarget) { target in
             NavigationStack {
                 PlaceEditorView(
@@ -151,19 +159,7 @@ struct FavoritesSection: View {
             Task { await FavoriteDeparture.start(place, resolved: resolved, viewModel: viewModel) }
         } label: {
             VStack(alignment: .leading, spacing: 5) {
-                HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    Image(systemName: place.kind.iconName)
-                        .scaledFont(size: 11, weight: .semibold)
-                        .foregroundStyle(.white)
-                        .frame(width: kindIconSize, height: kindIconSize)
-                        .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 7))
-                    Text(displayName(of: place))
-                        .scaledFont(size: 17, weight: .bold)
-                        .foregroundColor(.primary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                    Spacer(minLength: 0)
-                }
+                cardHeader(place, tint: .accentColor)
 
                 routeLine(resolved)
 
@@ -185,6 +181,22 @@ struct FavoritesSection: View {
         .contextMenu {
             editButton(for: place)
             deleteButton(for: place)
+        }
+    }
+
+    private func cardHeader(_ place: SavedPlace, tint: Color) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+            Image(systemName: place.kind.iconName)
+                .scaledFont(size: 11, weight: .semibold)
+                .foregroundStyle(.white)
+                .frame(width: kindIconSize, height: kindIconSize)
+                .background(tint, in: RoundedRectangle(cornerRadius: 7))
+            Text(displayName(of: place))
+                .scaledFont(size: 17, weight: .bold)
+                .foregroundColor(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Spacer(minLength: 0)
         }
     }
 
@@ -287,22 +299,13 @@ struct FavoritesSection: View {
         let downloading = installer.isDownloading
 
         return Button {
-            Task { try? await installer.sync() }
+            Task {
+                do { try await installer.sync() }
+                catch { downloadError = error.localizedDescription }
+            }
         } label: {
             VStack(alignment: .leading, spacing: 5) {
-                HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    Image(systemName: place.kind.iconName)
-                        .scaledFont(size: 11, weight: .semibold)
-                        .foregroundStyle(.white)
-                        .frame(width: kindIconSize, height: kindIconSize)
-                        .background(Color(.systemGray3), in: RoundedRectangle(cornerRadius: 7))
-                    Text(displayName(of: place))
-                        .scaledFont(size: 17, weight: .bold)
-                        .foregroundColor(.primary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                    Spacer(minLength: 0)
-                }
+                cardHeader(place, tint: Color(.systemGray3))
                 HStack(spacing: 5) {
                     ForEach(missing.prefix(3)) { line in
                         LineSymbolBadge(symbol: line.symbol, color: Color(hex: line.colorHex),
@@ -345,18 +348,7 @@ struct FavoritesSection: View {
 
     private func brokenPlaceCard(place: SavedPlace) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            HStack(alignment: .firstTextBaseline, spacing: 7) {
-                Image(systemName: place.kind.iconName)
-                    .scaledFont(size: 11, weight: .semibold)
-                    .foregroundStyle(.white)
-                    .frame(width: kindIconSize, height: kindIconSize)
-                    .background(Color(.systemGray3), in: RoundedRectangle(cornerRadius: 7))
-                Text(displayName(of: place))
-                    .scaledFont(size: 17, weight: .bold)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Spacer(minLength: 0)
-            }
+            cardHeader(place, tint: Color(.systemGray3))
             Text("Place.Unresolvable")
                 .scaledFont(size: 13)
                 .foregroundStyle(.secondary)
@@ -449,8 +441,10 @@ struct FavoritesSection: View {
     // MARK: - Departure computation
 
     private var placesSignature: String {
-        places.map { "\($0.id)|\($0.lineId)|\($0.fromStationId)|\($0.toStationId)" }
-            .joined(separator: ",")
+        // The day and the installed lines too, or the countdown keeps yesterday's timetable or none.
+        let day = ServiceDay.today
+        return places.map { "\($0.id)|\($0.lineId)|\($0.fromStationId)|\($0.viaStationIds.joined(separator: "+"))|\($0.toStationId)" }
+            .joined(separator: ",") + "|\(day.year)-\(day.month)-\(day.day)|\(viewModel.availableLines.count)"
     }
 
     private func recomputeDepartures() async {

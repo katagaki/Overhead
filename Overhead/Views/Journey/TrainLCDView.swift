@@ -279,7 +279,7 @@ struct TrainLCDView: View {
         // against the right inset, even for a short prefix like Yoyogi-.
         let twoLines = language.isLatin && rows.count > 1
         return VStack(spacing: 2) {
-            Text(language.typeName(journey.displayTrainType(at: state), english: typeNameEn))
+            Text(language.typeName(journey.displayTrainType(at: state), english: journey.displayTrainType(at: state).spacedName))
                 .font(local ? .system(size: 24, weight: .bold).width(.expanded)
                       : language.isLatin ? LCDFont.latin(size: 24, weight: .bold)
                               : LCDFont.gothic(size: 18, weight: .bold))
@@ -634,15 +634,7 @@ struct TrainLCDView: View {
 
     private func headlineLabel(language: TrainLCDLanguage, phase: LCDPhase) -> String {
         if language.isLatin && phase == .dwelling { return "Now stopping at" }
-        return language.headline(phase) { japanese(phase: $0) }
-    }
-
-    private func japanese(phase: LCDPhase) -> String {
-        switch phase {
-        case .next: return "つぎは"
-        case .approaching: return "まもなく"
-        case .dwelling: return "ただいま"
-        }
+        return language.headline(phase, japanese: \.japanese)
     }
 
     private var headlineStation: Station? {
@@ -651,14 +643,6 @@ struct TrainLCDView: View {
 
     private var typeName: String {
         journey.displayTrainType(at: state) == .local ? "各駅停車" : journey.displayTrainType(at: state).displayNameJa
-    }
-
-    /// Raw type names are camel-cased ("CommuterRapid") — space them out.
-    private var typeNameEn: String {
-        journey.displayTrainType(at: state).rawValue.reduce(into: "") { result, char in
-            if char.isUppercase && !result.isEmpty { result.append(" ") }
-            result.append(char)
-        }
     }
 
     /// Two-glyph names read cramped at headline size; spread them out.
@@ -704,13 +688,10 @@ struct TrainLCDView: View {
             StationNumberBadge(
                 code: station.stationCode,
                 color: stationColor(station),
-                size: .regular,
-                stationName: station.name,
                 styleOverride: journey.line.badgeStyleId,
                 lineId: journey.line.id
             )
-            .scaleEffect(dimension / 28)
-            .frame(width: dimension, height: dimension)
+            .scaled(to: dimension)
         }
     }
 }

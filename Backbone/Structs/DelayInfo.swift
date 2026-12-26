@@ -12,6 +12,4 @@ public struct DelayInfo: Codable {
         self.cause = cause
         self.updatedAt = updatedAt
     }
-
-    public var isDelayed: Bool { delayMinutes > 0 }
 }

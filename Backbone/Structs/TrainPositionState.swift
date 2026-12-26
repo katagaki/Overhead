@@ -31,10 +31,6 @@ public struct TrainPositionState: Codable, Equatable {
         trackingModeRaw == "Timetable"
     }
 
-    public var isBlendedMode: Bool {
-        trackingModeRaw == "Blended"
-    }
-
     public enum Status: String, Codable, Equatable {
         case onTime = "onTime"
         case delayed = "delayed"

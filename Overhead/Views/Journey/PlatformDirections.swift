@@ -64,8 +64,7 @@ struct PlatformDirections: View {
                 .accessibilityLabel(Text(verbatim: [summary, arrival.doorLabel].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")))
             }
             ForEach(access.prefix(compact ? 1 : access.count), id: \.facility) { point in
-                let gates = compact || presentation != .planner ? [] : arrival.guide?.gates(for: point).map(gateName) ?? []
-                let details = ([near(point.position)] + gates).joined(separator: " · ")
+                let details = near(point.position)
                 PlatformInfoRow(compact: compact) {
                     HStack(spacing: 2) {
                         if point.facility == .stairsAndEscalator {
@@ -79,20 +78,17 @@ struct PlatformDirections: View {
                     if presentation == .boarding {
                         boardingLocation(point)
                     } else {
-                        location(point.position, gates: gates)
+                        location(point.position, gates: [])
                     }
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(Text(verbatim: facility(point.facility) + ", " + (presentation == .boarding ? boardingDescription(point) : details)))
             }
             if presentation == .planner, let guide = arrival.guide, !compact || access.isEmpty {
-                let direct = guide.gates.filter { $0.position != nil }
-                ForEach(direct.prefix(compact ? 1 : direct.count), id: \.self) { gate in
-                    if let position = gate.position {
-                        location(position, gates: [gateName(gate)])
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(Text(verbatim: gateName(gate) + ", " + near(position)))
-                    }
+                if let gate = guide.gates.first(where: { $0.position != nil }), let position = gate.position {
+                    location(position, gates: [gateName(gate)])
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text(verbatim: gateName(gate) + ", " + near(position)))
                 }
             }
         }

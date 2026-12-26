@@ -375,12 +375,6 @@ final class JourneySession: ObservableObject, Identifiable {
         locationTracker.stepManualStation(delta)
     }
 
-    func forceRefresh() {
-        guard isTracking else { return }
-        locationTracker.forceRefresh()
-        liveActivity.markDelayRefreshed()
-    }
-
     /// Re-applies the alert settings to this journey.
     func rescheduleNotifications() {
         guard isStarted else { return }

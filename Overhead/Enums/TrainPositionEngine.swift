@@ -74,15 +74,8 @@ enum TrainPositionEngine {
             let toIdx = stationTimes[j + 1].index
 
             if nowSec >= fromTime && nowSec < toTime {
-                let segDuration = Double(toTime - fromTime)
-                let segProgress = segDuration > 0
-                    ? Double(nowSec - fromTime) / segDuration
-                    : 0.0
-
-                let totalDuration = Double(lastTime - firstTime)
-                let overallProgress = totalDuration > 0
-                    ? Double(nowSec - firstTime) / totalDuration
-                    : 0.0
+                let segProgress = Double(nowSec - fromTime) / Double(toTime - fromTime)
+                let overallProgress = Double(nowSec - firstTime) / Double(lastTime - firstTime)
 
                 // Dwelling detection: within 30s of a station time
                 var currentIdx: Int? = nil

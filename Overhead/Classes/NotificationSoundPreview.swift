@@ -1,14 +1,7 @@
 import AVFoundation
 
 /// One-shot preview of a notification sound, played when one is picked.
-///
-/// The whole point is that it mixes. The default `.soloAmbient` category would
-/// pause whatever the user is listening to for the two seconds a chime takes,
-/// which is a bad trade for a preview, so this uses `.ambient` with
-/// `.mixWithOthers`.
-///
-/// It also never deactivates the session. Deactivating is the call that
-/// interrupts and resumes other players, and PiP owns that lifecycle here.
+/// Never deactivates the session: that would interrupt other players, and PiP owns it.
 @MainActor
 final class NotificationSoundPreview {
 

@@ -28,7 +28,7 @@ final class OneShotLocation: NSObject, ObservableObject, CLLocationManagerDelega
         case .authorizedWhenInUse, .authorizedAlways:
             manager.requestLocation()
         default:
-            finish(with: nil, error: "位置情報の利用が許可されていません")
+            finish(with: nil, error: String(localized: "Journey.Location.Denied.Title"))
         }
     }
 
@@ -46,7 +46,7 @@ final class OneShotLocation: NSObject, ObservableObject, CLLocationManagerDelega
             case .authorizedWhenInUse, .authorizedAlways:
                 manager.requestLocation()
             case .denied, .restricted:
-                finish(with: nil, error: "位置情報の利用が許可されていません")
+                finish(with: nil, error: String(localized: "Journey.Location.Denied.Title"))
             default:
                 break
             }

@@ -88,7 +88,6 @@ struct RouteSetupCard: View {
                     lines: lines,
                     title: target.searchTitle(allowsPlaces: allowsPlaces),
                     showsCloseButton: true,
-                    mergesStations: true,
                     onSelectPlace: placeHandler(for: target)
                 ) { hit in
                     switch target {

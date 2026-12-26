@@ -9,7 +9,6 @@ struct AvoidLinesSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var searchText = ""
     @State private var scope: Scope = .operators
-    @FocusState private var searchFocused: Bool
 
     /// The sheet has no stations, so 検索's four scopes collapse to two.
     private enum Scope: String, CaseIterable, Identifiable {
@@ -154,7 +153,6 @@ struct AvoidLinesSheet: View {
                     .foregroundColor(.primary)
 
                 TextField("Search.Prompt", text: $searchText)
-                    .focused($searchFocused)
                     .autocorrectionDisabled()
                     .submitLabel(.search)
 

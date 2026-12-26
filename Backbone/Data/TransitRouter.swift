@@ -78,20 +78,8 @@ public enum TransitRouter {
 
     // MARK: Search
 
-    /// Itineraries through `stationIds` in order, nearest the anchor first.
-    public static func search(
-        through stationIds: [String],
-        anchor: Anchor,
-        on date: Date,
-        preferences: Preferences,
-        notDepartingBefore floor: Int? = nil,
-        limit: Int
-    ) -> [Itinerary] {
-        search(through: stationIds.map(Endpoint.station), anchor: anchor, on: date,
-               preferences: preferences, notDepartingBefore: floor, limit: limit)
-    }
-
-    /// As above, where a walking end's anchor is when you leave or reach the place.
+    /// Itineraries through `endpoints` in order, nearest the anchor first. A walking end's
+    /// anchor is when you leave or reach the place.
     public static func search(
         through endpoints: [Endpoint],
         anchor: Anchor,

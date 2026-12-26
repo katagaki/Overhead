@@ -26,21 +26,7 @@ enum SavedPlaceLineData {
     static func missingLines(for place: SavedPlace) -> [CatalogLine] {
         requiredLineIds(for: place)
             .compactMap(Catalog.line(id:))
-            .filter { !LineDataStore.isPresent(folder: $0.folder) }
+            .filter { !LineDataStore.isDownloaded(folder: $0.folder) }
             .sorted { $0.id < $1.id }
-    }
-
-    static func missingLines(for places: [SavedPlace]) -> [CatalogLine] {
-        var seen = Set<String>()
-        return places
-            .flatMap(missingLines(for:))
-            .filter { seen.insert($0.id).inserted }
-            .sorted { $0.id < $1.id }
-    }
-
-    /// True when the favourite is unresolvable only because data is missing —
-    /// as opposed to naming a line that no longer exists at all.
-    static func isMissingDataOnly(_ place: SavedPlace) -> Bool {
-        !missingLines(for: place).isEmpty
     }
 }

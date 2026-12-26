@@ -32,7 +32,7 @@ BUILD*/
 //   ./Assets/DataChecker.swift              # or from anywhere; path is resolved
 //   ./Assets/DataChecker.swift <lines-dir>
 //
-// Line JSONs default to Backbone/StaticData/Lines in this repo. Pick another
+// Line JSONs default to ../Data/Lines, a checkout of the data repo beside this one. Pick another
 // folder with the フォルダ button (remembered across launches).
 
 import SwiftUI
@@ -43,7 +43,7 @@ import WebKit
 enum LineLoader {
     private static let defaultsKey = "linesDirectory"
 
-    /// Argument > last picked folder > Backbone/StaticData/Lines next to this source.
+    /// Argument > last picked folder > Data/Lines beside this repo.
     static func defaultDirectory() -> URL {
         if let arg = CommandLine.arguments.dropFirst().first, !arg.hasPrefix("-") {
             return URL(fileURLWithPath: arg)
@@ -54,7 +54,7 @@ enum LineLoader {
         let root = ProcessInfo.processInfo.environment["DATACHECKER_ROOT"]
             ?? URL(fileURLWithPath: #filePath).deletingLastPathComponent()
                 .deletingLastPathComponent().path
-        return URL(fileURLWithPath: root).appendingPathComponent("Backbone/StaticData/Lines")
+        return URL(fileURLWithPath: root).deletingLastPathComponent().appendingPathComponent("Data/Lines")
     }
 
     static func remember(_ directory: URL) {
@@ -82,8 +82,10 @@ enum LineLoader {
         }
         var lines: [StaticTrainLine] = []
         var errors: [String] = []
-        for name in names.sorted() where name.hasSuffix(".json") {
+        let files = names.sorted().map { $0.hasSuffix(".json") ? $0 : "\($0)/Line.json" }
+        for name in files {
             let url = directory.appendingPathComponent(name)
+            guard fm.fileExists(atPath: url.path) else { continue }
             do {
                 let data = try Data(contentsOf: url)
                 lines.append(contentsOf: try JSONDecoder().decode([StaticTrainLine].self, from: data))
@@ -323,7 +325,7 @@ struct ContentView: View {
             if timetables.count > 1 {
                 Picker("", selection: $directionIndex) {
                     ForEach(Array(timetables.enumerated()), id: \.offset) { index, data in
-                        Text(data.railDirectionName).tag(index)
+                        Text(data.railDirectionNames.ja).tag(index)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -469,7 +471,7 @@ private struct HourRow: View {
                             .padding(.vertical, 1)
                             .background(row.departure.trainType == .local ? Color.gray.opacity(0.2) : Color.accentColor.opacity(0.25))
                             .clipShape(RoundedRectangle(cornerRadius: 3))
-                        Text(row.departure.destinationName)
+                        Text(row.departure.destination.ja)
                         if row.departure.isFirst {
                             Text("始発").font(.caption2).foregroundStyle(.blue)
                         }

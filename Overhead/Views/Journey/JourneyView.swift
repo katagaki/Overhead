@@ -196,7 +196,7 @@ struct JourneyView: View {
                 viewModel: viewModel,
                 session: session,
                 initialAnchorIndex: target.stationIndex,
-                initialMode: target.mode
+                mode: target.mode
             )
         }
     }
@@ -215,14 +215,12 @@ struct JourneyView: View {
 
     // MARK: - Manual Station Flipper (schedule-less journeys)
 
-    /// Manual station flipper for journeys with no schedule and no usable GPS.
-    @ViewBuilder
     private func manualStationControl(journey: Journey, state: TrainPositionState) -> some View {
         let stations = journey.journeyStations
         let index = min(max(state.currentStationIndex ?? state.segmentFrom, 0),
                         max(stations.count - 1, 0))
 
-        let content = HStack(spacing: 14) {
+        return HStack(spacing: 14) {
             Button {
                 session.stepManualStation(-1)
             } label: {
@@ -257,9 +255,7 @@ struct JourneyView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        
-        content
-            .glassEffect(.regular.interactive())
+        .glassEffect(.regular.interactive())
     }
 
     // MARK: - Empty State

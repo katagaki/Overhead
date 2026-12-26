@@ -60,26 +60,27 @@ public struct LocalizedText: Codable, Hashable, Sendable {
         }
     }
 
+    /// `localized` without its bracketed note, e.g. 外回り for 外回り（品川・渋谷方面）.
+    public var localizedWithoutNote: String {
+        localized.components(separatedBy: CharacterSet(charactersIn: "（("))[0]
+            .trimmingCharacters(in: .whitespaces)
+    }
+
     /// Joins two names per language, for the composite lines a through
-    /// journey is shown as. A language missing on either side falls back to
-    /// Japanese, so the joined name never mixes scripts by accident.
+    /// journey is shown as. A language missing on either side is left empty,
+    /// so the joined name never mixes scripts by accident.
     public static func joined(_ first: LocalizedText, _ second: LocalizedText,
                               separator: String, englishSeparator: String) -> LocalizedText {
-        func pair(_ lhs: String, _ rhs: String, _ sep: String) -> String {
-            let left = lhs.isEmpty ? first.ja : lhs
-            let right = rhs.isEmpty ? second.ja : rhs
-            return left + sep + right
-        }
-        return LocalizedText(
-            ja: pair(first.ja, second.ja, separator),
+        LocalizedText(
+            ja: first.ja + separator + second.ja,
             en: first.en.isEmpty || second.en.isEmpty
                 ? "" : first.en + englishSeparator + second.en,
             ko: first.ko.isEmpty || second.ko.isEmpty
-                ? "" : pair(first.ko, second.ko, separator),
+                ? "" : first.ko + separator + second.ko,
             zhHans: first.zhHans.isEmpty || second.zhHans.isEmpty
-                ? "" : pair(first.zhHans, second.zhHans, separator),
+                ? "" : first.zhHans + separator + second.zhHans,
             zhHant: first.zhHant.isEmpty || second.zhHant.isEmpty
-                ? "" : pair(first.zhHant, second.zhHant, separator))
+                ? "" : first.zhHant + separator + second.zhHant)
     }
 
     /// For the places that still speak in a two-language pair.

@@ -20,15 +20,23 @@ enum CustomJourneyBuilder {
               fromIdx != toIdx,
               line.hopMinutes.count >= max(fromIdx, toIdx) else { return nil }
 
-        if fromIdx < toIdx {
-            let slice = Array(stations[fromIdx...toIdx])
-            let hops = Array(line.hopMinutes[fromIdx..<toIdx])
-            return (slice, hops)
-        } else {
-            let slice = Array(stations[toIdx...fromIdx].reversed())
-            let hops = Array(line.hopMinutes[toIdx..<fromIdx].reversed())
-            return (slice, hops)
+        let range = min(fromIdx, toIdx)..<max(fromIdx, toIdx)
+        var slice = Array(stations[range.lowerBound...range.upperBound])
+        var hops = Array(line.hopMinutes[range])
+        var reversed = fromIdx > toIdx
+
+        // The closing hop has no time of its own, so it takes the average, as catalog loops do.
+        if line.isLoop, stations.count > 2, line.hopMinutes.count == stations.count - 1 {
+            let total = line.hopMinutes.reduce(0, +)
+            let seam = total / Double(line.hopMinutes.count)
+            let direct = hops.reduce(0, +)
+            if total - direct + seam < direct {
+                slice = Array(stations[range.upperBound...] + stations[...range.lowerBound])
+                hops = Array(line.hopMinutes[range.upperBound...]) + [seam] + Array(line.hopMinutes[..<range.lowerBound])
+                reversed.toggle()
+            }
         }
+        return reversed ? (slice.reversed(), hops.reversed()) : (slice, hops)
     }
 
     static func scheduledService(

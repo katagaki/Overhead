@@ -1067,15 +1067,7 @@ struct KeiseiLCDView: View {
     }
 
     private func phaseLabel(_ phase: LCDPhase, language: TrainLCDLanguage) -> String {
-        language.headline(phase) { japanese(phase: $0) }
-    }
-
-    private func japanese(phase: LCDPhase) -> String {
-        switch phase {
-        case .dwelling: return "ただいま"
-        case .approaching: return "まもなく"
-        case .next: return "つぎは"
-        }
+        language.headline(phase, japanese: \.japanese)
     }
 
     // MARK: - Board

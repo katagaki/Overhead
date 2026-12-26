@@ -9,7 +9,7 @@ struct ReplanSheet: View {
     @ObservedObject var session: JourneySession
     /// Stop the rider tapped on the route strip; falls back to the next one.
     var initialAnchorIndex: Int?
-    var initialMode: Mode = .train
+    let mode: Mode
 
     @AppStorage("journey.walkingSpeed") private var walkingSpeedRaw = WalkingSpeed.normal.rawValue
     @AppStorage(RoutePriority.storageKey) private var routePriorityRaw = RoutePriority.balanced.rawValue
@@ -28,9 +28,6 @@ struct ReplanSheet: View {
         case train
         case destination
     }
-
-    /// Chosen in the alert that opens this sheet; nothing switches it here.
-    private var mode: Mode { initialMode }
 
     private enum Selection: Equatable {
         case candidate(String)
@@ -83,8 +80,7 @@ struct ReplanSheet: View {
             .navigationDestination(isPresented: $searchingStation) {
                 StationSearchSelectionView(
                     lines: viewModel.availableLines,
-                    title: "StationSearch.Title.To",
-                    mergesStations: true
+                    title: "StationSearch.Title.To"
                 ) { hit in
                     searchingStation = false
                     offRouteDestination = hit.station
@@ -146,7 +142,6 @@ struct ReplanSheet: View {
                                     code: candidate.station.stationCode,
                                     color: session.currentLineColor,
                                     size: .regular,
-                                    stationName: candidate.station.name,
                                     styleOverride: session.journey.line.badgeStyleId
                                 )
                             }
@@ -460,7 +455,6 @@ struct ReplanSheet: View {
         minutes == 0 ? .secondary : (minutes > 0 ? .red : .green)
     }
 
-    /// Rail times can read 24:xx; show them on a 24-hour clock as-is.
     private func displayTime(_ railTime: String) -> String {
         guard let secs = TimetableEntry.parseRailTime(railTime) else { return railTime }
         let normalized = secs % (24 * 3600)

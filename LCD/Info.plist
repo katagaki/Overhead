@@ -9,6 +9,8 @@
 	</dict>
 	<key>UIAppFonts</key>
 	<array>
+		<string>Hind-Regular.ttf</string>
+		<string>Hind-SemiBold.ttf</string>
 		<string>Hind-Bold.ttf</string>
 	</array>
 </dict>

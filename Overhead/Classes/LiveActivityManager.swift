@@ -3,114 +3,18 @@ import ActivityKit
 import SwiftUI
 import Backbone
 
-// MARK: - Live Activity Attributes
-
-struct TrainJourneyAttributes: ActivityAttributes {
-    public struct ContentState: Codable, Hashable {
-        var progress: Double
-        var currentStationIndex: Int?
-        // Segment target; valid between stations, nil once arrived.
-        var nextStationIndex: Int?
-        var nextStationName: String
-        var nextStationNameEn: String
-        var delayMinutes: Int
-        var estimatedArrivalTimestamp: Double
-        var statusRaw: String
-        var trackingModeRaw: String          // "GPS", "Timetable", "Blended"
-        var lastRefreshTimestamp: Double
-        var departureTimestamp: Double
-        var segmentStartTimestamp: Double
-        var nextStationArrivalTimestamp: Double
-        var platformHint: String? = nil
-
-        var status: TrainPositionState.Status {
-            TrainPositionState.Status(rawValue: statusRaw) ?? .onTime
-        }
-
-        var isDelayed: Bool { delayMinutes > 0 }
-
-        var isTimetableMode: Bool { trackingModeRaw == "Timetable" }
-
-        var estimatedArrival: Date {
-            Date(timeIntervalSince1970: estimatedArrivalTimestamp)
-        }
-
-        var departure: Date {
-            Date(timeIntervalSince1970: departureTimestamp)
-        }
-
-        var lastRefresh: Date {
-            Date(timeIntervalSince1970: lastRefreshTimestamp)
-        }
-    }
-
-    struct LegLine: Codable, Hashable {
-        let stationIndex: Int
-        let lineSymbol: String
-        let lineColorHex: String
-        let lineName: String
-        let lineNameEn: String
-        var trainType: String? = nil
-    }
-
-    let lineName: String
-    let lineNameEn: String
-    let lineColorHex: String
-    let lineSymbol: String
-    let originName: String
-    let originNameEn: String
-    let destinationName: String
-    let destinationNameEn: String
-    let trainType: String
-    let stationNames: [String]
-    let stationNamesEn: [String]
-    let stationCount: Int
-    let stationStops: [Bool]  // false = express skip
-    // Epoch seconds, no delay; skipped stations carry the previous stop's time.
-    let stationTimes: [Double]
-    let stationCodes: [String]  // empty where a station has no code
-    let stationColors: [String]  // through-service stops keep their own line's color
-    let legLines: [LegLine]
-    var appLanguage: String? = nil
-
-    var destinationCode: String { stationCodes.last ?? "" }
-
-    func stationColorHex(at index: Int?) -> String {
-        guard let idx = index, stationColors.indices.contains(idx) else {
-            return lineColorHex
-        }
-        return stationColors[idx]
-    }
-
-    var destinationColorHex: String { stationColors.last ?? lineColorHex }
-
-    func currentLeg(nextIndex: Int?) -> LegLine? {
-        guard !legLines.isEmpty else { return nil }
-        let next = max(nextIndex ?? stationCount, 1)
-        return legLines.last { $0.stationIndex < next } ?? legLines.first
-    }
-
-    func upcomingTransfer(nextIndex: Int?) -> LegLine? {
-        guard let next = nextIndex else { return nil }
-        return legLines.first { $0.stationIndex > 0 && $0.stationIndex >= max(next, 1) }
-    }
-}
-
 // MARK: - Live Activity Manager
 
 /// One per journey session; several activities can run at once.
 final class LiveActivityManager {
 
     private(set) var currentActivity: Activity<TrainJourneyAttributes>?
-    private var lastDelayFetchTime = Date()
     private var scheduledDeparture: Date?
     private var scheduledArrival: Date?
     private var stationTimes: [Date] = []
     private var stationCount = 0
     private var activeJourney: Journey?
     private var lastSentKey: TrainJourneyAttributes.ContentState?
-
-    var hasActiveActivity: Bool { currentActivity != nil }
 
     /// Lets Siri say tracking stopped with the app, rather than that none was started.
     static var endedLeftoversAtLaunch = false
@@ -158,7 +62,6 @@ final class LiveActivityManager {
             )]
             : legLines
 
-        lastDelayFetchTime = Date()
         (scheduledDeparture, scheduledArrival) = journey.scheduledTimes
         stationTimes = journey.scheduledStationTimes
         activeJourney = journey
@@ -166,13 +69,9 @@ final class LiveActivityManager {
 
         let attributes = TrainJourneyAttributes(
             lineName: journey.line.localizedName,
-            lineNameEn: journey.line.nameEn,
             lineColorHex: lineColorHex,
             lineSymbol: journey.line.lineSymbol,
-            originName: stations.first?.localizedName ?? "",
-            originNameEn: stations.first?.nameEn ?? "",
             destinationName: stations.last?.localizedName ?? "",
-            destinationNameEn: stations.last?.nameEn ?? "",
             trainType: journey.service.trainType.localizedDisplayName,
             stationNames: stations.map(\.localizedName),
             stationNamesEn: Locale.current.language.languageCode == .english ? [] : stations.map(\.nameEn),
@@ -224,10 +123,6 @@ final class LiveActivityManager {
         max(state.estimatedArrival.addingTimeInterval(600), Date().addingTimeInterval(600))
     }
 
-    func markDelayRefreshed() {
-        lastDelayFetchTime = Date()
-    }
-
     /// The returned task finishes once the system has taken the end.
     @discardableResult
     func endActivity() -> Task<Void, Never>? {
@@ -237,14 +132,10 @@ final class LiveActivityManager {
             currentStationIndex: nil,
             nextStationIndex: nil,
             nextStationName: "",
-            nextStationNameEn: "",
             delayMinutes: 0,
             estimatedArrivalTimestamp: Date().timeIntervalSince1970,
             statusRaw: TrainPositionState.Status.arrived.rawValue,
-            trackingModeRaw: "Timetable",
-            lastRefreshTimestamp: Date().timeIntervalSince1970,
             departureTimestamp: scheduledDeparture.map(Self.timestamp) ?? Date().timeIntervalSince1970,
-            segmentStartTimestamp: Date().timeIntervalSince1970,
             nextStationArrivalTimestamp: Date().timeIntervalSince1970
         )
         let content = ActivityContent(state: finalState, staleDate: nil)
@@ -284,11 +175,9 @@ final class LiveActivityManager {
         let delaySeconds = TimeInterval(state.delayMinutes * 60)
         let departure = (scheduledDeparture ?? RailClock.now).addingTimeInterval(delaySeconds)
 
-        var segmentStart = departure
         var nextArrival = (scheduledArrival ?? RailClock.now).addingTimeInterval(delaySeconds)
         if stationTimes.indices.contains(state.segmentFrom),
            stationTimes.indices.contains(state.segmentTo) {
-            segmentStart = stationTimes[state.segmentFrom].addingTimeInterval(delaySeconds)
             nextArrival = stationTimes[state.segmentTo].addingTimeInterval(delaySeconds)
         }
 
@@ -297,14 +186,10 @@ final class LiveActivityManager {
             currentStationIndex: state.currentStationIndex,
             nextStationIndex: state.status == .arrived ? nil : state.segmentTo,
             nextStationName: state.nextStationName,
-            nextStationNameEn: state.nextStationNameEn,
             delayMinutes: state.delayMinutes,
             estimatedArrivalTimestamp: Self.timestamp(state.estimatedArrival),
             statusRaw: state.status.rawValue,
-            trackingModeRaw: state.trackingModeRaw,
-            lastRefreshTimestamp: lastDelayFetchTime.timeIntervalSince1970,
             departureTimestamp: Self.timestamp(departure),
-            segmentStartTimestamp: Self.timestamp(segmentStart),
             nextStationArrivalTimestamp: Self.timestamp(nextArrival),
             platformHint: platformHint(state)
         )
