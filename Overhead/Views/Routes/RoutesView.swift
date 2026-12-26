@@ -8,6 +8,7 @@ struct FavoritesSection: View {
     @State private var places: [SavedPlace] = []
     @ObservedObject private var installer = LineDataInstaller.shared
     @State private var editorTarget: EditorTarget?
+    @State private var downloadError: String?
     /// Upcoming departures from each favorite's origin, as rail seconds.
     @State private var departuresByPlace: [UUID: [Int]] = [:]
 
@@ -88,6 +89,13 @@ struct FavoritesSection: View {
             }
         }
 #endif
+        .alert("LineData.Error", isPresented: Binding(
+            get: { downloadError != nil }, set: { if !$0 { downloadError = nil } }
+        )) {
+            Button("Shared.OK") {}
+        } message: {
+            Text(downloadError ?? "")
+        }
         .sheet(item: $editorTarget) { target in
             NavigationStack {
                 PlaceEditorView(
@@ -287,7 +295,10 @@ struct FavoritesSection: View {
         let downloading = installer.isDownloading
 
         return Button {
-            Task { try? await installer.sync() }
+            Task {
+                do { try await installer.sync() }
+                catch { downloadError = error.localizedDescription }
+            }
         } label: {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
