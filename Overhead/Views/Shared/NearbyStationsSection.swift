@@ -19,7 +19,6 @@ struct NearbyStationsSection: View {
         (UserDefaults.standard.dictionary(forKey: Self.directionChoicesKey) as? [String: String]) ?? [:]
     /// Full per-direction timetables per hit id, computed off the main thread.
     @State private var timetablesByHit: [String: [StationTimetableData]] = [:]
-    @State private var timetableTarget: NearbyTimetableTarget?
 
     private static let directionChoicesKey = "nearby.directionChoices"
     /// Placeholder until the header and rows are measured.
@@ -65,17 +64,14 @@ struct NearbyStationsSection: View {
             measuredHeaderHeight = 0
             measuredRowHeight = 0
         }
-        .task(id: provider.nearestGroups.map(\.id).joined(separator: "|")) {
+        .task(id: timetableSignature) {
             await recomputeTimetables()
         }
-        .navigationDestination(item: $timetableTarget) { target in
-            StationTimetableView(
-                station: target.hit.station,
-                line: target.hit.line,
-                preferredDirectionId: target.directionId,
-                viewModel: viewModel
-            )
-        }
+    }
+
+    private var timetableSignature: String {
+        let day = ServiceDay.today
+        return provider.nearestGroups.map(\.id).joined(separator: "|") + "|\(day.year)-\(day.month)-\(day.day)"
     }
 
     private func refreshUnlessJourneyActive() {
@@ -315,16 +311,11 @@ struct NearbyStationsSection: View {
             }
             Section {
                 Button {
-                    let directionID = currentDirectionId(timetables, choiceKey: choiceKey)
-                    if let openTabDestination {
-                        openTabDestination(.stationWithDirection(
-                            lineId: hit.line.id,
-                            stationId: hit.station.id,
-                            directionId: directionID
-                        ))
-                    } else {
-                        timetableTarget = NearbyTimetableTarget(hit: hit, directionId: directionID)
-                    }
+                    openTabDestination?(.stationWithDirection(
+                        lineId: hit.line.id,
+                        stationId: hit.station.id,
+                        directionId: currentDirectionId(timetables, choiceKey: choiceKey)
+                    ))
                 } label: {
                     Label("Nearby.OpenTimetable", systemImage: "calendar")
                 }
@@ -472,22 +463,5 @@ struct NearbyStationsSection: View {
             return result
         }.value
         timetablesByHit = computed
-    }
-}
-
-// MARK: - Timetable push target
-
-private struct NearbyTimetableTarget: Identifiable, Hashable {
-    let hit: StationSearchHit
-    let directionId: String?
-    var id: String { hit.id }
-
-    static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.id == rhs.id && lhs.directionId == rhs.directionId
-    }
-
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(id)
-        hasher.combine(directionId)
     }
 }

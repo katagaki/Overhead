@@ -449,8 +449,10 @@ struct FavoritesSection: View {
     // MARK: - Departure computation
 
     private var placesSignature: String {
-        places.map { "\($0.id)|\($0.lineId)|\($0.fromStationId)|\($0.toStationId)" }
-            .joined(separator: ",")
+        // The day and the installed lines too, or the countdown keeps yesterday's timetable or none.
+        let day = ServiceDay.today
+        return places.map { "\($0.id)|\($0.lineId)|\($0.fromStationId)|\($0.viaStationIds.joined(separator: "+"))|\($0.toStationId)" }
+            .joined(separator: ",") + "|\(day.year)-\(day.month)-\(day.day)|\(viewModel.availableLines.count)"
     }
 
     private func recomputeDepartures() async {
