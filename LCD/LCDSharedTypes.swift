@@ -13,14 +13,10 @@ struct TrainJourneyAttributes: ActivityAttributes {
         // Segment target; valid between stations, nil once arrived.
         var nextStationIndex: Int?
         var nextStationName: String
-        var nextStationNameEn: String
         var delayMinutes: Int
         var estimatedArrivalTimestamp: Double
         var statusRaw: String
-        var trackingModeRaw: String
-        var lastRefreshTimestamp: Double
         var departureTimestamp: Double
-        var segmentStartTimestamp: Double
         var nextStationArrivalTimestamp: Double
         var platformHint: String? = nil
 
@@ -50,13 +46,9 @@ struct TrainJourneyAttributes: ActivityAttributes {
     }
 
     let lineName: String
-    let lineNameEn: String
     let lineColorHex: String
     let lineSymbol: String
-    let originName: String
-    let originNameEn: String
     let destinationName: String
-    let destinationNameEn: String
     let trainType: String
     let stationNames: [String]
     let stationNamesEn: [String]

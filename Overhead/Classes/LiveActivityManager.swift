@@ -9,7 +9,6 @@ import Backbone
 final class LiveActivityManager {
 
     private(set) var currentActivity: Activity<TrainJourneyAttributes>?
-    private var lastDelayFetchTime = Date()
     private var scheduledDeparture: Date?
     private var scheduledArrival: Date?
     private var stationTimes: [Date] = []
@@ -63,7 +62,6 @@ final class LiveActivityManager {
             )]
             : legLines
 
-        lastDelayFetchTime = Date()
         (scheduledDeparture, scheduledArrival) = journey.scheduledTimes
         stationTimes = journey.scheduledStationTimes
         activeJourney = journey
@@ -71,13 +69,9 @@ final class LiveActivityManager {
 
         let attributes = TrainJourneyAttributes(
             lineName: journey.line.localizedName,
-            lineNameEn: journey.line.nameEn,
             lineColorHex: lineColorHex,
             lineSymbol: journey.line.lineSymbol,
-            originName: stations.first?.localizedName ?? "",
-            originNameEn: stations.first?.nameEn ?? "",
             destinationName: stations.last?.localizedName ?? "",
-            destinationNameEn: stations.last?.nameEn ?? "",
             trainType: journey.service.trainType.localizedDisplayName,
             stationNames: stations.map(\.localizedName),
             stationNamesEn: Locale.current.language.languageCode == .english ? [] : stations.map(\.nameEn),
@@ -138,14 +132,10 @@ final class LiveActivityManager {
             currentStationIndex: nil,
             nextStationIndex: nil,
             nextStationName: "",
-            nextStationNameEn: "",
             delayMinutes: 0,
             estimatedArrivalTimestamp: Date().timeIntervalSince1970,
             statusRaw: TrainPositionState.Status.arrived.rawValue,
-            trackingModeRaw: "Timetable",
-            lastRefreshTimestamp: Date().timeIntervalSince1970,
             departureTimestamp: scheduledDeparture.map(Self.timestamp) ?? Date().timeIntervalSince1970,
-            segmentStartTimestamp: Date().timeIntervalSince1970,
             nextStationArrivalTimestamp: Date().timeIntervalSince1970
         )
         let content = ActivityContent(state: finalState, staleDate: nil)
@@ -185,11 +175,9 @@ final class LiveActivityManager {
         let delaySeconds = TimeInterval(state.delayMinutes * 60)
         let departure = (scheduledDeparture ?? RailClock.now).addingTimeInterval(delaySeconds)
 
-        var segmentStart = departure
         var nextArrival = (scheduledArrival ?? RailClock.now).addingTimeInterval(delaySeconds)
         if stationTimes.indices.contains(state.segmentFrom),
            stationTimes.indices.contains(state.segmentTo) {
-            segmentStart = stationTimes[state.segmentFrom].addingTimeInterval(delaySeconds)
             nextArrival = stationTimes[state.segmentTo].addingTimeInterval(delaySeconds)
         }
 
@@ -198,14 +186,10 @@ final class LiveActivityManager {
             currentStationIndex: state.currentStationIndex,
             nextStationIndex: state.status == .arrived ? nil : state.segmentTo,
             nextStationName: state.nextStationName,
-            nextStationNameEn: state.nextStationNameEn,
             delayMinutes: state.delayMinutes,
             estimatedArrivalTimestamp: Self.timestamp(state.estimatedArrival),
             statusRaw: state.status.rawValue,
-            trackingModeRaw: state.trackingModeRaw,
-            lastRefreshTimestamp: lastDelayFetchTime.timeIntervalSince1970,
             departureTimestamp: Self.timestamp(departure),
-            segmentStartTimestamp: Self.timestamp(segmentStart),
             nextStationArrivalTimestamp: Self.timestamp(nextArrival),
             platformHint: platformHint(state)
         )
