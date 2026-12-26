@@ -1207,7 +1207,7 @@ public enum StaticTrainData {
                !last.isThrough, !first.isThrough,
                last.staticLine.id == first.staticLine.id,
                last.toStation.id == first.fromStation.id,
-               continuesSameDirection(last, first) {
+               ridesThrough(last, first) {
                 plan.removeLast()
                 segment[0] = TransferLeg(
                     staticLine: first.staticLine,
@@ -1221,14 +1221,12 @@ public enum StaticTrainData {
         return plan.isEmpty ? nil : plan
     }
 
-    private static func continuesSameDirection(_ first: TransferLeg, _ second: TransferLeg) -> Bool {
-        let stations = first.staticLine.stations
-        guard let aFrom = stations.firstIndex(where: { $0.id == first.fromStation.id }),
-              let aTo = stations.firstIndex(where: { $0.id == first.toStation.id }),
-              let bFrom = stations.firstIndex(where: { $0.id == second.fromStation.id }),
-              let bTo = stations.firstIndex(where: { $0.id == second.toStation.id })
-        else { return false }
-        return (aTo > aFrom) == (bTo > bFrom)
+    /// On a loop the merged ride may take the other way round and miss the stop between the legs.
+    static func ridesThrough(_ first: TransferLeg, _ second: TransferLeg) -> Bool {
+        estimatedRide(on: first.staticLine,
+                      fromStationId: first.fromStation.id,
+                      toStationId: second.toStation.id)?
+            .stations.contains { $0.id == second.fromStation.id } ?? false
     }
 
     /// Fewest-minutes route by hop times alone, for when the timetable is set aside.
