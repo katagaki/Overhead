@@ -93,7 +93,14 @@ final class OperatorFavicons: ObservableObject {
                 return
             }
 
-            let fetched = await Self.fetch(url)
+            let fetched: Icon?
+            do {
+                fetched = try await Self.fetch(url)
+            } catch {
+                // Offline says nothing about the site, so leave no stamp and try again next launch.
+                missed.insert(operatorId)
+                return
+            }
             try? FileManager.default.createDirectory(at: Self.cacheDirectory,
                                                      withIntermediateDirectories: true)
             guard let fetched else {
@@ -207,14 +214,15 @@ final class OperatorFavicons: ObservableObject {
     private nonisolated static let userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) "
         + "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
 
-    private nonisolated static func fetch(_ url: URL) async -> Icon? {
+    /// Throws only when the network, not the site, is at fault.
+    private nonisolated static func fetch(_ url: URL) async throws -> Icon? {
         if let image = await fetchViaFinder(url) { return image }
         // Sites that name no icon in their HTML often still serve one at the
         // well-known paths (and some serve PNG bytes as favicon.ico).
         if let image = await fetchWellKnown(url) { return image }
         // Last resort for markup FaviconFinder's parser rejects, like
         // りんかい線's uppercase rel="SHORTCUT ICON".
-        return await fetchFromHTML(url)
+        return try await fetchFromHTML(url)
     }
 
     private nonisolated static func fetchViaFinder(_ url: URL) async -> Icon? {
@@ -248,13 +256,25 @@ final class OperatorFavicons: ObservableObject {
         return usable(best)
     }
 
+    private nonisolated static let offlineCodes: Set<URLError.Code> = [
+        .notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotFindHost, .dnsLookupFailed,
+        .dataNotAllowed, .internationalRoamingOff, .callIsActive,
+    ]
+
     /// Fetches the homepage and scans the markup for icon links itself, with
     /// a case-insensitive rel match.
-    private nonisolated static func fetchFromHTML(_ url: URL) async -> Icon? {
+    private nonisolated static func fetchFromHTML(_ url: URL) async throws -> Icon? {
         var request = URLRequest(url: url)
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
-              (response as? HTTPURLResponse)?.statusCode == 200,
+        let data: Data, response: URLResponse
+        do {
+            (data, response) = try await URLSession.shared.data(for: request)
+        } catch let error as URLError where offlineCodes.contains(error.code) {
+            throw error
+        } catch {
+            return nil
+        }
+        guard (response as? HTTPURLResponse)?.statusCode == 200,
               let html = String(data: data, encoding: .utf8)
                   ?? String(data: data, encoding: .shiftJIS)
         else { return nil }
