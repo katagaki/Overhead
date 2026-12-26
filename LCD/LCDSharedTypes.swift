@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 import ActivityKit
 
-// MARK: - Shared types (must match the main app's definitions)
+// MARK: - Shared types (compiled into the app too)
 
 // MARK: - Live Activity Attributes
 
@@ -29,7 +29,6 @@ struct TrainJourneyAttributes: ActivityAttributes {
         }
 
         var isDelayed: Bool { delayMinutes > 0 }
-        var isTimetableMode: Bool { trackingModeRaw == "Timetable" }
 
         var estimatedArrival: Date {
             Date(timeIntervalSince1970: estimatedArrivalTimestamp)
@@ -37,10 +36,6 @@ struct TrainJourneyAttributes: ActivityAttributes {
 
         var departure: Date {
             Date(timeIntervalSince1970: departureTimestamp)
-        }
-
-        var lastRefresh: Date {
-            Date(timeIntervalSince1970: lastRefreshTimestamp)
         }
     }
 
@@ -117,7 +112,7 @@ struct TrainJourneyAttributes: ActivityAttributes {
     }
 }
 
-// MARK: - Train Position Status (widget-side mirror)
+// MARK: - Train Position Status (mirrors Backbone's, which the widget doesn't link)
 
 enum TrainPositionStatus: String, Codable {
     case onTime = "onTime"
@@ -125,23 +120,4 @@ enum TrainPositionStatus: String, Codable {
     case arrived = "arrived"
     case notStarted = "notStarted"
     case suspended = "suspended"
-}
-
-// MARK: - Color Extension
-
-extension Color {
-    init(hex: String) {
-        let hex = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
-        var int: UInt64 = 0
-        Scanner(string: hex).scanHexInt64(&int)
-        let r, g, b: Double
-        if hex.count == 6 {
-            r = Double((int >> 16) & 0xFF) / 255.0
-            g = Double((int >> 8) & 0xFF) / 255.0
-            b = Double(int & 0xFF) / 255.0
-        } else {
-            r = 0; g = 0; b = 0
-        }
-        self.init(red: r, green: g, blue: b)
-    }
 }

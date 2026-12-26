@@ -1,31 +1,20 @@
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 extension Color {
     /// True when green dominates red — distinguishes Yokohama Green from Ginza, which share the "G" prefix.
-    /// Mirrors the app target's Color.isGreenDominant (LCD target is self-contained, can't import it).
     var isGreenDominant: Bool {
-        #if canImport(UIKit)
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         UIColor(self).getRed(&r, green: &g, blue: &b, alpha: &a)
         return g > r + 0.2
-        #else
-        return false
-        #endif
     }
 
     /// Saitama Railway shares "SR" and its blue passes `isGreenDominant`
     /// (g .40 vs r 0), so Shibayama's green must beat blue too.
     var isShibayamaGreen: Bool {
-        #if canImport(UIKit)
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         UIColor(self).getRed(&r, green: &g, blue: &b, alpha: &a)
         return g > r + 0.2 && g > b
-        #else
-        return false
-        #endif
     }
 }
 
@@ -46,16 +35,12 @@ struct LCDLineSymbolBadge: View {
     private static let keioSymbols: Set<String> = ["KO", "IN"]
     private static let keikyuRingBlue = Color(hex: "#00A7E1")
     private static let keikyuLetterBlue = Color(hex: "#1E50A2")
-    private static let seibuLetterColor = Color(hex: "#414D66")
     private static let rinkaiLightBlue = Color(hex: "#96C7C1")
-    static let minatomiraiWave = Color(hex: "#5FC5EA")
     private static let tamaGreen = Color(hex: "#3C605F")
     static let enodenYellow = Color(hex: "#FFE277")
     static let enodenGreen = Color(hex: "#0C6346")
     static let enodenLetterColor = Color(hex: "#231F20")
     static let seasideIndigo = Color(hex: "#43397E")
-    static let yurikamomeRed = Color(hex: "#E60012")
-
 
     var body: some View {
         switch symbol {
@@ -208,7 +193,7 @@ struct LCDLineSymbolBadge: View {
 
     private var seibuTrainBadge: some View {
         ZStack {
-            LCDSeibuTrainLegs()
+            SeibuTrainLegs()
                 .fill(color)
 
             UnevenRoundedRectangle(
@@ -270,7 +255,7 @@ struct LCDLineSymbolBadge: View {
             .frame(width: 24, height: 24)
             .background(Color.white, in: Circle())
             .overlay(
-                // Thicker than before, but lighter than the Metro ring (4.7)
+                // Lighter than the Metro ring (4.7)
                 Circle()
                     .strokeBorder(color, lineWidth: 3.1)
             )
@@ -314,7 +299,7 @@ struct LCDLineSymbolBadge: View {
     }
 
     private var mitaSymbolBadge: some View {
-        LCDSerifI()
+        SerifI()
             .fill(Color.black)
             .frame(width: 6, height: 8.8)
             .frame(width: 24, height: 24)
@@ -459,7 +444,6 @@ struct LCDStationNumberBadge: View {
     private static let keikyuLetterBlue = Color(hex: "#1E50A2")
     private static let seibuLetterColor = Color(hex: "#111D16")
     private static let sotetsuOrange = Color(hex: "#EE7B01")
-    private static let minatomiraiNavy = Color(hex: "#1F2A54")
     private static let rinkaiLightBlue = Color(hex: "#96C7C1")
     static let minatomiraiWave = Color(hex: "#5FC5EA")
     private static let tamaGreen = Color(hex: "#3C605F")
@@ -505,7 +489,7 @@ struct LCDStationNumberBadge: View {
         } else if Self.keiseiStylePrefixes.contains(prefix) {
             keiseiBadge(prefix: prefix, number: number, condensed: prefix != "HS")
         } else if prefix == "TR" {
-            condensedCircleBadge(prefix: prefix, number: number, ringWidth: dimension * 0.081)
+            condensedCircleBadge(prefix: prefix, number: number)
         } else if prefix == "NT" {
             nipporiToneriBadge(prefix: prefix, number: number)
         } else if prefix == "R" {
@@ -596,20 +580,18 @@ struct LCDStationNumberBadge: View {
         .background(color, in: LCDFlatTopHexagon())
     }
 
-    private func condensedCircleBadge(prefix: String, number: String,
-                                      ringWidth: CGFloat? = nil) -> some View {
+    private func condensedCircleBadge(prefix: String, number: String) -> some View {
         let d = dimension
-        let big = ringWidth != nil
 
         return VStack(spacing: 0) {
             Text(prefix)
-                .font(.system(size: d * (big ? 0.40 : 0.32), weight: .bold).width(.condensed))
-                .frame(height: d * (big ? 0.38 : 0.36))
+                .font(.system(size: d * 0.40, weight: .bold).width(.condensed))
+                .frame(height: d * 0.38)
                 .offset(y: d * 0.04)
 
             Text(number)
-                .font(.system(size: d * (big ? 0.46 : 0.36), weight: .bold).width(.condensed))
-                .frame(height: d * (big ? 0.44 : 0.40))
+                .font(.system(size: d * 0.46, weight: .bold).width(.condensed))
+                .frame(height: d * 0.44)
                 .offset(y: d * -0.04)
         }
         .lineLimit(1)
@@ -773,7 +755,7 @@ struct LCDStationNumberBadge: View {
         .background {
             ZStack(alignment: .top) {
                 color
-                LCDMinatomiraiWave()
+                MinatomiraiWave()
                     .fill(Self.minatomiraiWave)
                     .frame(height: d * 0.20)
                     .offset(y: d * 0.26)
@@ -873,8 +855,7 @@ struct LCDStationNumberBadge: View {
     // MARK: Metro / Toei: circle ring
 
     @ViewBuilder
-    private func circleBadge(prefix: String, number: String,
-                             letterColor: Color = .black) -> some View {
+    private func circleBadge(prefix: String, number: String) -> some View {
         let d = dimension
 
         VStack(spacing: 0) {
@@ -891,7 +872,7 @@ struct LCDStationNumberBadge: View {
         }
         .lineLimit(1)
         .minimumScaleFactor(0.45)
-        .foregroundColor(letterColor)
+        .foregroundColor(.black)
         .frame(width: d, height: d)
         .background(Color.white)
         .clipShape(Circle())
@@ -997,7 +978,7 @@ struct LCDStationNumberBadge: View {
         let d = dimension
 
         VStack(spacing: 0) {
-            LCDSerifI()
+            SerifI()
                 .fill(Color.black)
                 .frame(width: d * 0.175, height: d * 0.235)
                 .frame(height: d * 0.34)
@@ -1236,27 +1217,7 @@ struct LCDStationNumberBadge: View {
     }
 }
 
-// MARK: - Seibu Train Legs (LCD copy)
-
-/// The splayed legs under the Seibu train-front logo. Duplicated from the
-/// main app's SeibuTrainLegs because the LCD target is self-contained.
-/// Saitama New Shuttle's plate. Duplicated from the app target, which the widget can't import.
 /// 都電荒川線's badge is a five-petal cherry blossom.
-struct LCDSerifI: Shape {
-    func path(in rect: CGRect) -> Path {
-        let w = rect.width, h = rect.height
-        // One stroke weight for the stem and both bars.
-        let t = w * 0.34
-        let barW = w * 0.74
-        let barX = rect.minX + (w - barW) / 2
-        var p = Path()
-        p.addRect(CGRect(x: barX, y: rect.minY, width: barW, height: t))
-        p.addRect(CGRect(x: rect.midX - t / 2, y: rect.minY, width: t, height: h))
-        p.addRect(CGRect(x: barX, y: rect.maxY - t, width: barW, height: t))
-        return p
-    }
-}
-
 struct LCDSakuraBlossom: Shape {
     func path(in rect: CGRect) -> Path {
         let c = CGPoint(x: rect.midX, y: rect.midY)
@@ -1271,30 +1232,6 @@ struct LCDSakuraBlossom: Shape {
             path.addEllipse(in: CGRect(x: pc.x - r * 0.38, y: pc.y - r * 0.38,
                                        width: r * 0.76, height: r * 0.76))
         }
-        return path
-    }
-}
-
-/// The swoosh across みなとみらい線's plate.
-struct LCDMinatomiraiWave: Shape {
-    func path(in rect: CGRect) -> Path {
-        let w = rect.width, h = rect.height
-        var path = Path()
-        // One sine period, tapered towards both ends.
-        func wave(_ side: CGFloat) -> [CGPoint] {
-            let inset: CGFloat = 0.07
-            return stride(from: 0.0, through: 1.0, by: 0.025).map { t in
-                let taper = 0.22 + 0.78 * sin(.pi * t)
-                return CGPoint(x: rect.minX + w * (inset + t * (1 - 2 * inset)),
-                               y: rect.minY + h * (0.5 + side * 0.11 * taper
-                                                   + 0.21 * sin(2 * .pi * t)))
-            }
-        }
-        let top = wave(-1), bottom = wave(1).reversed()
-        path.move(to: top[0])
-        top.dropFirst().forEach { path.addLine(to: $0) }
-        bottom.forEach { path.addLine(to: $0) }
-        path.closeSubpath()
         return path
     }
 }
@@ -1333,24 +1270,5 @@ struct LCDFlatTopHexagon: Shape {
         path.addLine(to: CGPoint(x: rect.minX + w * 0.247, y: top + h))
         path.closeSubpath()
         return path
-    }
-}
-
-struct LCDSeibuTrainLegs: Shape {
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        let w = rect.width
-        let h = rect.height
-        p.move(to: CGPoint(x: 0.40 * w, y: 0.60 * h))
-        p.addLine(to: CGPoint(x: 0.53 * w, y: 0.60 * h))
-        p.addLine(to: CGPoint(x: 0.27 * w, y: 1.00 * h))
-        p.addLine(to: CGPoint(x: 0.10 * w, y: 1.00 * h))
-        p.closeSubpath()
-        p.move(to: CGPoint(x: 0.60 * w, y: 0.60 * h))
-        p.addLine(to: CGPoint(x: 0.47 * w, y: 0.60 * h))
-        p.addLine(to: CGPoint(x: 0.73 * w, y: 1.00 * h))
-        p.addLine(to: CGPoint(x: 0.90 * w, y: 1.00 * h))
-        p.closeSubpath()
-        return p
     }
 }

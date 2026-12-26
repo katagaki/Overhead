@@ -23,7 +23,6 @@ public struct FlatTopHexagon: Shape {
     }
 }
 
-/// 都電荒川線's badge is a five-petal cherry blossom.
 /// 三田線's "I" has top and bottom bars; system faces draw a bare stem.
 public struct SerifI: Shape {
     public init() {}
@@ -41,6 +40,7 @@ public struct SerifI: Shape {
     }
 }
 
+/// 都電荒川線's badge is a five-petal cherry blossom.
 public struct SakuraBlossom: Shape {
     public init() {}
     public func path(in rect: CGRect) -> Path {
