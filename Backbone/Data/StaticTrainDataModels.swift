@@ -597,7 +597,7 @@ public enum StaticTrainData {
 
     /// Folders the app can read right now — downloaded, or bundled seed.
     public static var lineFolders: [String] {
-        Catalog.current.lines.map(\.folder).filter(LineDataStore.isPresent)
+        Catalog.current.lines.map(\.folder).filter(LineDataStore.isDownloaded)
     }
 
     private static let linesLock = NSLock()

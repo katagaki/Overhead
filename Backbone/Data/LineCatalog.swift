@@ -160,12 +160,7 @@ public enum Catalog {
     }
 
     private static func load() -> LineCatalog? {
-        if let data = LineDataStore.catalogData(), let catalog = decode(data) { return catalog }
-        // An installed catalog this build cannot read — a newer schema, or a
-        // truncated file — must not leave the app with no network at all: the
-        // bundled seed is always readable by the build that shipped it.
-        if let seed = LineDataStore.bundledCatalogData(), let catalog = decode(seed) { return catalog }
-        return nil
+        LineDataStore.catalogData().flatMap(decode)
     }
 
     static func decode(_ data: Data) -> LineCatalog? {

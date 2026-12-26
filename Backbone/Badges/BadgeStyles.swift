@@ -1,8 +1,8 @@
 import Foundation
 import SwiftUI
 
-/// Styles from `StaticData/BadgeStyles/<id>.json`, and each line's assignment
-/// from `StaticData/Lines/<Folder>/Badge.json`.
+/// Styles from `BadgeStyles/<id>.json`, and each line's assignment
+/// from `Lines/<Folder>/Badge.json`.
 public enum BadgeStyles {
 
     private static let tablesLock = NSLock()

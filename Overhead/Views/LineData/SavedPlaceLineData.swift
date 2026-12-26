@@ -26,7 +26,7 @@ enum SavedPlaceLineData {
     static func missingLines(for place: SavedPlace) -> [CatalogLine] {
         requiredLineIds(for: place)
             .compactMap(Catalog.line(id:))
-            .filter { !LineDataStore.isPresent(folder: $0.folder) }
+            .filter { !LineDataStore.isDownloaded(folder: $0.folder) }
             .sorted { $0.id < $1.id }
     }
 }

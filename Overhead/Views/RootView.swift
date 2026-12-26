@@ -40,7 +40,7 @@ struct RootView: View {
         if Catalog.needsSchemaUpgrade { return true }
         if Catalog.current.lines.isEmpty { return true }
         return !lineDataOnboarded
-            && Catalog.current.lines.contains { !LineDataStore.isPresent(folder: $0.folder) }
+            && Catalog.current.lines.contains { !LineDataStore.isDownloaded(folder: $0.folder) }
     }
 
     /// A conditional GET is cheap, but not on every appearance.
