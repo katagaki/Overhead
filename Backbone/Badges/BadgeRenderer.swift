@@ -313,7 +313,7 @@ public struct StationBadge: View {
         let override = r.kind == "prefix" ? face?.prefixSizes?[prefix] : nil
         let size = (override ?? r.sizeRatio ?? 0.5) * side
         if let family = r.family {
-            return .custom(family, size: size)
+            return .custom(family, fixedSize: size)
         }
         var f = Font.system(size: size, weight: swiftUIWeight(r.weight) ?? .regular)
         switch r.width {
