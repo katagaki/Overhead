@@ -16,6 +16,9 @@ struct CatalogSearchView: View {
     @FocusState private var isFieldFocused: Bool
     @State private var results = Results.empty
     @State private var pendingRouteDestination: StationSearchHit?
+    @Environment(\.openURL) private var openURL
+    @State private var showsLocationDenied = false
+    @State private var showsFixFailed = false
     @State private var isKeyboardUp = false
     @StateObject private var nearbyProvider = NearbyStationsProvider()
 
@@ -106,6 +109,23 @@ struct CatalogSearchView: View {
         }
         .onChange(of: nearbyProvider.nearestStations.map(\.id)) { _, _ in
             completePendingRouteIfPossible()
+        }
+        .onChange(of: nearbyProvider.fixFailed) { _, failed in
+            guard failed, pendingRouteDestination != nil else { return }
+            pendingRouteDestination = nil
+            showsFixFailed = true
+        }
+        .onChange(of: nearbyProvider.authorizationStatus) { _, status in
+            if status == .denied || status == .restricted { pendingRouteDestination = nil }
+        }
+        .alert("Journey.Location.Denied.Title", isPresented: $showsLocationDenied) {
+            Button("Button.OpenSettings") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+            }
+            Button(role: .cancel) {}
+        }
+        .alert("Setup.NoCurrentLocation", isPresented: $showsFixFailed) {
+            Button(role: .close) {}
         }
     }
 
@@ -351,6 +371,8 @@ struct CatalogSearchView: View {
     private func route(to destination: StationSearchHit) {
         if let origin = nearbyProvider.nearestStations.first?.hit {
             onRoute(origin, destination)
+        } else if nearbyProvider.authorizationStatus == .denied || nearbyProvider.authorizationStatus == .restricted {
+            showsLocationDenied = true
         } else {
             pendingRouteDestination = destination
             nearbyProvider.requestPermission(lines: lines)

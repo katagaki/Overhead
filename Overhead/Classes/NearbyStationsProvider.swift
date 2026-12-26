@@ -78,10 +78,13 @@ final class NearbyStationsProvider: NSObject, ObservableObject, CLLocationManage
         }
     }
 
-    /// Prompts for permission — call only from an explicit user tap, never on appear.
+    /// Prompts for permission, or looks again once it is granted — call only from an explicit user tap, never on appear.
     func requestPermission(lines: [TrainLine]) {
         self.lines = lines
-        locationManager.requestWhenInUseAuthorization()
+        switch authorizationStatus {
+        case .authorizedWhenInUse, .authorizedAlways: requestFix()
+        default: locationManager.requestWhenInUseAuthorization()
+        }
     }
 
     /// Refreshes without ever prompting; throttled unless forced.
