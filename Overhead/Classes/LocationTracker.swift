@@ -149,6 +149,8 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         self.lastGoodGPSTime = nil
         self.manualStationIndex = 0
         self.isNearStation = true
+        // A restart that recomputes the same arrived state must still publish it.
+        self.positionState = nil
         self.appliedAccuracy = nil
         self.appliedDistanceFilter = nil
         resetArrivalConfirmation()
