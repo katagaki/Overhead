@@ -151,27 +151,10 @@ struct StationPickerView: View {
     private var directionPicker: some View {
         Picker("Label.Direction", selection: $selectedDirectionIndex) {
             ForEach(Array(directionOptions.enumerated()), id: \.offset) { index, direction in
-                Text(shortDirectionName(of: direction)).tag(index)
+                Text(direction.name.localizedWithoutNote).tag(index)
             }
         }
         .pickerStyle(.segmented)
-    }
-
-    private func shortDirectionName(of direction: StaticLineDirection) -> String {
-        let lang = Locale.current.language.languageCode?.identifier ?? "ja"
-        if lang == "ja" {
-            return direction.nameJa.components(separatedBy: "（")[0]
-        }
-        let name = direction.nameEn.isEmpty ? direction.nameJa : direction.nameEn
-        return name.components(separatedBy: " (")[0]
-    }
-
-    private func fullDirectionName(of direction: StaticLineDirection) -> String {
-        let lang = Locale.current.language.languageCode?.identifier ?? "ja"
-        if lang == "ja" || direction.nameEn.isEmpty {
-            return direction.nameJa
-        }
-        return direction.nameEn
     }
 
     @ViewBuilder
@@ -180,7 +163,7 @@ struct StationPickerView: View {
             Image(systemName: "arrow.right.circle.fill")
                 .foregroundColor(line.color)
             if let direction = selectedDirection {
-                Text(fullDirectionName(of: direction))
+                Text(direction.name.localized)
                     .font(.system(size: 14, weight: .semibold))
             } else {
                 Text("Section.Stations")

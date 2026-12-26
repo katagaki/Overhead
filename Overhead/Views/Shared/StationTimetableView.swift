@@ -437,10 +437,6 @@ struct StationTimetableView: View {
                           systemImage: "moon.circle.fill")
                         .foregroundStyle(.red)
                 }
-                if !departure.trainNumber.isEmpty {
-                    Label(departure.trainNumber, systemImage: "number.circle")
-                        .foregroundStyle(.secondary)
-                }
             }
             .scaledFont(size: 13, weight: .medium)
         }

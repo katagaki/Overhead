@@ -2163,16 +2163,18 @@ public enum StaticTimetableGenerator {
             let direction = line.directions[index]
             let stations = orderedStations(line: line, direction: direction)
             guard stations.contains(where: { $0.id == stationId }),
-                  stations.last?.id != stationId,  // no departures toward a direction from its terminus
+                  line.isLoop || stations.last?.id != stationId,  // no departures toward a direction from its terminus
                   let destination = stations.last
             else { return nil }
 
-            struct Row { let time: String; let type: TrainService.TrainType; let originatesHere: Bool; let destJa: String; let destEn: String }
+            // Two trains can leave in the same minute, so only a repeat of type and destination is dropped.
+            struct Key: Hashable { let minute: Int; let type: TrainService.TrainType; let destination: String }
+            struct Row { let time: String; let originatesHere: Bool; let destination: LocalizedText }
             let stationsById = Dictionary(uniqueKeysWithValues: stations.map { ($0.id, $0) })
             let directionServices = line.timetableRuns != nil
                 ? servicesFor(index).filter { ($0.direction == .outbound) == direction.isAscending }
                 : servicesFor(index)
-            var byMinute: [Int: Row] = [:]
+            var rows: [Key: Row] = [:]
             for service in directionServices {
                 guard let idx = service.timetable.firstIndex(where: { $0.stationId == stationId }),
                       let time = service.timetable[idx].departureTime,
@@ -2180,39 +2182,34 @@ public enum StaticTimetableGenerator {
                 else { continue }
                 let minute = secs / 60
                 let originatesHere = idx == 0 && service.originatesAtStart
-                if let existing = byMinute[minute], existing.originatesHere || !originatesHere { continue }
-                let dest = stationsById[service.destinationStationId] ?? destination
-                byMinute[minute] = Row(
-                    time: time, type: service.trainType, originatesHere: originatesHere,
-                    destJa: service.throughDestinationName ?? dest.name,
-                    destEn: service.throughDestinationNameEn ?? dest.nameEn
-                )
+                let dest = service.throughDestination
+                    ?? (stationsById[service.destinationStationId] ?? destination).names
+                let key = Key(minute: minute, type: service.trainType, destination: dest.ja)
+                if let existing = rows[key], existing.originatesHere || !originatesHere { continue }
+                rows[key] = Row(time: time, originatesHere: originatesHere, destination: dest)
             }
             // Rail order, so post-midnight departures sort after the evening ones.
-            let orderedMinutes = byMinute.keys.sorted {
-                TimetableEntry.railMinutes(fromMinutes: $0) < TimetableEntry.railMinutes(fromMinutes: $1)
+            let ordered = rows.sorted {
+                (TimetableEntry.railMinutes(fromMinutes: $0.key.minute), $0.key.type.rawValue, $0.key.destination)
+                    < (TimetableEntry.railMinutes(fromMinutes: $1.key.minute), $1.key.type.rawValue, $1.key.destination)
             }
-            guard let lastMinute = orderedMinutes.last else { return nil }
+            guard let lastMinute = ordered.last?.key.minute else { return nil }
 
-            let departures = orderedMinutes.enumerated().map { (i, minute) -> StationDeparture in
-                let row = byMinute[minute]!
-                return StationDeparture(
+            let departures = ordered.enumerated().map { (i, entry) -> StationDeparture in
+                StationDeparture(
                     id: "\(line.id).\(direction.id).\(stationId)_\(i)",
-                    departureTime: row.time,
-                    trainType: row.type,
-                    destinationName: row.destJa,
-                    destinationNameEn: row.destEn,
-                    trainNumber: "",
-                    isFirst: row.originatesHere,  // 当駅始発
-                    isLast: minute == lastMinute
+                    departureTime: entry.value.time,
+                    trainType: entry.key.type,
+                    destination: entry.value.destination,
+                    isFirst: entry.value.originatesHere,  // 当駅始発
+                    isLast: entry.key.minute == lastMinute
                 )
             }
 
             return StationTimetableData(
                 stationId: stationId,
                 railDirection: direction.id,
-                railDirectionName: direction.nameJa,
-                railDirectionNameEn: direction.nameEn,
+                railDirectionNames: direction.name,
                 departures: departures
             )
         }

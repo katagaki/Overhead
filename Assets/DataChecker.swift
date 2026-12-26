@@ -323,7 +323,7 @@ struct ContentView: View {
             if timetables.count > 1 {
                 Picker("", selection: $directionIndex) {
                     ForEach(Array(timetables.enumerated()), id: \.offset) { index, data in
-                        Text(data.railDirectionName).tag(index)
+                        Text(data.railDirectionNames.ja).tag(index)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -469,7 +469,7 @@ private struct HourRow: View {
                             .padding(.vertical, 1)
                             .background(row.departure.trainType == .local ? Color.gray.opacity(0.2) : Color.accentColor.opacity(0.25))
                             .clipShape(RoundedRectangle(cornerRadius: 3))
-                        Text(row.departure.destinationName)
+                        Text(row.departure.destination.ja)
                         if row.departure.isFirst {
                             Text("始発").font(.caption2).foregroundStyle(.blue)
                         }

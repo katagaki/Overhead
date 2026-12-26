@@ -409,9 +409,7 @@ struct NearbyStationsSection: View {
         guard let timetable, StaticTrainData.line(withId: hit.line.id)?.isLoop == true else {
             return departure.localizedDestination
         }
-        return timetable.localizedDirectionName
-            .components(separatedBy: "（")[0]
-            .components(separatedBy: " (")[0]
+        return timetable.railDirectionNames.localizedWithoutNote
     }
 
     // MARK: - Direction choice

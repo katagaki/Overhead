@@ -158,7 +158,7 @@ nonisolated enum BoardSnapshotWriter {
             tier: tier(of: departure.trainType),
             destName: departure.localizedDestination,
             // Looked up by the Japanese name; only that one matches the station list.
-            destCode: destinationCode(named: departure.destinationName, line: line),
+            destCode: destinationCode(named: departure.destination.ja, line: line),
             isOrigin: departure.isFirst,
             platform: ascending.flatMap {
                 staticLine.platform(atStationId: stationId, ascending: $0,

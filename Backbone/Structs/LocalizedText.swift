@@ -60,6 +60,12 @@ public struct LocalizedText: Codable, Hashable, Sendable {
         }
     }
 
+    /// `localized` without its bracketed note, e.g. 外回り for 外回り（品川・渋谷方面）.
+    public var localizedWithoutNote: String {
+        localized.components(separatedBy: CharacterSet(charactersIn: "（("))[0]
+            .trimmingCharacters(in: .whitespaces)
+    }
+
     /// Joins two names per language, for the composite lines a through
     /// journey is shown as. A language missing on either side falls back to
     /// Japanese, so the joined name never mixes scripts by accident.
