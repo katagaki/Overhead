@@ -243,7 +243,7 @@ struct LoopLCDView: View {
         return Self.englishNames[name] ?? name
     }
 
-    private static let hubCodes = [
+    static let hubCodes = [
         "JY01": "TYO", "JY03": "AKB", "JY05": "UEN", "JY07": "NPR",
         "JY13": "IKB", "JY17": "SJK", "JY20": "SBY", "JY25": "SGW", "JY28": "HMC", "JY29": "SMB"
     ]

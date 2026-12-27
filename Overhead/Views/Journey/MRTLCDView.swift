@@ -13,11 +13,11 @@ struct MRTLCDView: View {
     private static let designWidth: CGFloat = 360
     private static let designHeight: CGFloat = designWidth * 9 / 16
 
-    private static let panelBlack = Color(hex: "#0B0C10")
-    private static let upcomingGreen = Color(hex: "#97EF78")
-    private static let nextRed = Color(hex: "#DF174F")
-    private static let headlineCoral = Color(hex: "#E84552")
-    private static let trainEndsYellow = Color(hex: "#E7EE75")
+    static let panelBlack = Color(hex: "#0B0C10")
+    static let upcomingGreen = Color(hex: "#97EF78")
+    static let nextRed = Color(hex: "#DF174F")
+    static let headlineCoral = Color(hex: "#E84552")
+    static let trainEndsYellow = Color(hex: "#E7EE75")
 
     // Transfer codes can precede the ridden line in a custom station's
     // slash-separated badge. Select the common trunk before laying out the map.
@@ -225,9 +225,13 @@ struct MRTLCDView: View {
         case .focus: blinkWhite ? .white : Self.nextRed
         case .upcoming: Self.upcomingGreen
         }
-        return Circle()
+        return Self.orb(fill: fill, diameter: diameter, isFocus: isFocus, upcoming: stop.role == .upcoming)
+    }
+
+    static func orb(fill: Color, diameter: CGFloat, isFocus: Bool, upcoming: Bool) -> some View {
+        Circle()
             .fill(fill)
-            .overlay(Circle().fill(LinearGradient(colors: [.white.opacity(stop.role == .upcoming ? 0.58 : 0.39), .clear],
+            .overlay(Circle().fill(LinearGradient(colors: [.white.opacity(upcoming ? 0.58 : 0.39), .clear],
                                                   startPoint: .top, endPoint: .bottom)))
             .overlay(Circle().strokeBorder(Color(hex: "#BCD6FA"), lineWidth: isFocus ? 1.3 : 0.9))
             .frame(width: diameter, height: diameter)

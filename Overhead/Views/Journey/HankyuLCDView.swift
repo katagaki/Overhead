@@ -81,7 +81,7 @@ struct HankyuLCDView: View {
     private static let passedGray = Color(hex: "#93A8BB")
     private static let markerRed = Color(hex: "#E60012")
 
-    private var mapBackground: some View {
+    static var mapBackground: some View {
         LinearGradient(colors: [Color(hex: "#B3D7FA"), Color(hex: "#D6EEFF"), Color(hex: "#CDE9FF")],
                        startPoint: .top, endPoint: .bottom)
     }
@@ -102,7 +102,7 @@ struct HankyuLCDView: View {
                 // On the wide cards, Korean and Chinese occupy the subtitle
                 // row beneath the Japanese display. Maps keep their own language.
                 let cardLanguage: TrainLCDLanguage = language.isLatin ? .en : .ja
-                let kana = cardLanguage == .ja && secondHalf && current.map(hasBadge) != true
+                let kana = cardLanguage == .ja && secondHalf && current.map(Self.hasBadge) != true
                 Group {
                     if phase == .approaching, secondHalf, let next, let platform = HankyuPlatform.resolve(journey: journey, state: state, orientation: orientation),
                        platform.stationID == next.id {
@@ -166,7 +166,7 @@ struct HankyuLCDView: View {
         Self.readings[station.name] ?? LCDStationReadings.reading(for: station)
     }
 
-    private var stationPlate: some View {
+    static var stationPlate: some View {
         let shape = RoundedRectangle(cornerRadius: 3.5, style: .circular)
         return shape.fill(Color.white.opacity(0.8))
             .overlay(shape.strokeBorder(Color(hex: "#8AABCC").opacity(0.52), lineWidth: 0.55))
@@ -178,7 +178,7 @@ struct HankyuLCDView: View {
         let chinese = approaching && language == .zh && !station.nameZhHans.isEmpty
         // On a numbered card the two smaller lines center on the kanji,
         // excluding the badge and the gap to its left.
-        let numbered = hasBadge(station)
+        let numbered = Self.hasBadge(station)
         let badgeSize: CGFloat = 27
         let badgeGap: CGFloat = 11
         // On the unnumbered panel the name sits slightly left of the plate center.
@@ -197,7 +197,7 @@ struct HankyuLCDView: View {
             .offset(x: numbered ? 0 : textOffset)
             .padding(.horizontal, 5)
             .frame(minWidth: 210, minHeight: 40, maxHeight: 40)
-            .background(stationPlate)
+            .background(Self.stationPlate)
             LCDMapLabel(text: secondary,
                         font: LCDFont.gothic(size: 13), color: Self.inkBlack,
                         tracking: language == .ko ? 2.8 : language == .zh ? 1 : 0)
@@ -239,16 +239,20 @@ struct HankyuLCDView: View {
         }
         .offset(x: approaching ? 0 : 3, y: numbered ? -0.3 : -0.8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(mapBackground)
+        .background(Self.mapBackground)
     }
 
-    private func hasBadge(_ station: Station) -> Bool {
+    nonisolated static func hasBadge(_ station: Station) -> Bool {
         let code = station.stationCode
         return code.hasPrefix("HK") && code.count == 4 && code.suffix(2).allSatisfy(\.isNumber)
     }
 
-    @ViewBuilder
     private func hankyuBadge(_ station: Station, size: CGFloat) -> some View {
+        Self.hankyuBadge(station, size: size, lineColor: lineColor)
+    }
+
+    @ViewBuilder
+    static func hankyuBadge(_ station: Station, size: CGFloat, lineColor: Color) -> some View {
         let code = station.stationCode
         if hasBadge(station) {
             // Centre the ink of the two digits. The tabular 1 has extra
@@ -334,7 +338,7 @@ struct HankyuLCDView: View {
                         hankyuBadge(next, size: 19)
                     }
                     .frame(width: 136, height: 35)
-                    .background(stationPlate)
+                    .background(Self.stationPlate)
                     Text(verbatim: "です").frame(width: 37).offset(x: -6)
                 }
                 .font(LCDFont.gothic(size: 9, weight: .bold))
@@ -356,7 +360,7 @@ struct HankyuLCDView: View {
             }
         }
         .foregroundStyle(Self.inkBlack)
-        .background(mapBackground)
+        .background(Self.mapBackground)
     }
 
     // MARK: - Arrival platform
@@ -728,7 +732,7 @@ struct HankyuLCDView: View {
                 Spacer(minLength: 0)
             } else if !compact {
                 let showBadge = (state.currentStationIndex != nil || phase == .approaching)
-                    && station.map(hasBadge) == true
+                    && station.map(Self.hasBadge) == true
                 Spacer(minLength: 4)
                 // The Kobe header leaves a narrower gap either side of
                 // the pale station panel than between the tab and destination.
@@ -768,7 +772,8 @@ struct HankyuLCDView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .lineLimit(1)
         .minimumScaleFactor(0.25)
-        .background(headerBackground(platformGuide: platformGuide, compact: compact))
+        .background(Self.headerBackground(journey: journey, lineColor: lineColor, environment: environment,
+                                          platformGuide: platformGuide, compact: compact))
     }
 
     private func typeTab(language: TrainLCDLanguage, kana: Bool) -> some View {
@@ -823,7 +828,8 @@ struct HankyuLCDView: View {
             .padding(.top, language == .ja ? 3 : 2)
     }
 
-    private func headerBackground(platformGuide: Bool, compact: Bool) -> some View {
+    static func headerBackground(journey: Journey, lineColor: Color, environment: EnvironmentValues,
+                                 platformGuide: Bool, compact: Bool) -> some View {
         // The Kobe platform diagram has a cyan header distinct from the map blue.
         let kobe = ["神戸線", "神戸本線", "阪急神戸線", "阪急神戸本線"].contains(journey.line.name)
         let leftColor = kobe ? Color(hex: platformGuide ? "#009CDE" : "#2075E5")
@@ -882,7 +888,7 @@ struct HankyuLCDView: View {
             columns(model: model, language: language, markerLit: markerLit)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(mapBackground)
+        .background(Self.mapBackground)
     }
 
     // The 12-station express and 16-station local strips have the same end pins.

@@ -1736,6 +1736,27 @@ struct RinkaiLCDView: View {
         .accessibilityLabel(Text(verbatim: name))
     }
 
+    static func dividerStops(classic: Bool, accent: Color, fade: CGFloat) -> [Gradient.Stop] {
+        classic ? [
+            .init(color: .black, location: 0),
+            .init(color: accent, location: fade),
+            .init(color: accent, location: 0.5),
+            .init(color: accent, location: 1 - fade),
+            .init(color: .black, location: 1)
+        ] : [
+            .init(color: .black, location: 0),
+            // On R06 the blue channel reaches full intensity before the
+            // lighter center. Keep both shoulders symmetric for reverse trips.
+            .init(color: Color(hex: "#0B0BBC"), location: 0.15),
+            .init(color: Color(hex: "#3132F6"), location: 0.21),
+            .init(color: Color(hex: "#3E47FC"), location: 0.26),
+            .init(color: Color(hex: "#3E47FC"), location: 0.74),
+            .init(color: Color(hex: "#3132F6"), location: 0.79),
+            .init(color: Color(hex: "#0B0BBC"), location: 0.85),
+            .init(color: .black, location: 1)
+        ]
+    }
+
     private func announcement(_ station: Station?, language: TrainLCDLanguage, phase: LCDPhase, accent: Color) -> some View {
         let type = journey.displayTrainType(at: state)
         let change = journey.lcdNextChange(state)
@@ -1760,24 +1781,7 @@ struct RinkaiLCDView: View {
         let rapid = classic && type == .rapid
         // The classic Local divider fades farther inward than the Rapid one.
         let fade: CGFloat = classic && type == .local ? 0.225 : 0.16
-        let dividerStops: [Gradient.Stop] = classic ? [
-            .init(color: .black, location: 0),
-            .init(color: accent, location: fade),
-            .init(color: accent, location: 0.5),
-            .init(color: accent, location: 1 - fade),
-            .init(color: .black, location: 1)
-        ] : [
-            .init(color: .black, location: 0),
-            // On R06 the blue channel reaches full intensity before the
-            // lighter center. Keep both shoulders symmetric for reverse trips.
-            .init(color: Color(hex: "#0B0BBC"), location: 0.15),
-            .init(color: Color(hex: "#3132F6"), location: 0.21),
-            .init(color: Color(hex: "#3E47FC"), location: 0.26),
-            .init(color: Color(hex: "#3E47FC"), location: 0.74),
-            .init(color: Color(hex: "#3132F6"), location: 0.79),
-            .init(color: Color(hex: "#0B0BBC"), location: 0.85),
-            .init(color: .black, location: 1)
-        ]
+        let dividerStops = Self.dividerStops(classic: classic, accent: accent, fade: fade)
         // The unnumbered display uses a lighter service label than its destination.
         let classicEnglish = classic && language == .en
         // Rapid sits slightly farther right within its shorter chevron.
@@ -2147,7 +2151,7 @@ struct RinkaiLCDView: View {
     }
 }
 
-private struct RinkaiDestination: Shape {
+struct RinkaiDestination: Shape {
     let notchInset: CGFloat
 
     func path(in rect: CGRect) -> Path {

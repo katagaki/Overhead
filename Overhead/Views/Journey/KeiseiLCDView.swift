@@ -1792,8 +1792,13 @@ struct KeiseiLCDView: View {
                     ink: asakusa ? Self.asakusaRed : badgeInk)
     }
 
-    @ViewBuilder
     private func stationRing(_ code: String, dimension: CGFloat, ink: Color, announcement: Bool = false) -> some View {
+        Self.stationRing(code, dimension: dimension, ink: ink, badgeInk: badgeInk, wide: wide, announcement: announcement)
+    }
+
+    @ViewBuilder
+    static func stationRing(_ code: String, dimension: CGFloat, ink: Color, badgeInk: Color,
+                            wide: Bool, announcement: Bool = false) -> some View {
         if !code.isEmpty {
             let prefix = code.prefix(while: \.isLetter)
             let number = code.dropFirst(prefix.count)
@@ -1829,7 +1834,7 @@ struct KeiseiLCDView: View {
     }
 }
 
-private extension Station {
+extension Station {
     // The Keikyu record has no KK number. Both operators advertise A07.
     // Preserve the arriving station ID for timetable and GPS lookups.
     var keiseiDisplayCode: String {

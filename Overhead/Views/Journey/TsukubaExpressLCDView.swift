@@ -846,23 +846,31 @@ struct TsukubaExpressLCDView: View {
             }
         }
         .overlay(alignment: .top) {
-            // The thin rule widens above the service and destination.
-            Path { path in
-                let shoulder = designWidth - (fullWidth ? 220 : 173)
-                path.move(to: .zero)
-                path.addLine(to: CGPoint(x: designWidth, y: 0))
-                path.addLine(to: CGPoint(x: designWidth, y: 4))
-                path.addLine(to: CGPoint(x: shoulder + 4, y: 4))
-                path.addLine(to: CGPoint(x: shoulder, y: 1))
-                path.addLine(to: CGPoint(x: 0, y: 1))
-                path.closeSubpath()
-            }
-            .fill(Color(hex: "#C83340"))
-            .frame(height: 4)
+            Self.headerRule(designWidth: designWidth, fullWidth: fullWidth)
         }
     }
 
+    static func headerRule(designWidth: CGFloat, fullWidth: Bool) -> some View {
+        // The thin rule widens above the service and destination.
+        Path { path in
+            let shoulder = designWidth - (fullWidth ? 220 : 173)
+            path.move(to: .zero)
+            path.addLine(to: CGPoint(x: designWidth, y: 0))
+            path.addLine(to: CGPoint(x: designWidth, y: 4))
+            path.addLine(to: CGPoint(x: shoulder + 4, y: 4))
+            path.addLine(to: CGPoint(x: shoulder, y: 1))
+            path.addLine(to: CGPoint(x: 0, y: 1))
+            path.closeSubpath()
+        }
+        .fill(Color(hex: "#C83340"))
+        .frame(height: 4)
+    }
+
     private func stationBadge(_ station: Station, size: CGFloat, platformHeader: Bool = false) -> some View {
+        Self.stationBadge(station, size: size, classic: classic, platformHeader: platformHeader)
+    }
+
+    static func stationBadge(_ station: Station, size: CGFloat, classic: Bool, platformHeader: Bool = false) -> some View {
         let code = station.stationCode
         let weight: Font.Weight = classic ? .regular : .bold
         // On the TX-3000 guide the numerals nearly touch the TX lettering.
@@ -2099,7 +2107,7 @@ private struct TXCarBody: Shape {
     }
 }
 
-private struct TXBandShape: Shape {
+struct TXBandShape: Shape {
     /// True when the leading (travel-direction) end is the left one.
     var pointsLeft = true
     let classic: Bool

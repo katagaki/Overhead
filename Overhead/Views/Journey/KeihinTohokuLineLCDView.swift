@@ -22,8 +22,8 @@ struct KeihinTohokuLineLCDView: View {
         // the clock, at the same height as the later numbered panel.
         numbered || (language.isLatin && atOrigin) ? 64 : Self.designHeight * 0.3
     }
-    private static let barGray = Color(hex: "#CFD3D8")
-    private static let stationGreen = Color(hex: "#248459")
+    static let barGray = Color(hex: "#CFD3D8")
+    static let stationGreen = Color(hex: "#248459")
 
     var body: some View {
         LCDTimeline(every: 0.5) { context in
@@ -480,7 +480,7 @@ struct KeihinTohokuLineLCDView: View {
 
 }
 
-private struct KeihinNumberBadge: View {
+struct KeihinNumberBadge: View {
     let number: String
     // JR East station numbering, including the later Takanawa Gateway addition.
     private static let hubs = [

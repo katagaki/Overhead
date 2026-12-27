@@ -150,21 +150,24 @@ struct MetroLCDView: View {
                 .ginzaFade(language, enabled: ginza && !reduceMotion, alignment: .trailing)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background {
-            if ginza {
-                LinearGradient(stops: [
-                    .init(color: .white, location: 0),
-                    .init(color: Color(hex: "#E4E4E6"), location: 0.67),
-                    .init(color: Color(hex: "#F1F1F3"), location: 1)
-                ], startPoint: .top, endPoint: .bottom)
-            } else if chiyoda {
-                // A straight edge bisects the destination strip behind the lettering.
-                Color.white.overlay(alignment: .bottom) {
-                    Self.headlineTop.frame(height: destStripHeight / 2)
-                }
-            } else {
-                Color.white.metalBandGradient(.white)
+        .background(Self.stripBackground(ginza: ginza, chiyoda: chiyoda, height: destStripHeight))
+    }
+
+    @ViewBuilder
+    static func stripBackground(ginza: Bool, chiyoda: Bool, height: CGFloat) -> some View {
+        if ginza {
+            LinearGradient(stops: [
+                .init(color: .white, location: 0),
+                .init(color: Color(hex: "#E4E4E6"), location: 0.67),
+                .init(color: Color(hex: "#F1F1F3"), location: 1)
+            ], startPoint: .top, endPoint: .bottom)
+        } else if chiyoda {
+            // A straight edge bisects the destination strip behind the lettering.
+            Color.white.overlay(alignment: .bottom) {
+                Self.headlineTop.frame(height: height / 2)
             }
+        } else {
+            Color.white.metalBandGradient(.white)
         }
     }
 
@@ -298,30 +301,38 @@ struct MetroLCDView: View {
         // otherwise inflate the band, pushing the bottom rule under the
         // progression's white background.
         .frame(height: headlineHeight)
-        .background {
-            if ginza {
-                LinearGradient(stops: [
-                    .init(color: Color(hex: "#F1F1F3"), location: 0),
-                    .init(color: .white, location: 0.48)
-                ], startPoint: .top, endPoint: .bottom)
-            } else {
-                LinearGradient(
-                    stops: [
-                        .init(color: Self.headlineTop, location: 0),
-                        .init(color: Color(hex: "#E8EDF4"), location: 0.55),
-                        .init(color: Color(hex: "#F7F8FA"), location: 1),
-                    ],
-                    startPoint: .top, endPoint: .bottom
-                )
-            }
-        }
+        .background(Self.headlineBackground(ginza: ginza))
         .clipped()
         .overlay(alignment: .bottom) {
-            if ginza {
-                lineColor.frame(height: 1.5)
-            } else {
-                Rectangle().fill(MetalBandGradient.gradient(lineColor)).frame(height: 2)
-            }
+            Self.headlineRule(ginza: ginza, lineColor: lineColor)
+        }
+    }
+
+    @ViewBuilder
+    static func headlineBackground(ginza: Bool) -> some View {
+        if ginza {
+            LinearGradient(stops: [
+                .init(color: Color(hex: "#F1F1F3"), location: 0),
+                .init(color: .white, location: 0.48)
+            ], startPoint: .top, endPoint: .bottom)
+        } else {
+            LinearGradient(
+                stops: [
+                    .init(color: Self.headlineTop, location: 0),
+                    .init(color: Color(hex: "#E8EDF4"), location: 0.55),
+                    .init(color: Color(hex: "#F7F8FA"), location: 1),
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+        }
+    }
+
+    @ViewBuilder
+    static func headlineRule(ginza: Bool, lineColor: Color) -> some View {
+        if ginza {
+            lineColor.frame(height: 1.5)
+        } else {
+            Rectangle().fill(MetalBandGradient.gradient(lineColor)).frame(height: 2)
         }
     }
 
@@ -786,7 +797,7 @@ struct MetroLCDView: View {
 
 // On the single monitor the circle runs into the orange rule. Its lettering
 // is centered in the visible portion, slightly above the circle's center.
-private struct GinzaHeadlineBadge: View {
+struct GinzaHeadlineBadge: View {
     let code: String
     let color: Color
 
@@ -841,7 +852,7 @@ private struct MetalBandGradient: ViewModifier {
     }
 }
 
-private extension View {
+extension View {
     func metalBandGradient(_ base: Color) -> some View {
         modifier(MetalBandGradient(base: base))
     }
