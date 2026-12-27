@@ -38,7 +38,7 @@ private extension WalkLCDContent {
         }
     }
     var detailText: String {
-        if kind == .toStation { return departsInText ?? trainText }
+        if kind == .toStation { return departureStatus ?? trainText }
         return isLoading ? captionText : remainingText
     }
 
@@ -64,7 +64,7 @@ private extension WalkLCDContent {
         }
     }
 
-    func map(_ palette: WalkRouteMap.Palette) -> some View {
+    func map(_ palette: WalkRouteMap.Palette) -> WalkRouteMap? {
         path.map { WalkRouteMap(path: $0, progress: progress, palette: palette, endsAtStation: kind == .toStation) }
     }
 
@@ -149,9 +149,7 @@ private struct MetroWalk: View {
     }
 
     private var guidance: some View {
-        let context = LCDTimelineContext(date: content.now, reduceMotion: content.reduceMotion)
-        let overview = !content.reduceMotion && content.next != nil && context.informationPage(overview: true) == .overview
-        return HStack(spacing: 0) {
+        HStack(spacing: 0) {
             WalkSymbol(name: content.symbol, size: 51, weight: .heavy)
                 .foregroundStyle(red)
                 .frame(width: 82)
@@ -160,21 +158,25 @@ private struct MetroWalk: View {
                     content.label(distance, 37, color: blue, weight: .heavy).frame(height: 44)
                 }
                 content.label(content.turnText, 18).frame(height: 26)
+                if content.isEstimate {
+                    content.label(content.language.noWalkingRouteLabel, 13).frame(height: 22)
+                }
             }
             .padding(.trailing, 8)
-            if !content.isLoading {
+            if let map = content.map(.init(route: content.lineColor, walker: red)) {
                 VStack(spacing: 0) {
-                    content.map(.init(route: content.lineColor, walker: red)).padding(.top, 6)
-                        .padding(.bottom, overview || content.next == nil ? 6 : 0)
-                    if !overview && content.next != nil {
-                        content.label(content.instructionText, 13).frame(height: 22)
+                    map.padding(.top, 6)
+                        .padding(.bottom, content.instructionText == nil ? 6 : 0)
+                    if let instruction = content.instructionText {
+                        content.label(instruction, 13).frame(height: 22)
                     }
                 }
                 .frame(width: 147)
                 .padding(.trailing, 8)
             }
         }
-        .frame(maxHeight: .infinity)
+        .frame(width: content.path == nil ? 253 : nil)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -194,10 +196,17 @@ private struct HankyuWalk: View {
                     .overlay(tab.strokeBorder(.white.opacity(0.8), lineWidth: 0.6))
                 content.label(content.departure == nil ? content.captionText : content.trainText, 12, color: .white, anchor: .leading)
                     .frame(width: 110)
-                Spacer(minLength: 12)
-                content.label(content.timeText, 11, color: .white)
-                    .frame(width: 63, height: 14)
-                    .background(content.isLate ? red : .clear, in: RoundedRectangle(cornerRadius: 1.5))
+                Spacer(minLength: 1)
+                HStack(spacing: 2) {
+                    if content.isLate {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 10)).foregroundStyle(.white)
+                    }
+                    content.label(content.timeText, 11, color: .white)
+                }
+                .padding(.horizontal, 2)
+                .frame(width: 63, height: 14)
+                .background(content.isLate ? red : .clear, in: RoundedRectangle(cornerRadius: 1.5))
                 content.label(content.detailText, 11, color: content.isLate ? .white : ink)
                     .padding(.horizontal, 3)
                     .frame(height: 14)
@@ -209,16 +218,23 @@ private struct HankyuWalk: View {
                                                       environment: environment, platformGuide: false, compact: false))
             Color(hex: "#8F9296").frame(height: 1)
             HStack(spacing: 6) {
-                WalkSymbol(name: content.symbol, size: 36, weight: .heavy)
-                    .foregroundStyle(red)
-                    .frame(width: 49)
                 VStack(spacing: 0) {
-                    if let distance = content.distanceText {
-                        content.label(distance, 29, color: ink).frame(height: 35)
+                    HStack(spacing: 6) {
+                        WalkSymbol(name: content.symbol, size: 36, weight: .heavy)
+                            .foregroundStyle(red)
+                            .frame(width: 49)
+                        VStack(spacing: 0) {
+                            if let distance = content.distanceText {
+                                content.label(distance, 29, color: ink).frame(height: 35)
+                            }
+                            content.label(content.turnText, 14, color: ink).frame(height: 20)
+                        }
                     }
-                    content.label(content.turnText, 14, color: ink).frame(height: 20)
+                    if let instruction = content.instructionText {
+                        content.label(instruction, 11, color: ink).frame(height: 16)
+                    }
                 }
-                .frame(width: 100)
+                .frame(width: 155)
                 VStack(spacing: 1) {
                     content.prompt(size: 11, color: ink).frame(height: 15)
                     HStack(spacing: 4) {
@@ -232,9 +248,7 @@ private struct HankyuWalk: View {
                     .padding(.horizontal, 5)
                     .frame(height: 36)
                     .background(HankyuLCDView.stationPlate)
-                    if content.next != nil {
-                        content.label(content.instructionText, 11, color: ink).frame(height: 15)
-                    } else if !content.isLoading && content.departure != nil {
+                    if content.next != nil && content.departure != nil {
                         content.label(content.remainingText, 11, color: ink).frame(height: 15)
                     }
                 }
@@ -288,21 +302,23 @@ private struct MRTWalk: View {
                 HStack(spacing: 12) {
                     WalkSymbol(name: "figure.walk", size: 21)
                     content.label(content.minutesText, 21, color: MRTLCDView.trainEndsYellow, anchor: .leading)
-                    if !content.isLoading {
+                    if content.next != nil {
                         content.label(content.remainingText, 21, color: .white, anchor: .trailing)
                     }
                 }
                 .font(.system(size: 21, weight: .bold))
                 .frame(height: 38)
-                if content.isLoading {
-                    content.label(content.kind == .toStation ? content.trainText : content.destinationText, 20, color: .white)
+                if let map = content.map(.init(route: MRTLCDView.upcomingGreen, walked: MRTLCDView.nextRed,
+                                               casing: Color(hex: "#8492A8"), end: content.lineColor,
+                                               walker: MRTLCDView.nextRed, lineWidth: 5)) {
+                    map
+                } else if content.isEstimate {
+                    content.label(content.language.noWalkingRouteLabel, 24, color: .white)
                 } else {
-                    content.map(.init(route: MRTLCDView.upcomingGreen, walked: MRTLCDView.nextRed,
-                                      casing: Color(hex: "#8492A8"), end: content.lineColor,
-                                      walker: MRTLCDView.nextRed, lineWidth: 5))
+                    content.label(content.kind == .toStation ? content.trainText : content.destinationText, 20, color: .white)
                 }
-                if content.next != nil {
-                    content.label(content.instructionText, 17, color: .white).frame(height: 26)
+                if content.next != nil, let instruction = content.instructionText {
+                    content.label(instruction, 17, color: .white).frame(height: 26)
                 }
                 HStack(spacing: 6) {
                     if content.isLate { Image(systemName: "exclamationmark.triangle.fill") }
@@ -376,24 +392,33 @@ private struct KeiseiWalk: View {
             .padding(.horizontal, 4)
             .frame(height: 45)
             .background(blue)
-            HStack(spacing: 5) {
-                WalkSymbol(name: content.symbol, size: wide ? 65 : 55, weight: .heavy)
-                    .foregroundStyle(red)
-                    .frame(width: wide ? 95 : 77)
-                VStack(spacing: 0) {
-                    if let distance = content.distanceText {
-                        content.label(distance, wide ? 46 : 38, color: ink).frame(height: 54)
+            HStack(spacing: 8) {
+                VStack(spacing: 5) {
+                    HStack(spacing: 5) {
+                        WalkSymbol(name: content.symbol, size: wide ? 65 : 55, weight: .heavy)
+                            .foregroundStyle(red)
+                            .frame(width: wide ? 95 : 77)
+                        VStack(spacing: 0) {
+                            if let distance = content.distanceText {
+                                content.label(distance, wide ? 46 : 38, color: ink).frame(height: 54)
+                            }
+                            content.label(content.turnText, 20, color: ink).frame(height: 28)
+                        }
                     }
-                    content.label(content.turnText, 20, color: ink).frame(height: 28)
+                    if let instruction = content.instructionText {
+                        content.label(instruction, 15, color: ink)
+                            .padding(.horizontal, 5)
+                            .frame(height: 27)
+                            .background(Color(hex: "#EDF0F6"))
+                    }
                 }
-                if !content.isLoading {
-                    content.map(.init(route: content.lineColor, end: ink, walker: red))
-                        .frame(width: wide ? 190 : 127)
-                        .padding(.vertical, 6)
+                if let map = content.map(.init(route: content.lineColor, end: ink, walker: red)) {
+                    map.frame(width: wide ? 190 : 127).padding(.vertical, 6)
                 }
             }
+            .frame(width: content.path == nil ? (wide ? 315 : 260) : nil)
             .padding(.horizontal, 8)
-            .frame(height: 106)
+            .frame(height: 136.5)
             runBar
             HStack(spacing: 8) {
                 if content.isLate { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.white) }
@@ -405,10 +430,6 @@ private struct KeiseiWalk: View {
             .padding(.horizontal, 13)
             .frame(height: 37)
             .background(content.isLate ? red : .clear)
-            content.label(content.next == nil ? content.destinationText : content.instructionText, 14, color: ink)
-                .padding(.horizontal, 10)
-                .frame(height: 30.5)
-                .background(Color(hex: "#EDF0F6"))
             ink.frame(height: 1.5)
         }
         .background(white)
@@ -417,8 +438,7 @@ private struct KeiseiWalk: View {
 
     private var runBar: some View {
         GeometryReader { geo in
-            if let path = content.path, path.length > 0 {
-                let fraction = min(1, max(0, content.progress.along / path.length))
+            if let fraction = content.progressFraction {
                 let width = geo.size.width - 48
                 Rectangle().fill(.white.opacity(0.45)).frame(width: width * fraction)
                     .offset(x: 24)
@@ -430,7 +450,8 @@ private struct KeiseiWalk: View {
                     .position(x: 24 + width * fraction, y: 6.5)
             }
         }
-        .frame(height: 13)
+        .frame(height: content.progressFraction == nil ? 3 : 13)
         .background(blue)
+        .frame(height: 13)
     }
 }

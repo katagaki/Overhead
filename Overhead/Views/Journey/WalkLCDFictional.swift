@@ -124,7 +124,7 @@ private struct MillenniumWalk: View {
             LCDMapLabel(text: walk.departureText ?? walk.arrivalText ?? (walk.kind == .toStation ? walk.trainText : walk.captionText),
                         font: .system(size: 15, weight: .heavy), color: walk.isLate ? Panel.arrowRed : Panel.panelNavy)
                 .frame(width: 90, height: 19)
-            if let detail = walk.departsInText ?? (walk.isLoading ? nil : walk.remainingText) {
+            if let detail = walk.departureStatus ?? (walk.isLoading ? nil : walk.remainingText) {
                 Text(verbatim: detail).font(.system(size: 11, weight: .bold))
             }
         }
@@ -262,8 +262,8 @@ private struct ExpressWalk: View {
                 Text(verbatim: ja.turnText).font(LCDFont.gothic(size: 22, weight: .bold))
                 Text(verbatim: en.turnText).font(LCDFont.latin(size: 16, weight: .bold)).foregroundStyle(accent)
             }
-            if ja.next != nil {
-                LCDMapLabel(text: ja.instructionText, font: LCDFont.gothic(size: 12, weight: .bold),
+            if let instruction = ja.instructionText {
+                LCDMapLabel(text: instruction, font: LCDFont.gothic(size: 12, weight: .bold),
                             color: .white).frame(height: 16)
             }
         }
@@ -307,9 +307,9 @@ private struct ExpressWalk: View {
                 Text(verbatim: time).foregroundStyle(ja.isLate ? .white : accent)
                 Text(verbatim: en.departureText ?? en.arrivalText ?? "")
                 Spacer(minLength: 0)
-                if let countdown = ja.departsInText {
+                if let countdown = ja.departureStatus {
                     Text(verbatim: countdown)
-                    Text(verbatim: en.departsInText ?? "")
+                    Text(verbatim: en.departureStatus ?? "")
                 } else if !ja.isLoading {
                     Text(verbatim: ja.remainingText)
                 }

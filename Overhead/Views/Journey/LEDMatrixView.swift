@@ -579,10 +579,10 @@ private struct LEDRaster {
         let meters = message.distance.replacingOccurrences(of: " ", with: "")
         let distance = LEDRaster(segments: [.init(text: meters, color: .orange)], breakBetweenSegments: false)
         let label = LEDRaster(segments: [.init(text: message.shortTurn, color: .green)], breakBetweenSegments: false)
-        let room = columns - 20
+        let room = columns - 20 - (message.late ? 6 : 0)
         let labelWidth = min(label.width, room - min(distance.width, 40) - 3)
         let distanceWidth = min(distance.width, room - labelWidth - 3)
-        let start = (columns - 20 - distanceWidth - 3 - labelWidth) / 2
+        let start = (room - distanceWidth - 3 - labelWidth) / 2
         var pixels = [UInt8](repeating: 0, count: columns * Self.rows)
         for row in 0..<Self.rows {
             for col in 0..<16 where message.arrow[row] & (0x8000 >> col) != 0 {
@@ -595,6 +595,10 @@ private struct LEDRaster {
             }
             paste(distance, at: start + 20, span: distanceWidth)
             paste(label, at: start + 23 + distanceWidth, span: labelWidth)
+            if message.late, (1...9).contains(row) || (12...14).contains(row) {
+                let x = start + 26 + distanceWidth + labelWidth
+                for col in x..<(x + 3) { pixels[row * columns + col] = LEDColor.red.rawValue + 1 }
+            }
         }
         width = columns
         dots = pixels

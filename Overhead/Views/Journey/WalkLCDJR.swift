@@ -130,7 +130,7 @@ struct WalkLCDJR: View {
                             color: .white, anchor: loop ? (language.isLatin ? .leading : .trailing) : .center)
                     .frame(height: 22)
             }
-            if !content.isLoading && content.kind == .toStation {
+            if content.next != nil && content.kind == .toStation {
                 LCDMapLabel(text: content.remainingText, font: LCDFont.latin(size: 13, weight: .bold),
                             color: .white, anchor: language.isLatin ? .leading : .trailing)
                     .frame(height: 14)
@@ -236,15 +236,18 @@ struct WalkLCDJR: View {
                             .frame(height: 22)
                     }
                 }
-                Text(verbatim: content.instructionText)
-                    .font(LCDFont.gothic(size: 13, weight: .medium))
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.82)
-                    .foregroundStyle(ink.opacity(0.75))
-                    .frame(height: 29, alignment: .leading)
+                if let instruction = content.instructionText {
+                    Text(verbatim: instruction)
+                        .font(LCDFont.gothic(size: 13, weight: .medium))
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.82)
+                        .foregroundStyle(ink.opacity(0.75))
+                        .frame(height: 29, alignment: .leading)
+                }
             }
             .padding(.horizontal, 12)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(width: content.isEstimate ? 246 : nil)
+            .frame(maxWidth: .infinity, alignment: content.isEstimate ? .center : .leading)
         } else {
             Text(verbatim: content.turnText)
                 .font(LCDFont.label(language, size: 15, weight: .medium))
@@ -258,22 +261,33 @@ struct WalkLCDJR: View {
         HStack(spacing: 6) {
             switch content.kind {
             case .toStation:
+                if content.isLate {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(.white)
+                    if let status = content.departureStatus {
+                        Text(verbatim: status)
+                            .font(LCDFont.label(language, size: 13, weight: .bold))
+                            .foregroundStyle(.white)
+                            .fixedSize()
+                        Color.white.opacity(0.55).frame(width: 1, height: 15)
+                    }
+                }
                 if let departure = content.departureText {
                     Text(verbatim: departure)
                         .font(LCDFont.label(language, size: 14, weight: .bold))
-                        .foregroundStyle(content.isLate ? Color(hex: "#AF0012") : ink)
+                        .foregroundStyle(content.isLate ? .white : ink)
                         .fixedSize()
                 }
                 LCDMapLabel(text: content.trainText, font: LCDFont.label(language, size: 13, weight: .medium),
-                            color: ink, anchor: .leading)
-                if let departsIn = content.departsInText {
+                            color: content.isLate ? .white : ink, anchor: content.isLate ? .trailing : .leading)
+                if !content.isLate, let departsIn = content.departureStatus {
                     Text(verbatim: departsIn)
                         .font(LCDFont.label(language, size: 12, weight: .bold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 3)
-                        .background(Color(hex: content.isLate ? "#D7000F" : "#00793D"),
-                                    in: RoundedRectangle(cornerRadius: 3))
+                        .background(Color(hex: "#00793D"), in: RoundedRectangle(cornerRadius: 3))
                         .fixedSize()
                 }
             case .fromStation:
@@ -289,6 +303,6 @@ struct WalkLCDJR: View {
         }
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(hex: keihin ? "#EAF1F4" : renewed ? "#C0CEE9" : loop ? "#E9EDF2" : "#DFE1E6"))
+        .background(Color(hex: content.isLate ? "#B5091C" : keihin ? "#EAF1F4" : renewed ? "#C0CEE9" : loop ? "#E9EDF2" : "#DFE1E6"))
     }
 }

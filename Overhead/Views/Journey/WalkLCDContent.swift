@@ -55,8 +55,11 @@ struct WalkLCDContent {
             ?? (isEstimate ? language.straightLineLabel : language.walkEndLabel)
     }
 
-    /// The map's own wording, always in the app's language; the destination on the last stretch.
-    var instructionText: String { next?.step.instruction ?? destinationText }
+    var instructionText: String? {
+        if isEstimate { return language.noWalkingRouteLabel }
+        guard let text = next?.step.instruction, !text.isEmpty else { return nil }
+        return text
+    }
 
     // MARK: Destination
 
@@ -104,10 +107,10 @@ struct WalkLCDContent {
     /// "23:00発"
     var departureText: String? { departure.map { language.departureLabel(LCDClock.formatter.string(from: $0)) } }
 
-    /// "発車まで15分"; nil once the train is due out.
-    var departsInText: String? {
-        guard let departure, departure > now else { return nil }
-        return language.departsInLabel(max(0, Int(departure.timeIntervalSince(now) / 60)))
+    var departureStatus: String? {
+        guard let departure else { return nil }
+        if departure <= now { return language.departurePassedLabel }
+        return language.departsInLabel(Int(departure.timeIntervalSince(now) / 60))
     }
 
     /// The rider won't reach the station before the train leaves.
@@ -181,8 +184,10 @@ extension TrainLCDLanguage {
     var walkLoadingLabel: String { pick("経路を検索しています", "Finding the way…", "正在查找路线", "경로를 찾는 중") }
     func departureLabel(_ time: String) -> String { pick("\(time)発", "Dep. \(time)", "\(time)发车", "\(time) 출발") }
     func arrivalLabel(_ time: String) -> String { pick("\(time)着予定", "Arrive \(time)", "预计\(time)到达", "\(time) 도착 예정") }
+    var departurePassedLabel: String { pick("発車時刻経過", "Past departure", "已过发车时间", "출발 시각 지남") }
     func departsInLabel(_ minutes: Int) -> String {
-        pick("発車まで\(minutes)分", "in \(minutes) min", "\(minutes)分钟后发车", "\(minutes)분 후 출발")
+        if minutes == 0 { return pick("まもなく発車", "in <1 min", "即将发车", "곧 출발") }
+        return pick("発車まで\(minutes)分", "in \(minutes) min", "\(minutes)分钟后发车", "\(minutes)분 후 출발")
     }
 
     func turnLabel(_ turn: WalkPath.Turn) -> String {

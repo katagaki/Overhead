@@ -74,7 +74,7 @@ struct WalkLCDRinkaiTsukuba: View {
 
     private var timing: String {
         if let departure = content.departureText {
-            return [departure, content.departsInText].compactMap { $0 }.joined(separator: "  ")
+            return [departure, content.departureStatus].compactMap { $0 }.joined(separator: "  ")
         }
         return content.arrivalText ?? (content.kind == .toStation ? content.trainText : content.captionText)
     }
@@ -121,10 +121,16 @@ struct WalkLCDRinkaiTsukuba: View {
                 LinearGradient(stops: RinkaiLCDView.dividerStops(classic: classic, accent: accent, fade: 0.225),
                                startPoint: .leading, endPoint: .trailing)
                     .frame(height: 3)
-                HStack(spacing: 3) {
-                    turn(36, color: .white, text: .white)
-                    if !content.isLoading {
-                        label(content.turnText, 19, .white, anchor: .leading).frame(width: 84)
+                VStack(spacing: 0) {
+                    HStack(spacing: 3) {
+                        turn(content.instructionText == nil ? 36 : 28, color: .white, text: .white)
+                        if !content.isLoading {
+                            label(content.turnText, 18, .white, anchor: .leading).frame(width: 87)
+                        }
+                    }
+                    if let instruction = content.instructionText {
+                        label(instruction, 14, .white, anchor: .leading)
+                            .padding(.leading, 41).frame(height: 17)
                     }
                 }
                 .padding(.horizontal, 4)
@@ -138,45 +144,45 @@ struct WalkLCDRinkaiTsukuba: View {
     }
 
     private var stripDetails: some View {
-        VStack(spacing: 0) {
+        let fraction = content.progressFraction
+        return VStack(spacing: 0) {
             label(content.kind == .toStation && content.departure != nil ? content.trainText : content.captionText, 14, ink)
-                .padding(.trailing, 28)
-            HStack(spacing: 1) {
-                schedule(17)
-                if content.kind == .fromStation, !content.isLoading {
-                    label(content.remainingText, 15, ink).frame(width: 52)
-                }
+                .padding(.trailing, fraction == nil ? 0 : 60)
+            schedule(17)
+                .frame(height: 27)
+                .padding(.trailing, fraction == nil ? 0 : 39)
+            HStack(spacing: 5) {
+                if content.next != nil { label(content.remainingText, 16, ink) }
+                label(content.clockText, 15, ink)
             }
-            .frame(height: 27).padding(.trailing, 12)
-            label(content.next == nil ? content.clockText : content.instructionText, 16)
+            .padding(.trailing, fraction == nil ? 0 : 26)
         }
-        .padding(.trailing, 44)
-        .padding(.leading, 4)
+        .padding(.horizontal, 4)
         .background {
-            Canvas { context, size in
-                let h = size.height
-                context.translateBy(x: size.width, y: 0)
-                context.scaleBy(x: -1, y: 1)
-                var path = Path()
-                path.move(to: CGPoint(x: 1, y: h))
-                path.addQuadCurve(to: CGPoint(x: 61, y: 0), control: CGPoint(x: 16, y: 24))
-                path.addLine(to: CGPoint(x: 70, y: 0))
-                path.addQuadCurve(to: CGPoint(x: 33, y: h), control: CGPoint(x: 35, y: 30))
-                let blue = Color(hex: "#2724C8")
-                context.fill(path, with: .linearGradient(Gradient(colors: [classic ? blue : Color(hex: "#A3B9FF"), blue]),
-                                                        startPoint: .zero, endPoint: CGPoint(x: 0, y: h * 0.5)))
-                for (x, y, r) in [(49.0, 0.16, 5.5), (30.0, 0.49, 8.5), (20.0, 0.83, 12.0)] {
-                    var rule = Path()
-                    rule.move(to: CGPoint(x: x + r, y: y * h))
-                    rule.addLine(to: CGPoint(x: x + 29, y: y * h + 12))
-                    rule.addLine(to: CGPoint(x: size.width - 5, y: y * h + 12))
-                    context.stroke(rule, with: .color(ink.opacity(0.2)), lineWidth: 0.7)
-                    let dot = CGRect(x: x - r, y: y * h - r * 0.41, width: r * 2, height: r * 0.82)
-                    context.fill(Path(ellipseIn: dot), with: .color(x == 20 ? Color(hex: "#FFE43D") : .white))
-                }
-            }
+            if let fraction { stripProgress(fraction) }
         }
         .background(LinearGradient(colors: [.white, Color(hex: "#ECF0FC")], startPoint: .top, endPoint: .bottom))
+    }
+
+    private func stripProgress(_ fraction: CGFloat) -> some View {
+        Canvas { context, size in
+            let x = size.width - 14
+            let h = size.height
+            var path = Path()
+            path.move(to: CGPoint(x: x, y: h))
+            path.addQuadCurve(to: CGPoint(x: x - 43, y: 0), control: CGPoint(x: x, y: h / 2))
+            let blue = Color(hex: "#2724C8")
+            let fill = Gradient(colors: [classic ? blue : Color(hex: "#879FFF"), blue])
+            context.stroke(path, with: .linearGradient(fill, startPoint: .zero, endPoint: CGPoint(x: 0, y: h / 2)), lineWidth: 14)
+            let t = (8 + (h - 16) * fraction) / h
+            let center = CGPoint(x: x - 43 * t * t, y: h * (1 - t))
+            var walked = context
+            walked.clip(to: Path(CGRect(x: 0, y: center.y, width: size.width, height: h)))
+            walked.stroke(path, with: .color(Color(hex: "#9197AA")), lineWidth: 14)
+            let marker = Path(ellipseIn: CGRect(x: center.x - 6, y: center.y - 6, width: 12, height: 12))
+            context.fill(marker, with: .color(Color(hex: "#FFE43D")))
+            context.stroke(marker, with: .color(ink), lineWidth: 1.5)
+        }
     }
 
     private var rinkaiBoard: some View {
@@ -201,28 +207,19 @@ struct WalkLCDRinkaiTsukuba: View {
                 rail.overlay(Rinkai71000BarOutline().stroke(.white.opacity(0.55), lineWidth: 0.6))
                     .frame(width: 13).padding(.top, 7)
                 destination(27, color: .white).padding(.top, 6)
-                VStack(spacing: 0) {
-                    WalkSymbol(name: "figure.walk", size: 12)
-                        .foregroundStyle(.white)
-                        .frame(width: 31, height: 19)
-                        .background(LinearGradient(colors: [black, Color(hex: "#3E3E48")], startPoint: .top, endPoint: .bottom))
-                        .overlay(Rinkai71000CarPlateOutline().stroke(.white.opacity(0.8), lineWidth: 0.7))
-                    Spacer()
-                    label(content.clockText, 12.5, .white).frame(height: 22)
-                }
-                .frame(width: 42)
+                label(content.clockText, 12.5, .white).frame(width: 38)
             }
             .padding(.horizontal, 6)
             .frame(height: 51)
             .background(black)
             guidance
-            progressBand.frame(height: 16)
+            progressBand
             HStack(spacing: 4) {
                 if content.kind == .toStation, content.departure != nil {
                     label(content.trainText, 12, ink).frame(width: 125)
                 }
                 schedule(16)
-                if !content.isLoading {
+                if content.next != nil {
                     label(content.remainingText, 13, ink).frame(width: 54)
                 }
             }
@@ -240,16 +237,19 @@ struct WalkLCDRinkaiTsukuba: View {
             VStack(spacing: 0) {
                 HStack(spacing: 4) {
                     turn(size, color: rinkai ? red : Color(hex: "#1B2B7A"), text: ink)
+                        .frame(maxWidth: wide ? 184 : 156)
                     if !content.isLoading {
-                        label(content.turnText, wide ? 21 : 16, ink, anchor: .leading).frame(width: wide ? 101 : 73)
+                        label(content.turnText, wide ? 21 : 16, ink, anchor: .leading)
+                            .frame(width: content.isEstimate ? 120 : wide ? 101 : 73)
                     }
                 }
-                if content.next != nil {
-                    label(content.instructionText, wide ? 17 : 14, ink, anchor: .leading)
+                if let instruction = content.instructionText {
+                    label(instruction, wide ? 17 : 14, ink, anchor: .leading)
                         .padding(.leading, size * 1.25 + 6)
                         .frame(height: 20)
                 }
             }
+            .frame(maxWidth: content.path == nil ? (wide ? 310 : 280) : .infinity, maxHeight: .infinity)
             .padding(.vertical, wide ? 0 : 4)
             if let path = content.path {
                 WalkRouteMap(path: path, progress: content.progress,
@@ -265,10 +265,8 @@ struct WalkLCDRinkaiTsukuba: View {
     private var progressBand: some View {
         let rinkai = style == .rinkai71000
         let marker = classic ? Color(hex: "#F2C230") : red
-        let fraction = content.path.map { min(1, max(0, content.progress.along / max(1, $0.length))) } ?? 0
         return GeometryReader { geo in
             let width = geo.size.width
-            let x = (width - 30) * fraction + 15
             ZStack(alignment: .leading) {
                 if rinkai {
                     Rinkai71000LCDView.bandGradient(line)
@@ -279,7 +277,8 @@ struct WalkLCDRinkaiTsukuba: View {
                 } else {
                     line
                 }
-                if !content.isLoading {
+                if let fraction = content.progressFraction {
+                    let x = (width - 30) * fraction + 15
                     LinearGradient(colors: [Color(hex: "#A5AAB4"), Color(hex: "#7A7F8A")],
                                    startPoint: .top, endPoint: .bottom)
                         .frame(width: x)
@@ -294,6 +293,8 @@ struct WalkLCDRinkaiTsukuba: View {
             .clipShape(TXBandShape(pointsLeft: false, classic: classic))
             .clipShape(RoundedRectangle(cornerRadius: rinkai ? 4 : 0))
         }
+        .frame(height: content.progressFraction == nil ? 3 : classic ? 12 : 16)
+        .frame(height: classic ? 12 : 16)
         .padding(.horizontal, 8)
     }
 
@@ -312,7 +313,7 @@ struct WalkLCDRinkaiTsukuba: View {
                 txHeader
                 guidance
             }
-            progressBand.frame(height: classic ? 12 : 16)
+            progressBand
             HStack(spacing: 5) {
                 if classic {
                     label(content.minutesText, 13, .white)
@@ -322,7 +323,7 @@ struct WalkLCDRinkaiTsukuba: View {
                     label(content.trainText, wide ? 14 : 12, ink).frame(width: wide ? 190 : 128)
                 }
                 schedule(classic ? 13 : wide ? 16 : 14)
-                if classic, !content.isLoading {
+                if classic, content.next != nil {
                     label(content.remainingText, 13, ink).frame(width: 60)
                 } else if !classic {
                     label(content.clockText, wide ? 14 : 12, ink).frame(width: 49)
@@ -343,11 +344,9 @@ struct WalkLCDRinkaiTsukuba: View {
                 .frame(width: wide ? 76 : 62, height: 18)
                 .background(Color(hex: "#646A74"))
                 .overlay(Rectangle().strokeBorder(.black.opacity(0.35), lineWidth: 0.65))
-            if !content.isLoading {
+            if content.next != nil {
                 label(content.remainingText, 15, .white).frame(width: wide ? 83 : 60)
             }
-            WalkSymbol(name: "figure.walk", size: 15)
-                .foregroundStyle(.white)
         }
         .padding(.horizontal, 9)
         .frame(height: 30)
