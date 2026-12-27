@@ -27,15 +27,15 @@ struct Rinkai71000LCDView: View {
     private static let minuteBox = CGSize(width: 18, height: 13)
     private static let bandTail: CGFloat = 18
 
-    private var railBlue: Color { lineColor.lcdTint(saturation: 1.3, brightness: 0.81) }
-    private func bandGradient(_ base: Color) -> LinearGradient {
+    private var railBlue: Color { lineColor.rinkaiTint(saturation: 1.3, brightness: 0.81) }
+    static func bandGradient(_ base: Color) -> LinearGradient {
         LinearGradient(
-            colors: [base.lcdTint(saturation: 1.25, brightness: 0.86),
-                     base.lcdTint(saturation: 1.3, brightness: 0.56)],
+            colors: [base.rinkaiTint(saturation: 1.25, brightness: 0.86),
+                     base.rinkaiTint(saturation: 1.3, brightness: 0.56)],
             startPoint: .top, endPoint: .bottom
         )
     }
-    private var boardBackground: Color { lineColor.lcdTint(saturation: 0.045, brightness: 0.975) }
+    private var boardBackground: Color { lineColor.rinkaiTint(saturation: 0.045, brightness: 0.975) }
 
     var body: some View {
         LCDTimeline(every: 0.5) { context in
@@ -303,7 +303,7 @@ struct Rinkai71000LCDView: View {
                     fallback: lineColor
                 ) { color in
                     RoundedRectangle(cornerRadius: 4)
-                        .fill(bandGradient(color))
+                        .fill(Self.bandGradient(color))
                         .frame(maxWidth: .infinity)
                         .frame(height: Self.bandHeight)
                 }
@@ -544,7 +544,7 @@ struct Rinkai71000LCDView: View {
     }
 }
 
-private struct Rinkai71000BarOutline: Shape {
+struct Rinkai71000BarOutline: Shape {
     func path(in rect: CGRect) -> Path {
         var p = Path()
         p.move(to: CGPoint(x: rect.minX, y: rect.maxY))
@@ -555,7 +555,7 @@ private struct Rinkai71000BarOutline: Shape {
     }
 }
 
-private struct Rinkai71000CarPlateOutline: Shape {
+struct Rinkai71000CarPlateOutline: Shape {
     var radius: CGFloat = 4
 
     func path(in rect: CGRect) -> Path {
@@ -589,8 +589,8 @@ private struct Rinkai71000TravelChevron: Shape {
     }
 }
 
-private extension Color {
-    func lcdTint(saturation satFactor: CGFloat, brightness: CGFloat) -> Color {
+extension Color {
+    func rinkaiTint(saturation satFactor: CGFloat, brightness: CGFloat) -> Color {
         #if canImport(UIKit)
         var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         UIColor(self).getHue(&h, saturation: &s, brightness: &b, alpha: &a)

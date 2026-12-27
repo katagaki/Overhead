@@ -18,12 +18,12 @@ struct MillenniumLCDView: View {
     private static let lineY: CGFloat = 11.5
     private static let badgeDiameter: CGFloat = 12
     private static let maxColumns = 9
-    private static let panelNavy = Color(hex: "#19265C")
-    private static let bandBlue = Color(hex: "#2C3F96")
-    private static let highlightYellow = Color(hex: "#FFE45C")
-    private static let plateBlue = Color(hex: "#A9BEE8")
+    static let panelNavy = Color(hex: "#19265C")
+    static let bandBlue = Color(hex: "#2C3F96")
+    static let highlightYellow = Color(hex: "#FFE45C")
+    static let plateBlue = Color(hex: "#A9BEE8")
     private static let passedGray = Color(hex: "#9CA1AC")
-    private static let arrowRed = Color(hex: "#D7000F")
+    static let arrowRed = Color(hex: "#D7000F")
 
     var body: some View {
         GeometryReader { geo in
@@ -284,7 +284,7 @@ struct MillenniumLCDView: View {
 
 // MARK: - Arrow Shape
 
-private struct MillenniumArrowShape: Shape {
+struct MillenniumArrowShape: Shape {
     var pointsLeading = false
 
     func path(in rect: CGRect) -> Path {
@@ -303,7 +303,7 @@ private struct MillenniumArrowShape: Shape {
 
 // MARK: - Slanted Plate Shape
 
-private struct PlateEdgeStripes: Shape {
+struct PlateEdgeStripes: Shape {
     var skew: CGFloat = 26
     var gap: CGFloat = 4
 
@@ -317,7 +317,7 @@ private struct PlateEdgeStripes: Shape {
     }
 }
 
-private struct SlantedPlateShape: Shape {
+struct SlantedPlateShape: Shape {
     var skew: CGFloat = 26
 
     func path(in rect: CGRect) -> Path {

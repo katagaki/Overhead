@@ -699,7 +699,7 @@ struct TrainLCDView: View {
 // MARK: - Shapes
 
 /// Rectangle with an arrow tip on the trailing edge (the destination plate).
-private struct PlateShape: Shape {
+struct PlateShape: Shape {
     func path(in rect: CGRect) -> Path {
         let tip: CGFloat = 9
         var p = Path()
