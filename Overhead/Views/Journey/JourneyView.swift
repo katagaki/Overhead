@@ -69,6 +69,9 @@ struct JourneyView: View {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical, showsIndicators: false) {
                         VStack(spacing: 0) {
+                            walkSection(.toStation, state: state)
+                                .padding(.top, 12)
+
                             VerticalLCDLine(
                                 journey: journey,
                                 state: state,
@@ -90,20 +93,15 @@ struct JourneyView: View {
                                 lcdVisible: lcdVisible
                             )
                             .padding(.horizontal, 24)
-                            .padding(.top, 12)
+                            .padding(.top, session.walkGuide?.toStation == nil ? 12 : 0)
+
+                            walkSection(.fromStation, state: state)
 
                             Spacer(minLength: 40)
                         }
                     }
                     .safeAreaInset(edge: .top) {
-                        StyledTrainLCDView(
-                            style: TrainLCDStyle(stored: lcdStyleRaw),
-                            journey: journey,
-                            state: state,
-                            lineColor: lineColor,
-                            orientation: TrainLCDOrientation(rawValue: lcdOrientationRaw) ?? .left,
-                            selectedCar: session.lcdCarNumber
-                        )
+                        lcd(journey: journey, state: state)
                         .onGeometryChange(for: Bool.self) { geometry in
                             geometry.size.height > 0 && geometry.size.width > 0
                         } action: { lcdVisible = $0 }
@@ -116,6 +114,12 @@ struct JourneyView: View {
                             }
                         }
                         .environment(\.lcdClockPaused, parentClockPaused || scenePhase != .active)
+                        .background {
+                            if let guide = session.walkGuide {
+                                Color.clear.modifier(WalkMapPreloader(guide: guide, style: TrainLCDStyle(stored: lcdStyleRaw),
+                                                                      journey: journey, lineColor: lineColor))
+                            }
+                        }
                         // PiP docks here so restoring animates into the LCD.
                         .overlay {
                             if viewModel.pipSession?.id == session.id {
@@ -198,6 +202,52 @@ struct JourneyView: View {
                 initialAnchorIndex: target.stationIndex,
                 mode: target.mode
             )
+        }
+    }
+
+    // MARK: - LCD
+
+    @ViewBuilder
+    private func lcd(journey: Journey, state: TrainPositionState) -> some View {
+        if session.isWalking, let guide = session.walkGuide {
+            WalkLCDView(guide: guide, style: TrainLCDStyle(stored: lcdStyleRaw), journey: journey, lineColor: lineColor)
+        } else {
+            StyledTrainLCDView(
+                style: TrainLCDStyle(stored: lcdStyleRaw),
+                journey: journey,
+                state: state,
+                lineColor: lineColor,
+                orientation: TrainLCDOrientation(rawValue: lcdOrientationRaw) ?? .left,
+                selectedCar: session.lcdCarNumber
+            )
+        }
+    }
+
+    // MARK: - Walks
+
+    @ViewBuilder
+    private func walkSection(_ kind: JourneyWalk.Kind, state: TrainPositionState) -> some View {
+        if let guide = session.walkGuide, (kind == .toStation ? guide.toStation : guide.fromStation) != nil {
+            JourneyWalkSection(
+                guide: guide,
+                kind: kind,
+                journey: session.journey,
+                canSwitch: canSwitchWalk(kind, state: state),
+                onShowWalk: { session.showWalk(kind) },
+                onShowTrain: { session.showTrain() }
+            )
+            .padding(.horizontal, 24)
+        }
+    }
+
+    private func canSwitchWalk(_ kind: JourneyWalk.Kind, state: TrainPositionState) -> Bool {
+        guard session.isUnderWay else { return false }
+        switch (kind, session.walkPhase) {
+        case (.toStation, .toStation): return true
+        case (.toStation, .riding): return state.status == .notStarted || state.currentStationIndex == 0
+        case (.fromStation, .alighting): return true
+        case (.fromStation, .riding): return state.segmentTo == session.journey.journeyStations.count - 1
+        default: return false
         }
     }
 

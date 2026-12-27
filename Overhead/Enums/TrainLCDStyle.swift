@@ -51,6 +51,14 @@ enum TrainLCDStyle: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Only the marquee styles move on their walking screens.
+    var walkPipFrameInterval: TimeInterval {
+        switch self {
+        case .ledMatrix, .shinkansen, .tube: return pipFrameInterval
+        default: return 1.0
+        }
+    }
+
     /// The rest show their own fixed languages whatever the selection.
     var followsLanguageSelection: Bool {
         switch self {

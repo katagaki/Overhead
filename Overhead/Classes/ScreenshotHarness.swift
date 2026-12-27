@@ -15,6 +15,7 @@ import Backbone
 /// - overhead://lcd?style=<TrainLCDStyle raw value>
 /// - overhead://journey?minutesAgo=45[&line=…&from=…&to=…]
 /// - overhead://ride?from=…&to=…[&at=<ISO 8601>&arrive=1&dep=HH:mm] (opens a search result as a preview)
+/// - overhead://walk?from=<lat,lon,name>&to=<lat,lon,name>[&at=<ISO time>][&start=1] (either end may be a station ID instead)
 /// - overhead://planner?action=search|avoid|departure|arrival|race (race: search, then change To mid-search)
 /// - overhead://timetable[?line=…&station=…&hidePast=0&popover=<train type>]
 /// - overhead://line[?line=…&status=expanded]
@@ -35,6 +36,7 @@ enum ScreenshotCommand {
     case lcdStyle(String)
     case journey(lineId: String, fromId: String, toId: String, minutesAgo: Double)
     case ride(fromId: String, toId: String, at: Date?, arrive: Bool, departure: String?)
+    case walk(from: String, to: String, at: Date?, start: Bool)
     case plannerSearch
     case plannerAvoid
     case plannerDeparture
@@ -87,6 +89,10 @@ enum ScreenshotCommand {
                 arrive: params["arrive"] == "1",
                 departure: params["dep"]
             )
+        case "walk":
+            guard let from = params["from"], let to = params["to"] else { return nil }
+            self = .walk(from: from, to: to, at: params["at"].flatMap { ISO8601DateFormatter().date(from: $0) },
+                         start: params["start"] == "1")
         case "planner":
             switch params["action"] {
             case "avoid": self = .plannerAvoid

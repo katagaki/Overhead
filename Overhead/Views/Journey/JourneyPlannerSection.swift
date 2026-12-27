@@ -698,19 +698,34 @@ struct JourneyPlannerSection: View {
         searchTask = Task {
             let avoided = avoidedLineIds
 
-            let origin = await searchEndpoint(for: from)
-            let destination = origin == nil ? nil : await searchEndpoint(for: to)
+            let start = await searchEndpoint(for: from)
+            let end = start == nil ? nil : await searchEndpoint(for: to)
             guard !Task.isCancelled else { return }
-            guard let origin, let destination else {
+            guard let start, let end else {
                 isSearching = false
                 return
             }
+            let (origin, destination) = (start.endpoint, end.endpoint)
             let endpoints = [origin] + viaSelections.map { .station($0.station) } + [destination]
             let waypoints = endpoints.compactMap(\.nearestStation)
 
+            let links = StaticTrainData.stationLinks()
+            let speed = walkingSpeed
+            func addingWalks(_ candidate: TrainCandidate) -> TrainCandidate {
+                var candidate = candidate
+                candidate.walkToStation = JourneyWalk(
+                    .toStation, place: start.place, station: candidate.fromStation,
+                    access: origin.access(at: candidate.fromStation.id, links: links), speed: speed
+                )
+                candidate.walkFromStation = JourneyWalk(
+                    .fromStation, place: end.place, station: candidate.toStation,
+                    access: destination.access(at: candidate.toStation.id, links: links), speed: speed
+                )
+                return candidate
+            }
+
             if ignoreTimetable {
                 searchWalkMinutes = nil
-                let links = StaticTrainData.stationLinks()
                 let options = await viewModel.searchRouteOptions(
                     stations: waypoints,
                     transferMinutes: walkingSpeed.transferMinutes,
@@ -727,7 +742,7 @@ struct JourneyPlannerSection: View {
                 await ScreenshotStaging.holdSearchResults("planner")
                 #endif
                 guard !Task.isCancelled else { return }
-                candidates = options
+                candidates = options.map(addingWalks)
                 hasSearched = true
                 isSearching = false
                 if candidates.isEmpty {
@@ -772,7 +787,7 @@ struct JourneyPlannerSection: View {
             #endif
             guard !Task.isCancelled else { return }
             searchedDay = ServiceDay(containing: anchor.date)
-            candidates = found
+            candidates = found.map(addingWalks)
             hasSearched = true
             isSearching = false
 
@@ -787,13 +802,15 @@ struct JourneyPlannerSection: View {
 
     /// Places resolve to the stations within walking distance; nil (with
     /// the error set) when there is no fix or nothing nearby.
-    private func searchEndpoint(for endpoint: RouteEndpoint) async -> JourneyViewModel.SearchEndpoint? {
+    private func searchEndpoint(for endpoint: RouteEndpoint) async -> (endpoint: JourneyViewModel.SearchEndpoint, place: WalkPlace?)? {
         let location: CLLocation
+        var name: String?
         switch endpoint {
         case .station(let hit):
-            return .station(hit.station)
+            return (.station(hit.station), nil)
         case .place(let place):
             location = place.location
+            name = place.name
         case .currentLocation:
             let fix = await currentLocation()
             guard !Task.isCancelled else { return nil }
@@ -808,7 +825,7 @@ struct JourneyPlannerSection: View {
             searchError = "Setup.NoStationsNearby"
             return nil
         }
-        return .walk(access)
+        return (.walk(access), WalkPlace(name: name, location: location))
     }
 
     private func currentLocation() async -> CLLocation? {

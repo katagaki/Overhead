@@ -11,17 +11,6 @@ struct LEDMatrixView: View {
     let state: TrainPositionState
     @AppStorage(LCDLanguageRotation.storageKey) private var languagesRaw = ""
 
-    private static let designWidth: CGFloat = 360
-    fileprivate static let gridColumns = 96
-    private static let lineRows = LEDRaster.rows
-    private static let gridRows = lineRows * 2
-    private static let dotPitch: CGFloat = 3.5
-    private static let bezelX: CGFloat = (designWidth - CGFloat(gridColumns) * dotPitch) / 2
-    private static let bezelY: CGFloat = 5
-    private static let designHeight: CGFloat = CGFloat(gridRows) * dotPitch + bezelY * 2
-    private static let staticPageSeconds: Double = 3.8
-    private static let scrollDotsPerSecond: Double = 42
-
     @MainActor private static var pageCache: [String: LEDPanelPages] = [:]
 
     var body: some View {
@@ -29,36 +18,50 @@ struct LEDMatrixView: View {
         let pages = currentPages
         let top = pages.top.filter { languages.contains($0.language) }
         let bottom = pages.bottom.filter { languages.contains($0.language) }
-        GeometryReader { geo in
-            let scale = geo.size.width / Self.designWidth
-            ZStack {
-                // The unlit lenses remain visible across both rows, including
-                // the empty lower row at a stop. Keep the backing uniform.
-                Color(hex: "#241F21")
-                offDots
-                onDots(LEDPanelPages(top: top, bottom: bottom))
-                RoundedRectangle(cornerRadius: 2)
-                    .strokeBorder(Color.white.opacity(0.07), lineWidth: 0.8)
-                    .padding(3)
-            }
-            .frame(width: Self.designWidth, height: Self.designHeight)
-            .scaleEffect(scale, anchor: .topLeading)
-        }
-        .aspectRatio(Self.designWidth / Self.designHeight, contentMode: .fit)
-        .modifier(LCDScreenClip())
-        .modifier(LCDBezel())
+        LEDPanel(pages: LEDPanelPages(top: top, bottom: bottom), departure: originDeparture)
     }
 
-    private var offDots: some View {
-        Canvas { ctx, _ in
-            var grid = Path()
-            for row in 0..<Self.gridRows {
-                for col in 0..<Self.gridColumns {
-                    grid.addEllipse(in: Self.dotRect(col: col, row: row))
+    @MainActor private static var walkCache: [[WalkStripMessage]: LEDPanelPages] = [:]
+
+    static func walk(_ messages: [WalkStripMessage], clock: LCDTimelineContext) -> some View {
+        if let pages = walkCache[messages] { return LEDPanel(pages: pages, departure: nil, clock: clock) }
+        let top = messages.map { LEDPage(raster: LEDRaster(walk: $0), language: $0.language) }
+        var bottom: [LEDPage] = []
+        for message in messages {
+            func append(_ text: String, _ color: LEDColor) {
+                guard !text.isEmpty else { return }
+                let segments = [LEDPage.Segment(text: text, color: color)]
+                var page = LEDPage(language: message.language, segments: segments, scrolls: false)
+                if page.raster.width > LEDPanel.gridColumns {
+                    page = LEDPage(language: message.language, segments: segments, scrolls: true)
                 }
+                bottom.append(page)
             }
-            ctx.fill(grid, with: .color(Color(hex: "#53494B")))
+            if let code = message.stationCode, code.count <= 5 {
+                let station = LEDPage(language: message.language, segments: [
+                    .init(text: code + " ", color: .green),
+                    .init(text: message.destination, color: .orange)
+                ], scrolls: false)
+                if station.raster.width <= LEDPanel.gridColumns {
+                    bottom.append(station)
+                } else {
+                    append(message.destination, .orange)
+                }
+            } else {
+                append(message.destination, .orange)
+            }
+            append(message.minutes, .green)
+            if let time = message.time { append(time, message.late ? .red : .orange) }
+            if let countdown = message.countdown {
+                let text = message.language == .ja ? countdown.replacingOccurrences(of: "発車まで", with: "あと") : countdown
+                append(text, message.late ? .red : .green)
+            }
+            if let instruction = message.instruction { append(instruction, .green) }
         }
+        let pages = LEDPanelPages(top: top, bottom: bottom)
+        if walkCache.count >= 16 { walkCache.removeAll(keepingCapacity: true) }
+        walkCache[messages] = pages
+        return LEDPanel(pages: pages, departure: nil, clock: clock)
     }
 
     // Start both rows together as the train leaves its origin. Match the
@@ -70,90 +73,6 @@ struct LEDMatrixView: View {
               let first = journey.service.timetable.first, first.stationId == journey.boardingStationId,
               let seconds = first.arrivalSeconds() ?? first.departureSeconds() else { return nil }
         return journey.serviceDay.date(atRailSeconds: seconds + state.delayMinutes * 60)
-    }
-
-    private func onDots(_ pages: LEDPanelPages) -> some View {
-        let departure = originDeparture
-        // Scrolling advances 42 columns per second. A 30 Hz clock skips
-        // columns, while stationary name pages only need occasional updates.
-        let scrolling = pages.top.contains(where: \.scrolls) || pages.bottom.contains(where: \.scrolls)
-        return LCDTimeline(animationInterval: scrolling ? 1.0 / 60.0 : 0.1) { context in
-            Canvas { ctx, _ in
-                let start = departure.flatMap { $0 <= context.date ? $0 : nil } ?? Date(timeIntervalSinceReferenceDate: 0)
-                let elapsed = context.date.timeIntervalSince(start)
-                drawLine(ctx, pages: pages.top, elapsed: elapsed, reduceMotion: context.reduceMotion, rowBase: 0)
-                drawLine(ctx, pages: pages.bottom, elapsed: elapsed, reduceMotion: context.reduceMotion, rowBase: Self.lineRows)
-            }
-        }
-    }
-
-    private func drawLine(_ ctx: GraphicsContext, pages: [LEDPage], elapsed: TimeInterval, reduceMotion: Bool, rowBase: Int) {
-        guard !pages.isEmpty else { return }
-        let (page, columnOffset, shown) = frame(at: elapsed, pages: pages, reduceMotion: reduceMotion)
-        for col in 0..<Self.gridColumns {
-            let sourceColumn = col + columnOffset
-            guard shown.contains(sourceColumn) else { continue }
-            for row in 0..<Self.lineRows {
-                let colorIndex = page.raster.dot(column: sourceColumn, row: row)
-                guard colorIndex > 0, let led = LEDColor(rawValue: colorIndex - 1) else { continue }
-                let rect = Self.dotRect(col: col, row: rowBase + row)
-                // Outer LED bloom halo.
-                ctx.fill(
-                    Path(ellipseIn: rect.insetBy(dx: -Self.dotPitch * 0.30, dy: -Self.dotPitch * 0.30)),
-                    with: .color(led.color.opacity(0.16))
-                )
-                // Saturated LED lens body.
-                ctx.fill(
-                    Path(ellipseIn: rect),
-                    with: .color(led.color)
-                )
-                // Bright phosphor center core.
-                ctx.fill(
-                    Path(ellipseIn: rect.insetBy(dx: rect.width * 0.28, dy: rect.height * 0.28)),
-                    with: .color(led.coreColor.opacity(0.6))
-                )
-            }
-        }
-    }
-
-    private static func dotRect(col: Int, row: Int) -> CGRect {
-        CGRect(
-            x: bezelX + CGFloat(col) * dotPitch,
-            y: bezelY + CGFloat(row) * dotPitch,
-            width: dotPitch, height: dotPitch
-        ).insetBy(dx: dotPitch * 0.14, dy: dotPitch * 0.14)
-    }
-
-    // MARK: - Page Cycle
-
-    private func frame(at elapsed: TimeInterval, pages: [LEDPage], reduceMotion: Bool) -> (LEDPage, Int, Range<Int>) {
-        let cycle = pages.reduce(0) { $0 + duration(of: $1, reduceMotion: reduceMotion) }
-        var t = elapsed.truncatingRemainder(dividingBy: cycle)
-        for page in pages {
-            let d = duration(of: page, reduceMotion: reduceMotion)
-            if t < d {
-                let all = 0..<page.raster.width
-                if page.scrolls && reduceMotion {
-                    let windows = page.windows
-                    let window = windows[min(Int(t / Self.staticPageSeconds), windows.count - 1)]
-                    return (page, window.lowerBound - (Self.gridColumns - window.count) / 2, window)
-                }
-                if page.scrolls {
-                    let travelled = Int(t * Self.scrollDotsPerSecond)
-                    return (page, travelled - Self.gridColumns, all)
-                }
-                return (page, -(Self.gridColumns - page.raster.width) / 2, all)
-            }
-            t -= d
-        }
-        return (pages[0], 0, 0..<pages[0].raster.width)
-    }
-
-    private func duration(of page: LEDPage, reduceMotion: Bool) -> Double {
-        guard page.scrolls else { return Self.staticPageSeconds }
-        return reduceMotion
-            ? Double(page.windows.count) * Self.staticPageSeconds
-            : Double(page.raster.width + Self.gridColumns) / Self.scrollDotsPerSecond
     }
 
     // MARK: - Messages
@@ -184,7 +103,7 @@ struct LEDMatrixView: View {
         var top: [LEDPage] = []
         top.append(japaneseHeadline(station.name, dwelling: dwelling))
         if let panels = LEDRaster.numberedStation(station, dwelling: dwelling) {
-            top.append(contentsOf: panels.map { LEDPage(numberedStation: $0) })
+            top.append(contentsOf: panels.map { LEDPage(raster: $0, language: .en) })
         } else {
             top.append(LEDPage(language: .en, segments: dwelling
                 ? [.init(text: TrainLCDLanguage.en.name(station), color: .orange)]
@@ -207,7 +126,7 @@ struct LEDMatrixView: View {
                 top.append(japaneseHeadline(reading, dwelling: dwelling))
             }
         }
-        for index in top.indices where top[index].raster.width > Self.gridColumns {
+        for index in top.indices where top[index].raster.width > LEDPanel.gridColumns {
             top[index].scrolls = true
         }
 
@@ -348,6 +267,146 @@ struct LEDMatrixView: View {
     }
 }
 
+private struct LEDPanel: View {
+    let pages: LEDPanelPages
+    let departure: Date?
+    var clock: LCDTimelineContext?
+
+    private static let designWidth: CGFloat = 360
+    fileprivate static let gridColumns = 96
+    private static let lineRows = LEDRaster.rows
+    private static let gridRows = lineRows * 2
+    private static let dotPitch: CGFloat = 3.5
+    private static let bezelX: CGFloat = (designWidth - CGFloat(gridColumns) * dotPitch) / 2
+    private static let bezelY: CGFloat = 5
+    private static let designHeight: CGFloat = CGFloat(gridRows) * dotPitch + bezelY * 2
+    private static let staticPageSeconds: Double = 3.8
+    private static let scrollDotsPerSecond: Double = 42
+
+    var body: some View {
+        GeometryReader { geo in
+            let scale = geo.size.width / Self.designWidth
+            ZStack {
+                // The unlit lenses remain visible across both rows, including
+                // the empty lower row at a stop. Keep the backing uniform.
+                Color(hex: "#241F21")
+                offDots
+                onDots(pages)
+                RoundedRectangle(cornerRadius: 2)
+                    .strokeBorder(Color.white.opacity(0.07), lineWidth: 0.8)
+                    .padding(3)
+            }
+            .frame(width: Self.designWidth, height: Self.designHeight)
+            .scaleEffect(scale, anchor: .topLeading)
+        }
+        .aspectRatio(Self.designWidth / Self.designHeight, contentMode: .fit)
+        .modifier(LCDScreenClip())
+        .modifier(LCDBezel())
+    }
+
+    private var offDots: some View {
+        Canvas { ctx, _ in
+            var grid = Path()
+            for row in 0..<Self.gridRows {
+                for col in 0..<Self.gridColumns {
+                    grid.addEllipse(in: Self.dotRect(col: col, row: row))
+                }
+            }
+            ctx.fill(grid, with: .color(Color(hex: "#53494B")))
+        }
+    }
+
+    private func onDots(_ pages: LEDPanelPages) -> some View {
+        // Scrolling advances 42 columns per second. A 30 Hz clock skips
+        // columns, while stationary name pages only need occasional updates.
+        let scrolling = pages.top.contains(where: \.scrolls) || pages.bottom.contains(where: \.scrolls)
+        return StripTimeline(clock: clock, scrolling: scrolling, interval: scrolling ? 1.0 / 60.0 : 0.1) { context in
+            Canvas { ctx, _ in
+                let start = departure.flatMap { $0 <= context.date ? $0 : nil } ?? Date(timeIntervalSinceReferenceDate: 0)
+                let elapsed = context.date.timeIntervalSince(start)
+                let top: [LEDPage]
+                if clock != nil, !pages.bottom.isEmpty {
+                    let language = frame(at: elapsed, pages: pages.bottom, reduceMotion: context.reduceMotion).0.language
+                    top = pages.top.filter { $0.language == language }
+                } else {
+                    top = pages.top
+                }
+                drawLine(ctx, pages: top, elapsed: elapsed, reduceMotion: context.reduceMotion, rowBase: 0)
+                drawLine(ctx, pages: pages.bottom, elapsed: elapsed, reduceMotion: context.reduceMotion, rowBase: Self.lineRows)
+            }
+        }
+    }
+
+    private func drawLine(_ ctx: GraphicsContext, pages: [LEDPage], elapsed: TimeInterval, reduceMotion: Bool, rowBase: Int) {
+        guard !pages.isEmpty else { return }
+        let (page, columnOffset, shown) = frame(at: elapsed, pages: pages, reduceMotion: reduceMotion)
+        for col in 0..<Self.gridColumns {
+            let sourceColumn = col + columnOffset
+            guard shown.contains(sourceColumn) else { continue }
+            for row in 0..<Self.lineRows {
+                let colorIndex = page.raster.dot(column: sourceColumn, row: row)
+                guard colorIndex > 0, let led = LEDColor(rawValue: colorIndex - 1) else { continue }
+                let rect = Self.dotRect(col: col, row: rowBase + row)
+                // Outer LED bloom halo.
+                ctx.fill(
+                    Path(ellipseIn: rect.insetBy(dx: -Self.dotPitch * 0.30, dy: -Self.dotPitch * 0.30)),
+                    with: .color(led.color.opacity(0.16))
+                )
+                // Saturated LED lens body.
+                ctx.fill(
+                    Path(ellipseIn: rect),
+                    with: .color(led.color)
+                )
+                // Bright phosphor center core.
+                ctx.fill(
+                    Path(ellipseIn: rect.insetBy(dx: rect.width * 0.28, dy: rect.height * 0.28)),
+                    with: .color(led.coreColor.opacity(0.6))
+                )
+            }
+        }
+    }
+
+    private static func dotRect(col: Int, row: Int) -> CGRect {
+        CGRect(
+            x: bezelX + CGFloat(col) * dotPitch,
+            y: bezelY + CGFloat(row) * dotPitch,
+            width: dotPitch, height: dotPitch
+        ).insetBy(dx: dotPitch * 0.14, dy: dotPitch * 0.14)
+    }
+
+    // MARK: - Page Cycle
+
+    private func frame(at elapsed: TimeInterval, pages: [LEDPage], reduceMotion: Bool) -> (LEDPage, Int, Range<Int>) {
+        let cycle = pages.reduce(0) { $0 + duration(of: $1, reduceMotion: reduceMotion) }
+        var t = elapsed.truncatingRemainder(dividingBy: cycle)
+        for page in pages {
+            let d = duration(of: page, reduceMotion: reduceMotion)
+            if t < d {
+                let all = 0..<page.raster.width
+                if page.scrolls && reduceMotion {
+                    let windows = page.windows
+                    let window = windows[min(Int(t / Self.staticPageSeconds), windows.count - 1)]
+                    return (page, window.lowerBound - (Self.gridColumns - window.count) / 2, window)
+                }
+                if page.scrolls {
+                    let travelled = Int(t * Self.scrollDotsPerSecond)
+                    return (page, travelled - Self.gridColumns, all)
+                }
+                return (page, -(Self.gridColumns - page.raster.width) / 2, all)
+            }
+            t -= d
+        }
+        return (pages[0], 0, 0..<pages[0].raster.width)
+    }
+
+    private func duration(of page: LEDPage, reduceMotion: Bool) -> Double {
+        guard page.scrolls else { return Self.staticPageSeconds }
+        return reduceMotion
+            ? Double(page.windows.count) * Self.staticPageSeconds
+            : Double(page.raster.width + Self.gridColumns) / Self.scrollDotsPerSecond
+    }
+}
+
 // MARK: - LED Page
 
 private struct LEDPanelPages {
@@ -367,9 +426,9 @@ private struct LEDPage {
     let raster: LEDRaster
     let windows: [Range<Int>]
 
-    init(numberedStation: LEDRaster) {
-        language = .en
-        raster = numberedStation
+    init(raster: LEDRaster, language: TrainLCDLanguage) {
+        self.language = language
+        self.raster = raster
         scrolls = false
         windows = [0..<raster.width]
     }
@@ -391,7 +450,7 @@ private struct LEDPage {
         // same continuous bitmap still drives the ordinary scrolling strip.
         let cuts = [0] + raster.pageStarts + [raster.width]
         windows = zip(cuts, cuts.dropFirst()).flatMap { start, end in
-            LCDRasterPaging.windows(width: end - start, visible: LEDMatrixView.gridColumns,
+            LCDRasterPaging.windows(width: end - start, visible: LEDPanel.gridColumns,
                                     breaks: Set(raster.breaks.map { $0 - start }),
                                     preferred: Set(raster.preferred.map { $0 - start })) { col in
                 (0..<LEDRaster.rows).allSatisfy { raster.dot(column: start + col, row: $0) == 0 }
@@ -515,8 +574,37 @@ private struct LEDRaster {
         return pieces.map { LEDRaster(compactName: $0, number: "(\(prefix)-\(code.suffix(2)))", dwelling: dwelling) }
     }
 
+    init(walk message: WalkStripMessage) {
+        let columns = LEDPanel.gridColumns
+        let meters = message.distance.replacingOccurrences(of: " ", with: "")
+        let distance = LEDRaster(segments: [.init(text: meters, color: .orange)], breakBetweenSegments: false)
+        let label = LEDRaster(segments: [.init(text: message.shortTurn, color: .green)], breakBetweenSegments: false)
+        let room = columns - 20
+        let labelWidth = min(label.width, room - min(distance.width, 40) - 3)
+        let distanceWidth = min(distance.width, room - labelWidth - 3)
+        let start = (columns - 20 - distanceWidth - 3 - labelWidth) / 2
+        var pixels = [UInt8](repeating: 0, count: columns * Self.rows)
+        for row in 0..<Self.rows {
+            for col in 0..<16 where message.arrow[row] & (0x8000 >> col) != 0 {
+                pixels[row * columns + start + col] = (message.late ? LEDColor.red : .orange).rawValue + 1
+            }
+            func paste(_ raster: LEDRaster, at x: Int, span: Int) {
+                for col in 0..<span {
+                    pixels[row * columns + x + col] = raster.dot(column: col * raster.width / span, row: row)
+                }
+            }
+            paste(distance, at: start + 20, span: distanceWidth)
+            paste(label, at: start + 23 + distanceWidth, span: labelWidth)
+        }
+        width = columns
+        dots = pixels
+        breaks = []
+        preferred = []
+        pageStarts = []
+    }
+
     private init(compactName: String, number: String, dwelling: Bool) {
-        let columns = LEDMatrixView.gridColumns
+        let columns = LEDPanel.gridColumns
         var pixels = [UInt8](repeating: 0, count: columns * Self.rows)
         func write(_ text: String, x: Int, y: Int, color: LEDColor) {
             for (i, character) in text.enumerated() {
@@ -640,7 +728,7 @@ private struct LEDRaster {
         var wordStart = 0
         var internalCuts = Set<Int>()
         func finishWord(at end: Int) {
-            let limit = LEDMatrixView.gridColumns
+            let limit = LEDPanel.gridColumns
             var start = wordStart
             while end - start > limit {
                 let pages = (end - start + limit - 1) / limit

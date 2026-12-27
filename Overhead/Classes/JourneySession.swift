@@ -41,12 +41,19 @@ final class JourneySession: ObservableObject, Identifiable {
     /// A previewed journey only follows the timetable on screen.
     @Published private(set) var isStarted = false
     @Published private(set) var locationAccess: LocationAccess = .undetermined
+    /// Leads the way when the trip starts or ends somewhere other than a station.
+    @Published private(set) var walkGuide: WalkGuide?
+    @Published private(set) var walkPhase: WalkGuide.Phase = .idle
 
     var isUnderWay: Bool { isStarted && !hasArrived }
+
+    /// Walking directions take the LCD's place while the rider is on foot.
+    var isWalking: Bool { walkPhase == .toStation || walkPhase == .fromStation }
 
     private let liveActivity = LiveActivityManager()
     private lazy var locationTracker = LocationTracker(liveActivity: liveActivity)
     private var cancellables = Set<AnyCancellable>()
+    private var walkObservation: AnyCancellable?
     private var pendingActivityStart: (() -> Void)?
     private var isTracking = false
     private var previewTimer: Timer?
@@ -73,11 +80,14 @@ final class JourneySession: ObservableObject, Identifiable {
         line: TrainLine,
         legLines: [TrainJourneyAttributes.LegLine] = [],
         legColors: [LegColor] = [],
-        transferLines: [String: TrainLine] = [:]
+        transferLines: [String: TrainLine] = [:],
+        walkGuide: WalkGuide? = nil
     ) {
         self.journey = journey
         self.line = line
+        self.walkGuide = walkGuide
         bindLocationTracker()
+        bindWalkGuide()
         install(journey: journey, line: line, legLines: legLines,
                 legColors: legColors, transferLines: transferLines)
     }
@@ -85,7 +95,8 @@ final class JourneySession: ObservableObject, Identifiable {
     convenience init(candidate: TrainCandidate) {
         let parts = Self.parts(of: candidate)
         self.init(journey: parts.journey, line: candidate.journeyLine, legLines: parts.legLines,
-                  legColors: parts.legColors, transferLines: parts.transferLines)
+                  legColors: parts.legColors, transferLines: parts.transferLines,
+                  walkGuide: WalkGuide(toStation: candidate.walkToStation, fromStation: candidate.walkFromStation))
     }
 
     /// Screenshot harness and previews: a fixed state, nothing tracked.
@@ -152,6 +163,39 @@ final class JourneySession: ObservableObject, Identifiable {
             .store(in: &cancellables)
     }
 
+    private func bindWalkGuide() {
+        guard let walkGuide else { return }
+        walkGuide.onFinish = { [weak self] in self?.finishOnFoot() }
+        walkObservation = walkGuide.$phase
+            .removeDuplicates()
+            .sink { [weak self] phase in
+                guard let self else { return }
+                self.walkPhase = phase
+                self.locationTracker.holdsAtOrigin = phase == .toStation
+                // The published phase is only readable once this returns.
+                Task { @MainActor in LCDPiPManager.shared.refreshArmedFrameIfNeeded() }
+            }
+    }
+
+    /// A changed journey keeps the walks whose stations it still uses.
+    private func updateWalks() {
+        guard let walkGuide else { return }
+        let links = StaticTrainData.stationLinks()
+        func keeps(_ walk: JourneyWalk?, at station: Station?) -> Bool {
+            guard let walk, let station else { return false }
+            return links.isSameStation(walk.station.id, station.id) || StationLinks.isSamePlace(walk.station, station)
+        }
+        let stations = journey.journeyStations
+        walkGuide.retain(toStation: keeps(walkGuide.toStation, at: stations.first),
+                         fromStation: keeps(walkGuide.fromStation, at: stations.last))
+        walkGuide.departure = journey.hasSchedule ? journey.scheduledTimes.departure : nil
+        guard walkGuide.isEmpty else { return }
+        walkGuide.stop()
+        walkObservation = nil
+        self.walkGuide = nil
+        walkPhase = .idle
+    }
+
     // MARK: - Install
 
     /// Replaces the journey; the Live Activity restarts rather than updates.
@@ -172,6 +216,7 @@ final class JourneySession: ObservableObject, Identifiable {
         self.transferLines = transferLines
         self.legLines = legLines
         self.legColors = legColors
+        updateWalks()
 
         if isStarted {
             beginTracking()
@@ -268,6 +313,7 @@ final class JourneySession: ObservableObject, Identifiable {
     private func beginTracking() {
         stopPreview()
         isTracking = true
+        walkGuide?.start()
         locationTracker.startTracking(journey: journey, delay: nil)
         positionState = journey.hasSchedule
             ? TrainPositionEngine.computePosition(journey: journey, delay: nil)
@@ -276,7 +322,7 @@ final class JourneySession: ObservableObject, Identifiable {
         if let state = positionState {
             startLiveActivity(state: state)
         }
-        JourneyNotificationManager.shared.schedule(id: id, journey: journey, transferLines: transferLines)
+        scheduleNotifications()
     }
 
     /// The timetable alone moves the preview, paused while backgrounded.
@@ -332,6 +378,7 @@ final class JourneySession: ObservableObject, Identifiable {
         stopPreview()
         if isTracking { locationTracker.stopTracking() }
         isTracking = false
+        walkGuide?.stop()
         liveActivity.endActivity()
         JourneyNotificationManager.shared.cancel(id: id)
         pendingActivityStart = nil
@@ -348,6 +395,27 @@ final class JourneySession: ObservableObject, Identifiable {
 
     private func finishOnArrival() {
         guard isTracking else { return }
+        if walkGuide?.alight() == true {
+            leaveTrain()
+            return
+        }
+        finish(at: journey.journeyStations.last?.localizedName)
+    }
+
+    private func finishOnFoot() {
+        guard isUnderWay else { return }
+        finish(at: walkGuide?.fromStation?.place.name ?? journey.journeyStations.last?.localizedName)
+    }
+
+    /// The train part is over, but the journey goes on on foot.
+    private func leaveTrain() {
+        locationTracker.stopTracking()
+        isTracking = false
+        liveActivity.endActivity()
+        pendingActivityStart = nil
+    }
+
+    private func finish(at destination: String?) {
         // Location was keeping a backgrounded app alive; hold on until the
         // Live Activity has ended and the alert has been posted.
         let app = UIApplication.shared
@@ -356,10 +424,10 @@ final class JourneySession: ObservableObject, Identifiable {
 
         locationTracker.stopTracking()
         isTracking = false
+        walkGuide?.stop()
         let ending = liveActivity.endActivity()
         pendingActivityStart = nil
         hasArrived = true
-        let destination = journey.journeyStations.last
         Task {
             await ending?.value
             if let destination {
@@ -371,14 +439,36 @@ final class JourneySession: ObservableObject, Identifiable {
 
     // MARK: - Controls
 
+    func showTrain() {
+        walkGuide?.showTrain()
+    }
+
+    func showWalk(_ kind: JourneyWalk.Kind) {
+        switch kind {
+        case .toStation:
+            walkGuide?.showWalkToStation()
+        case .fromStation:
+            guard isTracking, walkGuide?.alight(confirmed: true) == true else { return }
+            leaveTrain()
+        }
+    }
+
     func stepManualStation(_ delta: Int) {
+        walkGuide?.showTrain()
         locationTracker.stepManualStation(delta)
     }
 
     /// Re-applies the alert settings to this journey.
     func rescheduleNotifications() {
         guard isStarted else { return }
-        JourneyNotificationManager.shared.schedule(id: id, journey: journey, transferLines: transferLines)
+        scheduleNotifications()
+    }
+
+    private func scheduleNotifications() {
+        JourneyNotificationManager.shared.schedule(
+            id: id, journey: journey, transferLines: transferLines,
+            walkToStation: TimeInterval(walkGuide.flatMap { guide in guide.toStation.map(guide.plannedSeconds) } ?? 0)
+        )
     }
 
     // MARK: - Transfers

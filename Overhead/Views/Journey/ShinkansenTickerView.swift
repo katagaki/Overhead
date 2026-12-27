@@ -50,6 +50,10 @@ struct ShinkansenTickerView: View {
     }
 
     var body: some View {
+        Self.panel(window)
+    }
+
+    private static func panel(_ window: some View) -> some View {
         GeometryReader { geo in
             let scale = geo.size.width / Self.designWidth
             window
@@ -388,21 +392,85 @@ struct ShinkansenTickerView: View {
                 } else {
                     guard let arrivals else { return }
                     let frames = phase == .dwelling ? arrivals.stopped : arrivals.approaching
-                    var time = elapsed.truncatingRemainder(dividingBy: frames.reduce(0) { $0 + $1.duration })
-                    for frame in frames {
-                        if time < frame.duration {
-                            frame.top.draw(in: ctx, size: row, y: 0)
-                            let offset = frame.scrolls ? Self.columns - floor(time * Self.smallSpeed) : 0
-                            frame.bottom?.draw(in: ctx, size: row, y: row.height, x: offset)
-                            break
-                        }
-                        time -= frame.duration
-                    }
+                    Self.draw(frames, elapsed: elapsed, in: ctx, row: row)
                 }
                 ctx.draw(Self.dotMask, in: CGRect(origin: .zero, size: size))
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 2))
+    }
+
+    private static func draw(_ frames: [ArrivalFrame], elapsed: TimeInterval, in ctx: GraphicsContext, row: CGSize) {
+        var time = elapsed.truncatingRemainder(dividingBy: frames.reduce(0) { $0 + $1.duration })
+        for frame in frames {
+            if time < frame.duration {
+                frame.top.draw(in: ctx, size: row, y: 0)
+                let offset = frame.scrolls ? Self.columns - floor(time * Self.smallSpeed) : 0
+                frame.bottom?.draw(in: ctx, size: row, y: row.height, x: offset)
+                break
+            }
+            time -= frame.duration
+        }
+    }
+
+    private struct WalkKey: Hashable {
+        let messages: [WalkStripMessage]
+        let reduceMotion: Bool
+    }
+
+    @MainActor private static var walkCache: [WalkKey: [ArrivalFrame]] = [:]
+
+    static func walk(_ messages: [WalkStripMessage], clock: LCDTimelineContext) -> some View {
+        let frames = walkFrames(messages, reduceMotion: clock.reduceMotion)
+        return panel(StripTimeline(clock: clock, scrolling: frames.contains(where: \.scrolls)) { context in
+            Canvas { ctx, size in
+                let bounds = CGRect(origin: .zero, size: size)
+                ctx.fill(Path(bounds), with: .color(Color(hex: "#101017")))
+                draw(frames, elapsed: context.date.timeIntervalSinceReferenceDate, in: ctx,
+                     row: CGSize(width: size.width, height: size.height / 2))
+                ctx.draw(dotMask, in: bounds)
+            }
+        }.clipShape(RoundedRectangle(cornerRadius: 2)))
+    }
+
+    private static func walkFrames(_ messages: [WalkStripMessage], reduceMotion: Bool) -> [ArrivalFrame] {
+        let key = WalkKey(messages: messages, reduceMotion: reduceMotion)
+        if let cached = walkCache[key] { return cached }
+        var frames = [ArrivalFrame]()
+        for message in messages {
+            let top = SmallLine([message.distance, message.turn].filter { !$0.isEmpty }.joined(separator: "  "),
+                                color: message.late ? red : serviceGreen, arrow: message.arrow)
+            func append(_ text: String, color: Color = white, moving: Bool = true) {
+                guard !text.isEmpty else { return }
+                if moving && SmallLine.measure(text) > columns {
+                    if !reduceMotion {
+                        let line = SmallLine(text, color: color, scrolling: true)
+                        frames.append(ArrivalFrame(top: top, bottom: line, duration: (columns + line.width) / smallSpeed, scrolls: true))
+                        return
+                    }
+                    let pages = LCDTextPaging.pages([.init(text: text, style: 0)], width: columns) { SmallLine.measure($0.text) }
+                    for page in pages { append(page.map(\.text).joined(), color: color, moving: false) }
+                    return
+                }
+                frames.append(ArrivalFrame(top: top, bottom: SmallLine(text, color: color), duration: LCDTextPaging.pageSeconds))
+            }
+            let numbered = [message.stationCode, message.destination].compactMap { $0 }.joined(separator: " ")
+            let destination = SmallLine.measure(numbered) <= columns ? numbered : message.destination
+            let minuteColumns: CGFloat = message.language == .ja ? 88 : 62
+            if SmallLine.measure(destination) + minuteColumns <= columns {
+                append(destination + "  " + message.minutes, moving: false)
+            } else {
+                append(destination)
+                append(message.minutes, moving: false)
+            }
+            if let time = message.time {
+                append([time, message.countdown].compactMap { $0 }.joined(separator: "  "), color: message.late ? red : white, moving: false)
+            }
+            if let instruction = message.instruction { append(instruction) }
+        }
+        if walkCache.count >= 16 { walkCache.removeAll(keepingCapacity: true) }
+        walkCache[key] = frames
+        return frames
     }
 
     // Each row occupies twelve full-width or twenty-four half-width cells.
@@ -635,7 +703,7 @@ struct ShinkansenTickerView: View {
 
         init(_ text: String, color: Color = ShinkansenTickerView.white, prompt: String? = nil,
              side: PlatformGuide.DoorSide? = nil, scrolling: Bool = false, serviceNumber: Bool = false,
-             japaneseStopList: Bool = false, englishAnnouncement: Bool = false) {
+             japaneseStopList: Bool = false, englishAnnouncement: Bool = false, arrow: [UInt16]? = nil) {
             let latinList = englishAnnouncement && !text.isEmpty && text.unicodeScalars.allSatisfy { $0.value < 0x0250 }
             let listFont = latinList ? UIFont(name: "CourierNewPSMT", size: 19) : nil
             // The spaces flanking the destination on the E5 are half cells.
@@ -685,7 +753,12 @@ struct ShinkansenTickerView: View {
                         }
                     }
                 }
-                if let side {
+                if let arrow {
+                    let start = max(0, floor((width - stripWidth - 24) / 2))
+                    UIColor(color).setFill()
+                    writeDots(arrow, x: start, columns: 16)
+                    write(text, start: start + 24, span: width - start - 24, centered: false)
+                } else if let side {
                     let left = side == .left
                     UIColor(Color(hex: "#FFB58E")).setFill()
                     for i in 0..<3 {
