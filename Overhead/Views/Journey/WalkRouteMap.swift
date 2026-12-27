@@ -80,14 +80,23 @@ struct WalkRouteMap: View {
             context.stroke(line, with: .color(palette.walked), style: style)
             context.stroke(line.trimmedPath(from: min(1, walked), to: 1), with: .color(palette.route), style: style)
 
-            let end = place(path.points[path.points.count - 1])
+            let here = progress.location.map(place)
+            let destination = place(path.points[path.points.count - 1])
+            let end = marker(at: destination, radius: 9 * unit, avoiding: here.map { [$0] } ?? [], in: size, line: line)
+            drawLeader(in: &context, from: destination, to: end, unit: unit)
+            if let next = path.nextTurn(after: progress.along) {
+                let corner = place(path.point(at: next.step.end))
+                let center = marker(at: corner, radius: 6 * unit, avoiding: [end, here].compactMap { $0 }, in: size, line: line)
+                drawLeader(in: &context, from: corner, to: center, unit: unit)
+                drawTurn(in: &context, at: center, unit: unit)
+            }
             let symbol = context.resolve(Text(Image(systemName: endsAtStation ? "tram.fill" : "mappin"))
                 .font(.system(size: 9 * unit, weight: .bold)).foregroundColor(palette.endSymbol))
             dot(end, 9, palette.casing)
             dot(end, 7.8, palette.end)
             context.draw(symbol, at: end)
 
-            let here = place(progress.location ?? path.point(at: progress.along))
+            guard let here else { return }
             if let course = progress.course {
                 var arrow = Path()
                 arrow.addLines([CGPoint(x: 0, y: -10), CGPoint(x: 4.5, y: -4), CGPoint(x: -4.5, y: -4)])
@@ -108,6 +117,42 @@ struct WalkRouteMap: View {
             .opacity(0.6)
             .padding(4)
         }
+    }
+
+    private func marker(at anchor: CGPoint, radius: CGFloat, avoiding points: [CGPoint], in size: CGSize, line: Path) -> CGPoint {
+        let unit = palette.lineWidth / 3
+        let bounds = CGRect(origin: .zero, size: size).insetBy(dx: radius, dy: radius)
+        func fits(_ point: CGPoint) -> Bool {
+            guard bounds.contains(point) else { return false }
+            if point.x > size.width - 19 - radius && point.y < 13 + radius { return false }
+            if point.x < 38 + radius && point.y > size.height - 12 - radius { return false }
+            return points.allSatisfy { hypot(point.x - $0.x, point.y - $0.y) > 16 * unit }
+        }
+        guard !fits(anchor) else { return anchor }
+        let candidates = [(0, -18), (0, 18), (-18, 0), (18, 0), (-13, -13), (13, -13), (-13, 13), (13, 13)]
+            .map { CGPoint(x: anchor.x + CGFloat($0.0) * unit, y: anchor.y + CGFloat($0.1) * unit) }
+            .filter(fits)
+        let route = line.strokedPath(StrokeStyle(lineWidth: radius * 2 + palette.lineWidth, lineCap: .round, lineJoin: .round))
+        return candidates.first { !route.contains($0) } ?? candidates.first ?? anchor
+    }
+
+    private func drawLeader(in context: inout GraphicsContext, from point: CGPoint, to center: CGPoint, unit: CGFloat) {
+        guard point != center else { return }
+        var stem = Path()
+        stem.addLines([point, center])
+        context.stroke(stem, with: .color(.white), lineWidth: 2.5 * unit)
+        context.stroke(stem, with: .color(Color(hex: "#182031")), lineWidth: 1.2 * unit)
+    }
+
+    private func drawTurn(in context: inout GraphicsContext, at center: CGPoint, unit: CGFloat) {
+        let radius = 4.6 * unit
+        var diamond = Path()
+        diamond.addLines([CGPoint(x: center.x, y: center.y - radius), CGPoint(x: center.x + radius, y: center.y),
+                          CGPoint(x: center.x, y: center.y + radius), CGPoint(x: center.x - radius, y: center.y)])
+        diamond.closeSubpath()
+        context.stroke(diamond, with: .color(.white), style: StrokeStyle(lineWidth: 3 * unit, lineJoin: .round))
+        context.fill(diamond, with: .color(Color(hex: "#FFD434")))
+        context.stroke(diamond, with: .color(Color(hex: "#182031")), style: StrokeStyle(lineWidth: 1.3 * unit, lineJoin: .round))
     }
 }
 
@@ -133,13 +178,13 @@ struct WalkMapPreloader: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.task(id: Request(style: style, toStation: guide.toStationRoute?.path, fromStation: guide.fromStationRoute?.path)) {
+        content.task(id: Request(style: style, toStation: guide.toStationRoute?.directions, fromStation: guide.fromStationRoute?.directions)) {
             for walk in [guide.toStation, guide.fromStation].compactMap(\.self) {
-                guard let route = guide.route(for: walk.kind) else { continue }
+                guard let route = guide.route(for: walk.kind), !route.isEstimate else { continue }
                 let screen = WalkLCDStyledScreen(style: style, content: WalkLCDContent(
                     kind: walk.kind, journey: journey, lineColor: lineColor, language: .ja, now: .now, reduceMotion: true,
-                    station: walk.station, place: walk.place, path: route.path, progress: .init(), isEstimate: route.isEstimate,
-                    seconds: route.seconds, departure: walk.kind == .toStation ? guide.departure : nil))
+                    station: walk.station, place: walk.place, route: route, progress: .init(),
+                    departure: walk.kind == .toStation ? guide.departure : nil))
                 _ = ImageRenderer(content: screen.frame(width: 360)).cgImage
             }
         }

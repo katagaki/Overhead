@@ -66,7 +66,7 @@ struct JourneyWalkSection: View {
 
     private func directions(_ walk: JourneyWalk) -> some View {
         let route = guide.route(for: kind)
-        let steps = route.map { $0.isEstimate ? [] : $0.path.steps.filter { !$0.instruction.isEmpty } } ?? []
+        let steps = route?.directions?.steps.filter { !$0.instruction.isEmpty } ?? []
         return VStack(alignment: .leading, spacing: 8) {
             if steps.isEmpty {
                 summary(walk, route: route)

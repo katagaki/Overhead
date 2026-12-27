@@ -13,36 +13,39 @@ struct WalkLCDContent {
     let reduceMotion: Bool
     let station: Station
     let place: WalkPlace
-    let path: WalkPath?
+    let route: WalkGuide.Route?
     let progress: WalkGuide.Progress
-    /// No directions could be loaded; only the straight-line distance is known.
-    let isEstimate: Bool
-    /// The whole walk at the rider's pace.
-    let seconds: TimeInterval
     /// The first train's; nil without a timetable or on the way from the last station.
     let departure: Date?
 
     /// The page a style's own rotation is on, for one that has its own languages.
     func showing(_ language: TrainLCDLanguage) -> WalkLCDContent {
         WalkLCDContent(kind: kind, journey: journey, lineColor: lineColor, language: language, now: now,
-                       reduceMotion: reduceMotion, station: station, place: place, path: path, progress: progress,
-                       isEstimate: isEstimate, seconds: seconds, departure: departure)
+                       reduceMotion: reduceMotion, station: station, place: place, route: route, progress: progress,
+                       departure: departure)
     }
 
-    var isLoading: Bool { path == nil }
+    var isLoading: Bool { route == nil }
+    var isEstimate: Bool { route?.isEstimate == true }
+    var path: WalkPath? { route?.directions }
+
+    var progressFraction: CGFloat? {
+        guard let path, progress.location != nil else { return nil }
+        return min(1, max(0, progress.along / path.length))
+    }
 
     // MARK: Direction
 
     /// The turn ahead; nil on the last stretch, without directions or while loading.
     var next: (step: WalkPath.Step, distance: Double)? {
-        isEstimate ? nil : path?.nextTurn(after: progress.along).map { ($0.step, $0.distance) }
+        path?.nextTurn(after: progress.along)
     }
 
     var symbolName: String { next?.step.turn.symbolName ?? "flag.checkered" }
 
     /// To the next turn, or to the end of the walk.
     var distanceText: String? {
-        path == nil ? nil : WalkDistance.text(next?.distance ?? remainingMeters)
+        isLoading ? nil : WalkDistance.text(next?.distance ?? remainingMeters)
     }
 
     /// "左折", or what the distance leads to on the last stretch.
@@ -80,9 +83,16 @@ struct WalkLCDContent {
 
     // MARK: Time
 
-    var remainingMeters: Double { max(0, (path?.length ?? 0) - progress.along) }
+    var remainingMeters: Double {
+        guard let route else { return 0 }
+        if isEstimate, let end = route.path.points.last {
+            return progress.location?.distance(to: end) ?? route.path.length
+        }
+        return max(0, route.path.length - progress.along)
+    }
+
     var remainingSeconds: TimeInterval {
-        path.map { seconds * remainingMeters / $0.length } ?? seconds
+        route.map { $0.seconds * remainingMeters / $0.path.length } ?? 0
     }
     var remainingMinutes: Int { max(1, Int((remainingSeconds / 60).rounded(.up))) }
     var remainingText: String { WalkDistance.text(remainingMeters) }
@@ -102,8 +112,8 @@ struct WalkLCDContent {
 
     /// The rider won't reach the station before the train leaves.
     var isLate: Bool {
-        guard let departure, !isLoading else { return false }
-        return now.addingTimeInterval(remainingSeconds) > departure
+        guard let departure else { return false }
+        return now >= departure || (!isLoading && now.addingTimeInterval(remainingSeconds) > departure)
     }
 
     /// "22:57着予定", on the way to a place.
@@ -128,7 +138,8 @@ struct WalkLCDContent {
 enum WalkDistance {
     static func text(_ meters: Double) -> String {
         guard meters < 995 else { return String(format: "%.1f km", meters / 1000) }
-        return "\(max(10, Int((meters / 10).rounded()) * 10)) m"
+        if meters < 10 { return "\(max(0, Int(meters.rounded(.up)))) m" }
+        return "\(Int((meters / 10).rounded()) * 10) m"
     }
 }
 
@@ -166,6 +177,7 @@ extension TrainLCDLanguage {
     var currentLocationLabel: String { pick("現在地", "Current Location", "当前位置", "현재 위치") }
     var walkEndLabel: String { pick("目的地", "Arrive", "到达", "도착") }
     var straightLineLabel: String { pick("直線距離", "Direct distance", "直线距离", "직선거리") }
+    var noWalkingRouteLabel: String { pick("徒歩経路を取得できません", "Walking directions unavailable", "无法获取步行路线", "도보 경로를 찾을 수 없습니다") }
     var walkLoadingLabel: String { pick("経路を検索しています", "Finding the way…", "正在查找路线", "경로를 찾는 중") }
     func departureLabel(_ time: String) -> String { pick("\(time)発", "Dep. \(time)", "\(time)发车", "\(time) 출발") }
     func arrivalLabel(_ time: String) -> String { pick("\(time)着予定", "Arrive \(time)", "预计\(time)到达", "\(time) 도착 예정") }
