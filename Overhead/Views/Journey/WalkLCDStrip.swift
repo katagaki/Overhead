@@ -83,7 +83,7 @@ struct WalkStripMessage: Hashable {
         stationCode = content.kind == .toStation ? content.station.stationCode.split(separator: "/").first.map(String.init) : nil
         minutes = content.minutesText
         time = content.departureText ?? content.arrivalText
-        countdown = content.departsInText ?? (content.arrivalText == nil ? nil : content.remainingText)
+        countdown = content.departureStatus ?? (content.arrivalText == nil ? nil : content.remainingText)
         late = content.isLate
         instruction = content.next == nil ? nil : content.instructionText
     }

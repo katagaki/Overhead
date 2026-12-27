@@ -50,8 +50,14 @@ struct FindLCDView: View {
             LCDMapLabel(text: message.minutes, font: LCDFont.latin(size: 25, weight: .bold),
                         color: Color(hex: "#DDEEFF"), anchor: .leading)
             if let time = message.time {
-                LCDMapLabel(text: time, font: LCDFont.latin(size: 20),
-                            color: message.late ? red : Color(hex: "#DDEEFF"), anchor: .leading)
+                HStack(spacing: 3) {
+                    if message.late {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 16, weight: .bold)).foregroundStyle(red)
+                    }
+                    LCDMapLabel(text: time, font: LCDFont.latin(size: 20),
+                                color: message.late ? red : Color(hex: "#DDEEFF"), anchor: .leading)
+                }
             }
             HStack(spacing: 2) {
                 LCDMapLabel(text: content.isLoading ? "" : content.language.walkLabel, font: LCDFont.latin(size: 18),
@@ -98,7 +104,11 @@ struct FindLCDView: View {
                 }
                 let name = names.isEmpty ? message.destination : names[abs(page % names.count)].map(\.text).joined()
                 row(name, x: 310, y: 31, width: 256, scale: 3.2, color: amber)
-                let detail = content.departsInText.map { "Dep. " + $0 } ?? message.countdown ?? content.captionText
+                let detail = if let departure = content.departure, departure > content.now, let status = message.countdown {
+                    "Dep. " + status
+                } else {
+                    message.countdown ?? content.captionText
+                }
                 row(detail, x: 310, y: 66, width: 256, scale: 2.6, color: message.late ? red : Color(hex: "#58AE32"))
                 var rail = Path()
                 rail.addLines([CGPoint(x: 10, y: 88), CGPoint(x: 18, y: 95), CGPoint(x: 292, y: 95), CGPoint(x: 300, y: 87)])

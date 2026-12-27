@@ -438,7 +438,8 @@ struct ShinkansenTickerView: View {
         if let cached = walkCache[key] { return cached }
         var frames = [ArrivalFrame]()
         for message in messages {
-            let top = SmallLine([message.distance, message.turn].filter { !$0.isEmpty }.joined(separator: "  "),
+            let cue = [message.distance, message.turn, message.late ? "!" : ""].filter { !$0.isEmpty }.joined(separator: "  ")
+            let top = SmallLine(cue,
                                 color: message.late ? red : serviceGreen, arrow: message.arrow)
             func append(_ text: String, color: Color = white, moving: Bool = true) {
                 guard !text.isEmpty else { return }
