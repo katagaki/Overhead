@@ -9,12 +9,13 @@ struct WalkLCDView: View {
     let style: TrainLCDStyle
     let journey: Journey
     let lineColor: Color
+    let orientation: TrainLCDOrientation
 
     var body: some View {
         LCDTimeline(every: 1) { context in
             if let walk = guide.currentWalk {
                 let screen = content(walk, context: context)
-                WalkLCDStyledScreen(style: style, content: screen)
+                WalkLCDStyledScreen(style: style, content: screen, orientation: orientation)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(verbatim: screen.accessibilitySummary))
             }
@@ -58,13 +59,14 @@ extension WalkLCDContent {
 struct WalkLCDStyledScreen: View {
     let style: TrainLCDStyle
     let content: WalkLCDContent
+    var orientation: TrainLCDOrientation = .left
 
     var body: some View {
         switch style {
         case .ledMatrix, .shinkansen, .tube, .find:
             WalkLCDStrip(style: style, content: content)
         case .kivotos, .neon, .galaxy:
-            WalkLCDFictional(style: style, content: content)
+            WalkLCDFictional(style: style, content: content, orientation: orientation)
         case .tokyoMetro, .hankyu, .mrt, .keisei, .keiseiWide:
             WalkLCDOperator(style: style, content: content)
         case .rinkai, .rinkaiClassic, .rinkai71000,
