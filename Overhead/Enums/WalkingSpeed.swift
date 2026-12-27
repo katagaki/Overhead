@@ -13,7 +13,7 @@ enum WalkingSpeed: String, CaseIterable, Identifiable {
 
     /// Average pace in meters per minute. MapKit's walking ETA assumes
     /// roughly the `normal` pace.
-    var paceMetersPerMinute: Double? {
+    nonisolated var paceMetersPerMinute: Double? {
         switch self {
         case .slow: return 55
         case .normal: return 80
@@ -33,7 +33,7 @@ enum WalkingSpeed: String, CaseIterable, Identifiable {
     }
 
     /// Scales MapKit's average-pace walking ETA.
-    var paceMultiplier: Double {
+    nonisolated var paceMultiplier: Double {
         guard let pace = paceMetersPerMinute else { return 0 }
         return 80 / pace
     }

@@ -49,8 +49,9 @@ final class JourneyNotificationManager: NSObject, UNUserNotificationCenterDelega
 
     /// Replaces the session's pending alerts with ones for this journey.
     /// `transferLines` maps a transfer station's ID to the line boarded there.
-    func schedule(id: UUID, journey: Journey, transferLines: [String: TrainLine] = [:]) {
-        let planned = plannedRequests(id: id, journey: journey, transferLines: transferLines)
+    /// `walkToStation` brings the departure alert forward to when the rider has to set off.
+    func schedule(id: UUID, journey: Journey, transferLines: [String: TrainLine] = [:], walkToStation: TimeInterval = 0) {
+        let planned = plannedRequests(id: id, journey: journey, transferLines: transferLines, walkToStation: walkToStation)
         // Ordered: identifiers are reused, so a late cancel would drop the new alerts.
         Task {
             await cancelPending(prefix: Self.prefix(for: id))
@@ -65,14 +66,15 @@ final class JourneyNotificationManager: NSObject, UNUserNotificationCenterDelega
     private func plannedRequests(
         id: UUID,
         journey: Journey,
-        transferLines: [String: TrainLine]
+        transferLines: [String: TrainLine],
+        walkToStation: TimeInterval
     ) -> [UNNotificationRequest] {
         guard isEnabled, journey.hasSchedule else { return [] }
         let stations = journey.journeyStations
         let times = journey.scheduledStationTimes
         guard stations.count > 1, stations.count == times.count else { return [] }
         return requests(prefix: Self.prefix(for: id), stations: stations, times: times,
-                        journey: journey, transferLines: transferLines)
+                        journey: journey, transferLines: transferLines, walkToStation: walkToStation)
     }
 
     /// Awaits the pending list so the removal can't act on a stale snapshot.
@@ -92,14 +94,14 @@ final class JourneyNotificationManager: NSObject, UNUserNotificationCenterDelega
     }
 
     /// Fires straight away and replaces the session's earlier alerts.
-    func notifyArrival(id: UUID, destination: Station) async {
+    func notifyArrival(id: UUID, destination: String) async {
         let prefix = Self.prefix(for: id)
         await cancelPending(prefix: prefix)
         await removeDelivered(prefix: prefix)
         guard isEnabled, await center.requestAlertAuthorization() else { return }
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Notification.Arrived.Title")
-        content.body = String(localized: "Notification.Arrived.Body \(destination.localizedName)")
+        content.body = String(localized: "Notification.Arrived.Body \(destination)")
         content.sound = Self.alertSound
         let request = UNNotificationRequest(identifier: prefix + "arrived", content: content, trigger: nil)
         try? await center.add(request)
@@ -131,7 +133,8 @@ final class JourneyNotificationManager: NSObject, UNUserNotificationCenterDelega
         stations: [Station],
         times: [Date],
         journey: Journey,
-        transferLines: [String: TrainLine]
+        transferLines: [String: TrainLine],
+        walkToStation: TimeInterval
     ) -> [UNNotificationRequest] {
         var requests: [UNNotificationRequest] = []
         let lead = leadTime
@@ -146,7 +149,7 @@ final class JourneyNotificationManager: NSObject, UNUserNotificationCenterDelega
             requests.append(contentsOf: request(
                 prefix: prefix,
                 id: "depart",
-                fireAt: departure.addingTimeInterval(-lead),
+                fireAt: departure.addingTimeInterval(-lead - walkToStation),
                 title: String(localized: "Notification.Departure.Title"),
                 body: String(localized: "Notification.Departure.Body \(origin.localizedName) \(departure.formatted(date: .omitted, time: .shortened))")
                     + detail(journey.boardingTrack(leg: 0).map { String(localized: "Journey.Platform \($0)") })

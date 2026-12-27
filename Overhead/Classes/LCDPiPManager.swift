@@ -15,6 +15,7 @@ final class LCDPiPManager: NSObject, ObservableObject {
 
     /// Renders the current LCD frame; nil while no journey is active.
     private var frameProvider: (@MainActor () -> UIImage?)?
+    private var isWalking: @MainActor () -> Bool = { false }
 
     /// Must sit in the app's view hierarchy for PiP to start.
     let hostView = UIView()
@@ -68,8 +69,9 @@ final class LCDPiPManager: NSObject, ObservableObject {
 
     /// Arms PiP: enqueues an initial frame so the system can auto-start PiP on
     /// backgrounding, without running a foreground render loop while hidden.
-    func prepare(frameProvider: @escaping @MainActor () -> UIImage?) {
+    func prepare(isWalking: @escaping @MainActor () -> Bool, frameProvider: @escaping @MainActor () -> UIImage?) {
         guard isSupported else { return }
+        self.isWalking = isWalking
         self.frameProvider = frameProvider
         try? AVAudioSession.sharedInstance().setCategory(
             .playback, mode: .moviePlayback, options: [.mixWithOthers]
@@ -116,6 +118,7 @@ final class LCDPiPManager: NSObject, ObservableObject {
         isActive = false
         stopTimer()
         frameProvider = nil
+        isWalking = { false }
         pixelBufferPool = nil
         poolDimensions = (0, 0)
         cachedFormatDescription = nil
@@ -129,9 +132,8 @@ final class LCDPiPManager: NSObject, ObservableObject {
     /// armed-but-hidden session cheap.
     private var frameInterval: TimeInterval {
         guard isActive else { return 1.0 }
-        return TrainLCDStyle(
-            stored: UserDefaults.standard.string(forKey: TrainLCDStyle.storageKey) ?? ""
-        ).pipFrameInterval
+        let style = TrainLCDStyle(stored: UserDefaults.standard.string(forKey: TrainLCDStyle.storageKey) ?? "")
+        return isWalking() ? style.walkPipFrameInterval : style.pipFrameInterval
     }
 
     private func scheduleNextFrame() {
@@ -357,15 +359,22 @@ extension JourneySession {
     func renderLCDImage(scale: CGFloat = 3, padded: Bool = true) -> UIImage? {
         guard let state = positionState else { return nil }
         let defaults = UserDefaults.standard
-        let lcd = StyledTrainLCDView(
-            style: TrainLCDStyle(stored: defaults.string(forKey: TrainLCDStyle.storageKey) ?? ""),
-            journey: journey,
-            state: state,
-            lineColor: currentLineColor,
-            orientation: defaults.string(forKey: TrainLCDOrientation.storageKey)
-                .flatMap(TrainLCDOrientation.init) ?? .left,
-            selectedCar: lcdCarNumber
-        )
+        let style = TrainLCDStyle(stored: defaults.string(forKey: TrainLCDStyle.storageKey) ?? "")
+        let lcd = Group {
+            if isWalking, let walkGuide {
+                WalkLCDView(guide: walkGuide, style: style, journey: journey, lineColor: currentLineColor)
+            } else {
+                StyledTrainLCDView(
+                    style: style,
+                    journey: journey,
+                    state: state,
+                    lineColor: currentLineColor,
+                    orientation: defaults.string(forKey: TrainLCDOrientation.storageKey)
+                        .flatMap(TrainLCDOrientation.init) ?? .left,
+                    selectedCar: lcdCarNumber
+                )
+            }
+        }
         .environment(\.metroReports, metroReports)
         .environment(\.rinkaiReports, rinkaiReports)
         .frame(width: 360)

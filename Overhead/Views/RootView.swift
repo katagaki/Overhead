@@ -809,6 +809,8 @@ struct RootView: View {
         case .ride(let fromId, let toId, let at, let arrive, let departure):
             await viewModel.debugOpenRide(fromId: fromId, toId: toId, at: at,
                                           arrive: arrive, departure: departure)
+        case .walk(let from, let to, let at, let start):
+            await viewModel.debugOpenWalk(from: from, to: to, at: at, start: start)
         case .plannerSearch:
             ScreenshotStaging.shared.plannerCommand = .search
         case .plannerAvoid:

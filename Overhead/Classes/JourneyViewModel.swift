@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import Combine
+import CoreLocation
 import Backbone
 
 // MARK: - Journey View Model (Location-Driven)
@@ -131,9 +132,11 @@ final class JourneyViewModel: ObservableObject {
             LCDPiPManager.shared.teardown()
             return
         }
-        LCDPiPManager.shared.prepare { [weak self] in
+        LCDPiPManager.shared.prepare(isWalking: { [weak self] in
+            self?.pipSession?.isWalking == true
+        }, frameProvider: { [weak self] in
             self?.pipSession?.renderLCDImage(scale: 2, padded: false)
-        }
+        })
         pipStatusObservation = session.$hasArrived
             .filter { $0 }
             .receive(on: DispatchQueue.main)
@@ -261,10 +264,15 @@ final class JourneyViewModel: ObservableObject {
             }
         }
 
-        /// The walk to or from `stationId`; 0 for a station end.
+        /// The walk to or from `stationId`; nil for a station end.
+        func access(at stationId: String, links: StationLinks) -> PlaceAccess? {
+            guard case .walk(let access) = self else { return nil }
+            return access.first { links.isSameStation($0.station.id, stationId) }
+        }
+
+        /// 0 for a station end.
         func walkSeconds(at stationId: String, links: StationLinks) -> Int {
-            guard case .walk(let access) = self else { return 0 }
-            return access.first { links.isSameStation($0.station.id, stationId) }?.seconds ?? 0
+            access(at: stationId, links: links)?.seconds ?? 0
         }
 
         /// Stands in for a place where only a station will do.
@@ -1205,6 +1213,36 @@ final class JourneyViewModel: ObservableObject {
         }
         NSLog("[OverheadSearch] staged ride %@ on service day %d", candidate.departureTime, candidate.serviceDay.key)
         startJourney(candidate: candidate)
+    }
+
+    /// Staging: the first result between two ends, each a station ID or `lat,lon,name`.
+    func debugOpenWalk(from: String, to: String, at: Date?, start: Bool) async {
+        func end(_ text: String) -> (endpoint: SearchEndpoint, place: WalkPlace?)? {
+            let parts = text.split(separator: ",", maxSplits: 2).map(String.init)
+            if parts.count >= 2, let latitude = Double(parts[0]), let longitude = Double(parts[1]) {
+                let location = CLLocation(latitude: latitude, longitude: longitude)
+                let access = PlaceAccess.stations(near: location, lines: availableLines, speed: .normal)
+                return (.walk(access), WalkPlace(name: parts.dropFirst(2).first, location: location))
+            }
+            return StaticTrainData.line(containingStationId: text)?.trainLine.stations
+                .first { $0.id == text }.map { (.station($0), nil) }
+        }
+        guard let origin = end(from), let destination = end(to) else { return }
+        let found = await searchTrainCandidates(endpoints: [origin.endpoint, destination.endpoint],
+                                                anchor: .departure(at ?? RailClock.now))
+        guard var candidate = found.first else {
+            startFailure = .noTrain
+            return
+        }
+        let links = StaticTrainData.stationLinks()
+        candidate.walkToStation = JourneyWalk(
+            .toStation, place: origin.place, station: candidate.fromStation,
+            access: origin.endpoint.access(at: candidate.fromStation.id, links: links), speed: .normal)
+        candidate.walkFromStation = JourneyWalk(
+            .fromStation, place: destination.place, station: candidate.toStation,
+            access: destination.endpoint.access(at: candidate.toStation.id, links: links), speed: .normal)
+        startJourney(candidate: candidate)
+        if start, let session = sessions.last { self.start(session) }
     }
 
 #endif

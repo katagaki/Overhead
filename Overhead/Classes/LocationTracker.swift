@@ -42,6 +42,16 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
     private var journeyMode: JourneyMode { .current }
     private var gpsStarted = false
 
+    /// Set while the rider walks to the first station: a line passing nearby
+    /// must not count as riding it.
+    var holdsAtOrigin = false {
+        didSet {
+            guard holdsAtOrigin != oldValue, isTracking else { return }
+            lastGoodGPSTime = nil
+            tickTimetable()
+        }
+    }
+
     private let locationManager = CLLocationManager()
     private var journey: Journey?
     private var delay: DelayInfo?
@@ -428,7 +438,7 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
             journey: journey, delay: delay
         )
 
-        guard stationCoordinates.count >= 2 else {
+        guard stationCoordinates.count >= 2, !holdsAtOrigin else {
             trackingMode = journey.hasSchedule ? .timetable : .manual
             positionState = journey.hasSchedule
                 ? timetableState

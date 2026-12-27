@@ -47,6 +47,8 @@ nonisolated struct TrainCandidate: Identifiable {
     /// to the 到着 place; 0 when the trip starts or ends at a station.
     var accessSeconds = 0
     var egressSeconds = 0
+    var walkToStation: JourneyWalk?
+    var walkFromStation: JourneyWalk?
     /// The day the legs' rail seconds count from: the search anchor's.
     var serviceDay: ServiceDay = .today
 

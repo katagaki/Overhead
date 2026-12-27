@@ -19,12 +19,18 @@ struct FindLCDView: View {
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
+        Self.panel(serviceScreen) { width in
+            strip(pixelScale: width * displayScale / Self.designWidth)
+        }
+    }
+
+    private static func panel<Strip: View>(_ serviceScreen: some View, strip: @escaping (CGFloat) -> Strip) -> some View {
         GeometryReader { geo in
             HStack(spacing: 8) {
                 serviceScreen
                     .frame(width: 122, height: 92)
                     .padding(.bottom, 6)
-                strip(pixelScale: geo.size.width * displayScale / Self.designWidth)
+                strip(geo.size.width)
             }
             .padding(.horizontal, 9)
             .padding(.vertical, 6)
@@ -35,6 +41,81 @@ struct FindLCDView: View {
         .aspectRatio(Self.designWidth / Self.designHeight, contentMode: .fit)
         .modifier(LCDScreenClip())
         .modifier(LCDBezel())
+    }
+
+    static func walk(_ content: WalkLCDContent) -> some View {
+        let message = WalkStripMessage(content)
+        let page = Int(content.now.timeIntervalSinceReferenceDate / (content.reduceMotion ? 8 : 4))
+        let screen = VStack(alignment: .leading, spacing: 0) {
+            LCDMapLabel(text: message.minutes, font: LCDFont.latin(size: 25, weight: .bold),
+                        color: Color(hex: "#DDEEFF"), anchor: .leading)
+            if let time = message.time {
+                LCDMapLabel(text: time, font: LCDFont.latin(size: 20),
+                            color: message.late ? red : Color(hex: "#DDEEFF"), anchor: .leading)
+            }
+            HStack(spacing: 2) {
+                LCDMapLabel(text: content.isLoading ? "" : content.language.walkLabel, font: LCDFont.latin(size: 18),
+                            color: Color(hex: "#DDEEFF"), anchor: .leading)
+                content.stationBadge(size: 36)
+            }
+            .frame(height: 38)
+        }
+        .padding([.horizontal, .bottom], 5)
+        .background(Color(hex: "#202126"))
+        return panel(screen) { _ in
+            Canvas { ctx, _ in
+                var lens = Path()
+                lens.addLines([CGPoint(x: 2, y: 3), CGPoint(x: 293, y: 3), CGPoint(x: 293, y: 76),
+                               CGPoint(x: 281, y: 88), CGPoint(x: 2, y: 88)])
+                lens.closeSubpath()
+                ctx.fill(lens, with: .color(Color(hex: "#18181C")))
+                ctx.stroke(lens, with: .color(red), lineWidth: 2)
+                var arrow = Path()
+                for (y, row) in message.arrow.enumerated() {
+                    for x in 0..<16 where row & (0x8000 >> x) != 0 {
+                        arrow.addEllipse(in: CGRect(x: 10 + CGFloat(x) * 4, y: 14 + CGFloat(y) * 4, width: 3.7, height: 3.7))
+                    }
+                }
+                ctx.fill(arrow, with: .color(amber))
+                func row(_ text: String, x: CGFloat, y: CGFloat, width: CGFloat, scale: CGFloat, color: Color) {
+                    ctx.drawLayer { line in
+                        line.translateBy(x: x, y: y)
+                        if let lamps = cachedRow(text) {
+                            line.scaleBy(x: min(scale, width / max(1, lamps.advance)), y: scale)
+                            line.fill(lamps.path, with: .color(color))
+                        } else {
+                            let label = line.resolve(Text(verbatim: text).font(.custom("OvertrainPixel12-Regular", fixedSize: 12)).foregroundColor(color))
+                            let natural = label.measure(in: CGSize(width: 10000, height: 16))
+                            line.scaleBy(x: min(scale, width / max(1, natural.width)), y: scale)
+                            line.draw(label, at: .zero, anchor: .leading)
+                        }
+                    }
+                }
+                row(message.distance, x: 86, y: 32, width: 197, scale: 4, color: amber)
+                row(message.turn, x: 86, y: message.distance.isEmpty ? 45 : 66, width: 197, scale: 2.6, color: amber)
+                let names = LCDTextPaging.pages([.init(text: message.destination, style: 0)], width: 128) {
+                    CGFloat($0.text.reduce(0) { $0 + ($1.isASCII ? 7 : 12) })
+                }
+                let name = names.isEmpty ? message.destination : names[abs(page % names.count)].map(\.text).joined()
+                row(name, x: 310, y: 31, width: 256, scale: 3.2, color: amber)
+                let detail = content.departsInText.map { "Dep. " + $0 } ?? message.countdown ?? content.captionText
+                row(detail, x: 310, y: 66, width: 256, scale: 2.6, color: message.late ? red : Color(hex: "#58AE32"))
+                var rail = Path()
+                rail.addLines([CGPoint(x: 10, y: 88), CGPoint(x: 18, y: 95), CGPoint(x: 292, y: 95), CGPoint(x: 300, y: 87)])
+                rail.addLines([CGPoint(x: 292, y: 95), CGPoint(x: 546, y: 95), CGPoint(x: 556, y: 85), CGPoint(x: 565, y: 85)])
+                ctx.stroke(rail, with: .color(.gray), lineWidth: 1.9)
+            }
+        }
+    }
+
+    @MainActor private static var rowCache: [String: LampGlyph] = [:]
+
+    private static func cachedRow(_ text: String) -> LampGlyph? {
+        if let row = rowCache[text] { return row }
+        guard let row = lampRow(text) else { return nil }
+        if rowCache.count >= 48 { rowCache.removeAll(keepingCapacity: true) }
+        rowCache[text] = row
+        return row
     }
 
     private var serviceScreen: some View {

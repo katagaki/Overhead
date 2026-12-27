@@ -8,6 +8,107 @@ struct TubeLCDView: View {
     let journey: Journey
     let state: TrainPositionState
 
+    @MainActor private static var pageCache: [String: [TubePage]] = [:]
+
+    var body: some View {
+        TubePanel(pages: currentPages)
+    }
+
+    @MainActor private static var walkCache: [WalkStripMessage: [TubePage]] = [:]
+
+    static func walk(_ message: WalkStripMessage, clock: LCDTimelineContext) -> some View {
+        if let pages = walkCache[message] { return TubePanel(pages: pages, clock: clock) }
+        let prefix = MonoLEDRaster(walk: message)
+        let fields = [message.turn, message.destination, message.minutes,
+                      message.time, message.countdown]
+        let pages = fields.compactMap { $0 }.filter { !$0.isEmpty }.map {
+            TubePage(text: $0, prefix: prefix)
+        }
+        if walkCache.count >= 16 { walkCache.removeAll(keepingCapacity: true) }
+        walkCache[message] = pages
+        return TubePanel(pages: pages, clock: clock)
+    }
+
+    // MARK: - Messages
+
+    private var pageKey: String {
+        // A changed through destination or edited custom stop can keep the same ID.
+        [headlineStation?.nameEn, headlineStation?.name, journey.destinationNameEn, journey.destinationNameJa,
+         journey.lcdNextChange(state).map { TrainLCDLanguage.en.name($0) },
+         serviceDescription, String(isAtCall), String(state.delayMinutes)].compactMap { $0 }.joined(separator: "\u{1F}")
+    }
+
+    private static let suspension = TubePage(text: "Service suspended")
+
+    private var currentPages: [TubePage] {
+        // Suspension can arrive with the same station and delay as the
+        // previous running state. Bypass its cached destination pages.
+        if state.status == .suspended { return [Self.suspension] }
+        let key = pageKey
+        if let cached = Self.pageCache[key] { return cached }
+        let built = buildPages()
+        if Self.pageCache.count >= 64 { Self.pageCache.removeAll(keepingCapacity: true) }
+        Self.pageCache[key] = built
+        return built
+    }
+
+    private var tubeLine: String? {
+        let name = journey.line.nameEn.trimmingCharacters(in: .whitespacesAndNewlines)
+        let base = name.lowercased().hasSuffix(" line") ? String(name.dropLast(5)) : name
+        switch base.lowercased() {
+        case "bakerloo", "central", "circle", "district", "hammersmith & city", "jubilee",
+             "metropolitan", "northern", "piccadilly", "victoria", "waterloo & city":
+            return base
+        default:
+            return nil
+        }
+    }
+
+    private var serviceDescription: String? {
+        guard let line = tubeLine else { return nil }
+        // Use only an explicit service type. A short ride on the common
+        // stopping section cannot reveal the train's calling pattern.
+        if line.lowercased() == "metropolitan" {
+            switch journey.service.trainType {
+            case .semiExpress: return "semi-fast Metropolitan"
+            case .express: return "fast Metropolitan"
+            default: break
+            }
+        }
+        return line
+    }
+
+    private func buildPages() -> [TubePage] {
+        guard let station = headlineStation else { return [] }
+        let change = journey.lcdNextChange(state)
+        let name = TrainLCDLanguage.en.name(station)
+        let stationLabel = name.hasSuffix(".") ? name : name + "."
+        var pages: [TubePage] = []
+        pages.append(TubePage(text: isAtCall ? "This is" : "The next station is", station: stationLabel))
+        if let change {
+            pages.append(TubePage(text: "Change at", station: TrainLCDLanguage.en.name(change)))
+        } else {
+            let prompt = serviceDescription.map { "This is a \($0) line train to" } ?? "This train is for"
+            pages.append(TubePage(text: prompt, station: TrainLCDLanguage.en.destinationName(journey)))
+        }
+        if state.delayMinutes > 0 {
+            pages.append(TubePage(text: "This train is delayed by approx. \(state.delayMinutes) min"))
+        }
+        return pages
+    }
+
+    private var isAtCall: Bool {
+        guard let index = state.currentStationIndex else { return false }
+        let stations = journey.journeyStations
+        return stations.indices.contains(index) && journey.scheduledCall(from: index)?.id == stations[index].id
+    }
+
+    private var headlineStation: Station? { journey.lcdHeadlineStation(state) }
+}
+
+private struct TubePanel: View {
+    let pages: [TubePage]
+    var clock: LCDTimelineContext?
     @Environment(\.displayScale) private var displayScale
 
     private static let designWidth: CGFloat = 360
@@ -28,10 +129,7 @@ struct TubeLCDView: View {
     private static let amberCore = Color(hex: "#FFE099")
     private static let offAmber = Color(hex: "#211709")
 
-    @MainActor private static var pageCache: [String: [TubePage]] = [:]
-
     var body: some View {
-        let pages = currentPages
         GeometryReader { geo in
             let scale = geo.size.width / Self.designWidth
             // At phone scale the gaps between LEDs can be smaller than a
@@ -114,17 +212,25 @@ struct TubeLCDView: View {
         let backingOpacity = coverage * (1 - 0.54 * diffusion)
         let coreOpacity = (0.78 + 0.1 * diffusion) * resolved
         let tint = Self.amber.mix(with: Self.compactAmber, by: coverage * (1 - resolved))
-        return LCDTimeline(animationInterval: 1.0 / 60.0) { context in
+        return StripTimeline(clock: clock, scrolling: pages.contains(where: \.scrolls)) { context in
             Canvas { ctx, _ in
                 guard !pages.isEmpty else { return }
                 let (page, columnOffset, shown) = frame(at: context.date, pages: pages,
                                                         reduceMotion: context.reduceMotion)
                 var lamps = Array(repeating: Lamps(), count: Lamps.levels)
                 for col in 0..<Self.gridColumns {
-                    let sourceColumn = col + columnOffset
-                    guard shown.contains(sourceColumn) else { continue }
+                    let raster: MonoLEDRaster
+                    let sourceColumn: Int
+                    if let prefix = page.prefix, col < prefix.width {
+                        raster = prefix
+                        sourceColumn = col
+                    } else {
+                        raster = page.raster
+                        sourceColumn = col - (page.prefix?.width ?? 0) + columnOffset
+                        guard shown.contains(sourceColumn) else { continue }
+                    }
                     for row in 0..<Self.gridRows {
-                        let light = page.raster.intensity(column: sourceColumn, row: row)
+                        let light = raster.intensity(column: sourceColumn, row: row)
                         guard light > 0 else { continue }
                         let rect = Self.dotRect(col: col, row: row)
                         let cell = CGRect(x: Self.bezelX + CGFloat(col) * Self.dotPitch,
@@ -213,13 +319,13 @@ struct TubeLCDView: View {
                 if page.scrolls && reduceMotion {
                     let windows = page.windows
                     let window = windows[min(Int(t / Self.staticPageSeconds), windows.count - 1)]
-                    return (page, window.lowerBound - (Self.gridColumns - window.count) / 2, window)
+                    return (page, window.lowerBound - (page.visible - window.count) / 2, window)
                 }
                 if page.scrolls {
                     let travelled = Int(t * Self.scrollDotsPerSecond)
-                    return (page, travelled - Self.gridColumns, all)
+                    return (page, travelled - page.visible, all)
                 }
-                return (page, -(Self.gridColumns - page.raster.width) / 2, all)
+                return (page, -(page.visible - page.raster.width) / 2, all)
             }
             t -= d
         }
@@ -230,98 +336,26 @@ struct TubeLCDView: View {
         guard page.scrolls else { return Self.staticPageSeconds }
         return reduceMotion
             ? Double(page.windows.count) * Self.staticPageSeconds
-            : Double(page.raster.width + Self.gridColumns) / Self.scrollDotsPerSecond
+            : Double(page.raster.width + page.visible) / Self.scrollDotsPerSecond
     }
 
-    // MARK: - Messages
-
-    private var pageKey: String {
-        // A changed through destination or edited custom stop can keep the same ID.
-        [headlineStation?.nameEn, headlineStation?.name, journey.destinationNameEn, journey.destinationNameJa,
-         journey.lcdNextChange(state).map { TrainLCDLanguage.en.name($0) },
-         serviceDescription, String(isAtCall), String(state.delayMinutes)].compactMap { $0 }.joined(separator: "\u{1F}")
-    }
-
-    private static let suspension = TubePage(text: "Service suspended")
-
-    private var currentPages: [TubePage] {
-        // Suspension can arrive with the same station and delay as the
-        // previous running state. Bypass its cached destination pages.
-        if state.status == .suspended { return [Self.suspension] }
-        let key = pageKey
-        if let cached = Self.pageCache[key] { return cached }
-        let built = buildPages()
-        if Self.pageCache.count >= 64 { Self.pageCache.removeAll(keepingCapacity: true) }
-        Self.pageCache[key] = built
-        return built
-    }
-
-    private var tubeLine: String? {
-        let name = journey.line.nameEn.trimmingCharacters(in: .whitespacesAndNewlines)
-        let base = name.lowercased().hasSuffix(" line") ? String(name.dropLast(5)) : name
-        switch base.lowercased() {
-        case "bakerloo", "central", "circle", "district", "hammersmith & city", "jubilee",
-             "metropolitan", "northern", "piccadilly", "victoria", "waterloo & city":
-            return base
-        default:
-            return nil
-        }
-    }
-
-    private var serviceDescription: String? {
-        guard let line = tubeLine else { return nil }
-        // Use only an explicit service type. A short ride on the common
-        // stopping section cannot reveal the train's calling pattern.
-        if line.lowercased() == "metropolitan" {
-            switch journey.service.trainType {
-            case .semiExpress: return "semi-fast Metropolitan"
-            case .express: return "fast Metropolitan"
-            default: break
-            }
-        }
-        return line
-    }
-
-    private func buildPages() -> [TubePage] {
-        guard let station = headlineStation else { return [] }
-        let change = journey.lcdNextChange(state)
-        let name = TrainLCDLanguage.en.name(station)
-        let stationLabel = name.hasSuffix(".") ? name : name + "."
-        var pages: [TubePage] = []
-        pages.append(TubePage(text: isAtCall ? "This is" : "The next station is", station: stationLabel))
-        if let change {
-            pages.append(TubePage(text: "Change at", station: TrainLCDLanguage.en.name(change)))
-        } else {
-            let prompt = serviceDescription.map { "This is a \($0) line train to" } ?? "This train is for"
-            pages.append(TubePage(text: prompt, station: TrainLCDLanguage.en.destinationName(journey)))
-        }
-        if state.delayMinutes > 0 {
-            pages.append(TubePage(text: "This train is delayed by approx. \(state.delayMinutes) min"))
-        }
-        return pages
-    }
-
-    private var isAtCall: Bool {
-        guard let index = state.currentStationIndex else { return false }
-        let stations = journey.journeyStations
-        return stations.indices.contains(index) && journey.scheduledCall(from: index)?.id == stations[index].id
-    }
-
-    private var headlineStation: Station? { journey.lcdHeadlineStation(state) }
 }
 
 // MARK: - Tube Page
 
 private struct TubePage {
     let raster: MonoLEDRaster
-    var scrolls: Bool { raster.width > TubeLCDView.gridColumns }
+    let prefix: MonoLEDRaster?
+    var visible: Int { TubePanel.gridColumns - (prefix?.width ?? 0) }
+    var scrolls: Bool { raster.width > visible }
 
     let windows: [Range<Int>]
 
-    init(text: String, station: String? = nil) {
+    init(text: String, station: String? = nil, prefix: MonoLEDRaster? = nil) {
+        self.prefix = prefix
         let mask = MonoLEDRaster(text: text, station: station)
         raster = mask
-        let limit = TubeLCDView.gridColumns
+        let limit = TubePanel.gridColumns - (prefix?.width ?? 0)
         guard mask.width > limit else {
             windows = [0..<mask.width]
             return
@@ -363,6 +397,32 @@ private struct MonoLEDRaster {
 
     func intensity(column: Int, row: Int) -> Double {
         Double(dots[row * width + column]) / 255
+    }
+
+    init(walk message: WalkStripMessage) {
+        let distance = Self(run: message.distance)
+        width = message.distance.isEmpty ? 24 : 88
+        stationGap = nil
+        var levels = [UInt8](repeating: 0, count: width * Self.rows)
+        for row in 0..<Self.rows {
+            for col in 0..<16 where message.arrow[row] & (0x8000 >> col) != 0 {
+                levels[row * width + col] = 255
+            }
+            if !message.distance.isEmpty {
+                let span = min(distance.width, 54)
+                for col in 0..<span {
+                    levels[row * width + 21 + col] = distance.dots[row * distance.width + col * distance.width / span]
+                }
+                if message.late {
+                    if (0...8).contains(row) || (11...13).contains(row) {
+                        for col in 6...8 { levels[row * width + width - col] = 255 }
+                    }
+                } else if (2...11).contains(row) {
+                    levels[row * width + width - 7] = 150
+                }
+            }
+        }
+        dots = levels
     }
 
     init(text: String, station: String?) {
