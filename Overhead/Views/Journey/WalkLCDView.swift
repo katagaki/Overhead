@@ -13,11 +13,12 @@ struct WalkLCDView: View {
     var body: some View {
         LCDTimeline(every: 1) { context in
             if let walk = guide.currentWalk {
-                WalkLCDStyledScreen(style: style, content: content(walk, context: context))
+                let screen = content(walk, context: context)
+                WalkLCDStyledScreen(style: style, content: screen)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: screen.accessibilitySummary))
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilitySummary)
     }
 
     private func content(_ walk: JourneyWalk, context: LCDTimelineContext) -> WalkLCDContent {
@@ -25,19 +26,31 @@ struct WalkLCDView: View {
         return WalkLCDContent(
             kind: walk.kind, journey: journey, lineColor: lineColor, language: context.language, now: context.date,
             reduceMotion: context.reduceMotion, station: walk.station, place: walk.place,
-            path: route?.path, progress: guide.progress, isEstimate: route?.isEstimate ?? false,
-            seconds: route?.seconds ?? Double(walk.seconds),
+            route: route, progress: guide.progress.forDisplay(at: RailClock.real(context.date)),
             departure: walk.kind == .toStation ? guide.departure : nil)
     }
+}
 
-    private var accessibilitySummary: Text {
-        guard let walk = guide.currentWalk else { return Text(verbatim: "") }
-        let name = walk.kind == .toStation ? walk.station.localizedName : walk.place.localizedName
-        guard let route = guide.route(for: walk.kind) else { return Text("Walk.To \(name)") }
-        let minutes = max(1, Int((guide.remainingSeconds(route) / 60).rounded(.up)))
-        let summary = String(localized: "Walk.To \(name)") + ". " + String(localized: "Candidate.Walk \(minutes)")
-        guard !route.isEstimate, let next = route.path.nextTurn(after: guide.progress.along) else { return Text(verbatim: summary) }
-        return Text(verbatim: "\(summary). \(WalkDistance.text(next.distance)): \(next.step.instruction)")
+extension WalkLCDContent {
+    var accessibilitySummary: String {
+        let name = kind == .toStation ? station.localizedName : place.localizedName
+        var parts = [String(localized: "Walk.To \(name)")]
+        if isLate, let departure {
+            let time = LCDClock.formatter.string(from: departure)
+            parts.append(departure > now ? String(localized: "Walk.MayMissTrain \(time)")
+                                         : String(localized: "Walk.DeparturePassed \(time)"))
+        }
+        guard !isLoading else { return parts.joined(separator: ". ") }
+        if isEstimate {
+            parts.append(String(localized: "Walk.NoDirections"))
+            parts.append(remainingText)
+        } else if let next {
+            parts.append("\(WalkDistance.text(next.distance)): \(next.step.instruction)")
+        } else {
+            parts.append(remainingText)
+        }
+        parts.append(String(localized: "Candidate.Walk \(remainingMinutes)"))
+        return parts.joined(separator: ". ")
     }
 }
 

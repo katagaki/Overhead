@@ -27,6 +27,8 @@ final class WalkGuide: NSObject, ObservableObject {
         let seconds: TimeInterval
         /// No directions could be loaded; the path is a straight line.
         let isEstimate: Bool
+
+        var directions: WalkPath? { isEstimate ? nil : path }
     }
 
     struct Progress: Equatable {
@@ -34,6 +36,12 @@ final class WalkGuide: NSObject, ObservableObject {
         var location: WalkPoint?
         /// Degrees clockwise from north.
         var course: Double?
+        var timestamp: Date?
+
+        func forDisplay(at date: Date) -> Progress {
+            guard let timestamp, date.timeIntervalSince(timestamp) >= BoardingDetector.staleness else { return self }
+            return Progress(along: along)
+        }
     }
 
     @Published private(set) var phase: Phase = .idle
@@ -111,14 +119,6 @@ final class WalkGuide: NSObject, ObservableObject {
     func plannedSeconds(_ walk: JourneyWalk) -> Int {
         guard let route = route(for: walk.kind), !route.isEstimate else { return walk.seconds }
         return max(walk.seconds, Int((route.seconds / 60).rounded(.up)) * 60)
-    }
-
-    func remainingMeters(_ route: Route) -> Double {
-        max(0, route.path.length - progress.along)
-    }
-
-    func remainingSeconds(_ route: Route) -> TimeInterval {
-        route.seconds * remainingMeters(route) / route.path.length
     }
 
     // MARK: - Phases
@@ -292,7 +292,7 @@ final class WalkGuide: NSObject, ObservableObject {
         let isFar = position.offset > Self.rerouteRadius
         if !isFar {
             let next = Progress(along: position.along, location: point,
-                                course: fix.course >= 0 && fix.speed > 0.5 ? fix.course : progress.course)
+                                course: fix.course >= 0 && fix.speed > 0.5 ? fix.course : nil, timestamp: fix.timestamp)
             let moved = progress.location?.distance(to: point) ?? .infinity
             if moved >= 3 || Date().timeIntervalSince(lastPublished) >= 5, next != progress {
                 lastPublished = Date()

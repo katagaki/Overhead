@@ -18599,37 +18599,107 @@
         }
       }
     },
+    "Walk.DeparturePassed %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The scheduled departure time of %@ has passed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@の発車予定時刻を過ぎています"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "예정된 출발 시각인 %@이 지났습니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已过计划发车时间%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已過預定發車時間%@"
+          }
+        }
+      }
+    },
+    "Walk.MayMissTrain %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You may miss the train departing at %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@発の列車に間に合わない可能性があります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에 출발하는 열차를 놓칠 수 있습니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可能赶不上%@发车的列车"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可能趕不上%@發車的列車"
+          }
+        }
+      }
+    },
     "Walk.NoDirections" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn’t get directions. Showing a straight line."
+            "value" : "Walking directions are unavailable. Showing the straight-line distance"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "道順を取得できませんでした。直線で表示しています"
+            "value" : "徒歩経路を取得できないため、直線距離を表示しています"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "경로를 가져올 수 없어 직선으로 표시합니다"
+            "value" : "도보 경로를 찾을 수 없어 직선거리를 표시합니다"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法获取路线，以直线显示"
+            "value" : "无法获取步行路线，显示直线距离"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無法取得路線，以直線顯示"
+            "value" : "無法取得步行路線，顯示直線距離"
           }
         }
       }
