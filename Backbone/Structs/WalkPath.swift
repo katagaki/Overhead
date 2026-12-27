@@ -98,23 +98,32 @@ public struct WalkPath: Equatable, Sendable {
         steps = starts.enumerated().map { position, start in
             let isLast = position + 1 == starts.count
             let end = isLast ? points.count - 1 : starts[position + 1].index
+            let nextEnd = position + 2 < starts.count ? starts[position + 2].index : points.count - 1
             return Step(
                 instruction: start.instruction,
-                turn: isLast ? .straight : Self.turn(at: end, points: points, distances: distances),
+                turn: isLast ? .straight : Self.turn(at: end, within: start.index...nextEnd,
+                                                    points: points, distances: distances),
                 start: distances[start.index],
                 end: distances[end]
             )
         }
     }
 
-    /// Compares headings a few meters either side of the corner, since maps round it with tiny segments.
-    private static func turn(at index: Int, points: [WalkPoint], distances: [Double]) -> Turn {
-        let reach = 12.0
+    private static func turn(at index: Int, within bounds: ClosedRange<Int>,
+                             points: [WalkPoint], distances: [Double]) -> Turn {
         let corner = distances[index]
-        let before = (0..<index).last { corner - distances[$0] >= reach } ?? 0
-        let after = ((index + 1)..<points.count).first { distances[$0] - corner >= reach } ?? points.count - 1
-        guard before < index, after > index else { return .straight }
-        return Turn(degrees: heading(points[index], points[after]) - heading(points[before], points[index]))
+        func turn(over reach: Double, minimumSpan: Double = 0) -> Turn {
+            let before = point(at: corner - reach, within: bounds.lowerBound...index, points: points, distances: distances)
+            let after = point(at: corner + reach, within: index...bounds.upperBound, points: points, distances: distances)
+            guard before.distance(to: points[index]) >= minimumSpan,
+                  after.distance(to: points[index]) >= minimumSpan else { return .straight }
+            return Turn(degrees: heading(points[index], after) - heading(before, points[index]))
+        }
+        // Recover a sharp turn hidden by a bend, but only when both short headings span enough ground.
+        let smoothed = turn(over: 12)
+        guard smoothed == .straight else { return smoothed }
+        let close = turn(over: 5, minimumSpan: 4)
+        return close == .left || close == .right ? close : smoothed
     }
 
     private static func heading(_ from: WalkPoint, _ to: WalkPoint) -> Double {
@@ -158,8 +167,13 @@ public struct WalkPath: Equatable, Sendable {
     }
 
     public func point(at along: Double) -> WalkPoint {
-        guard along > 0 else { return points[0] }
-        guard let index = distances.firstIndex(where: { $0 >= along }), index > 0 else { return points[points.count - 1] }
+        Self.point(at: along, within: 0...(points.count - 1), points: points, distances: distances)
+    }
+
+    private static func point(at along: Double, within bounds: ClosedRange<Int>,
+                              points: [WalkPoint], distances: [Double]) -> WalkPoint {
+        guard along > distances[bounds.lowerBound] else { return points[bounds.lowerBound] }
+        guard let index = bounds.first(where: { distances[$0] >= along }) else { return points[bounds.upperBound] }
         let t = (along - distances[index - 1]) / (distances[index] - distances[index - 1])
         let a = points[index - 1], b = points[index]
         return WalkPoint(latitude: a.latitude + t * (b.latitude - a.latitude),

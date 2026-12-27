@@ -36,6 +36,53 @@ struct WalkPathTests {
         #expect(WalkPath.Turn(degrees: 180) == .uTurn)
     }
 
+    @Test(arguments: [6.0, 11.0, 12.0, 13.0, 20.0])
+    func adjacentTurnsStayDistinct(separation: Double) throws {
+        for side in [-1.0, 1.0] {
+            let offset = side * separation
+            let a = point(0, 0), b = point(0, 100), c = point(offset, 100), d = point(offset, 200)
+            let route = try #require(WalkPath(steps: [
+                ("First", [a, b]),
+                ("Second", [b, point(offset / 2, 100), c]),
+                ("Arrive", [c, d])
+            ]))
+            let first = try #require(route.nextTurn(after: 30))
+            #expect(first.step.turn == (side < 0 ? .left : .right))
+            #expect(abs(first.distance - 70) < 0.1)
+            let second = try #require(route.nextTurn(after: 100))
+            #expect(second.step.turn == (side < 0 ? .right : .left))
+            #expect(abs(second.distance - separation) < 0.1)
+            #expect(route.nextTurn(after: 100 + separation) == nil)
+        }
+    }
+
+    @Test func roundedCornerUsesNearbyHeadings() throws {
+        let route = try #require(WalkPath(steps: [
+            ("Right", [point(0, 0), point(0, 98), point(1, 99)]),
+            ("Arrive", [point(1, 99), point(2, 100), point(100, 100)])
+        ]))
+        #expect(route.steps.first?.turn == .right)
+    }
+
+    @Test func shortBendWithinOneStepDoesNotCancelTheTurn() throws {
+        for side in [-1.0, 1.0] {
+            let corner = point(22.5, side * 4)
+            let route = try #require(WalkPath(steps: [
+                ("Turn", [point(0, 0), point(20, 0), point(22, side * 3), corner]),
+                ("Arrive", [corner, point(90, side * 4)])
+            ]))
+            #expect(route.steps.first?.turn == (side > 0 ? .right : .left))
+        }
+    }
+
+    @Test func tinyJogDoesNotCreateATurn() throws {
+        let route = try #require(WalkPath(steps: [
+            ("Straight", [point(0, 0), point(0, 50)]),
+            ("Arrive", [point(0, 50), point(3, 50), point(3, 100)])
+        ]))
+        #expect(route.steps.first?.turn == .straight)
+    }
+
     @Test func positionFollowsTheWalker() {
         let position = path.position(of: point(60, 110))
         #expect(abs(position.along - 160) < 1)
