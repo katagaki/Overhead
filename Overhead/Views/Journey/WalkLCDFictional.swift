@@ -4,13 +4,14 @@ import Backbone
 struct WalkLCDFictional: View {
     let style: TrainLCDStyle
     let content: WalkLCDContent
+    let orientation: TrainLCDOrientation
 
     var body: some View {
         let ja = content.showing(.ja)
         if style == .kivotos {
-            MillenniumWalk(walk: ja)
+            MillenniumWalk(walk: ja, left: orientation == .left)
         } else {
-            ExpressWalk(ja: ja, en: content.showing(.en), neon: style == .neon)
+            ExpressWalk(ja: ja, en: content.showing(.en), neon: style == .neon, left: orientation == .left)
         }
     }
 }
@@ -28,7 +29,7 @@ private struct WalkStop {
 
 private extension WalkLCDContent {
     var stops: [WalkStop] {
-        guard let path, !isEstimate else { return [] }
+        guard let path else { return [] }
         let first = path.stepIndex(at: progress.along)
         return path.steps.indices.dropFirst(first).prefix(5).map { index in
             let step = path.steps[index]
@@ -40,10 +41,12 @@ private extension WalkLCDContent {
 
 private struct MillenniumWalk: View {
     let walk: WalkLCDContent
+    let left: Bool
     private typealias Panel = MillenniumLCDView
 
     var body: some View {
-        let later = Array(walk.stops.dropFirst().prefix(2).filter { $0.turn != nil }.reversed())
+        let later = walk.stops.dropFirst().prefix(2).filter { $0.turn != nil }
+        let indices = left ? Array(later.indices.reversed()) : Array(later.indices)
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 VStack(spacing: 0) {
@@ -63,8 +66,8 @@ private struct MillenniumWalk: View {
             }
             .padding(.horizontal, 10).frame(height: 34)
             HStack(spacing: 0) {
-                timing.frame(width: 98)
-                ForEach(later.indices, id: \.self) { index in
+                if left { timing } else { current(expanded: later.isEmpty) }
+                ForEach(indices, id: \.self) { index in
                     let stop = later[index]
                     VStack(spacing: 2) {
                         Image(systemName: stop.symbol).font(.system(size: 16, weight: .bold))
@@ -75,20 +78,7 @@ private struct MillenniumWalk: View {
                     .frame(maxWidth: .infinity)
                     .padding(.bottom, 16)
                 }
-                VStack(spacing: 0) {
-                    if let distance = walk.distanceText {
-                        HStack(spacing: 4) {
-                            Image(systemName: walk.symbolName).font(.system(size: 25, weight: .black))
-                            Text(verbatim: distance).font(.system(size: 23, weight: .heavy))
-                        }
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                    }
-                    Text(verbatim: walk.turnText).font(.system(size: 13, weight: .heavy))
-                }
-                .padding(.horizontal, 4).padding(.bottom, 16)
-                .frame(minWidth: 118, maxWidth: later.isEmpty ? .infinity : 118, maxHeight: .infinity)
-                .background(Panel.highlightYellow)
-                Color.clear.frame(width: 17)
+                if left { current(expanded: later.isEmpty) } else { timing }
             }
             .foregroundStyle(Panel.panelNavy)
             .background {
@@ -97,13 +87,35 @@ private struct MillenniumWalk: View {
                     .frame(width: 115)
             }
             .background(.white)
-            .overlay(alignment: .bottom) { band(count: later.count) }
+            .overlay(alignment: .bottom) {
+                if walk.path != nil { band(count: later.count) }
+            }
             .clipShape(RoundedRectangle(cornerRadius: 4))
             .padding([.horizontal, .bottom], 8)
         }
         .background(Panel.panelNavy)
         .environment(\.colorScheme, .light)
         .walkLCDFrame(width: 360, height: 116)
+    }
+
+    private func current(expanded: Bool) -> some View {
+        VStack(spacing: 0) {
+            if let distance = walk.distanceText {
+                HStack(spacing: 4) {
+                    Image(systemName: walk.symbolName).font(.system(size: 25, weight: .black))
+                    Text(verbatim: distance).font(.system(size: 23, weight: .heavy))
+                }
+                .lineLimit(1).minimumScaleFactor(0.6)
+            }
+            Text(verbatim: walk.turnText).font(.system(size: 13, weight: .heavy))
+            if walk.isEstimate {
+                Text(verbatim: walk.language.noWalkingRouteLabel).font(.system(size: 10, weight: .bold))
+            }
+        }
+        .padding(.horizontal, 4).padding(.bottom, walk.path == nil ? 0 : 16)
+        .frame(minWidth: 118, maxWidth: expanded ? .infinity : 118, maxHeight: .infinity)
+        .background(Panel.highlightYellow)
+        .padding(left ? .trailing : .leading, walk.path == nil ? 0 : 17)
     }
 
     private var timing: some View {
@@ -118,20 +130,27 @@ private struct MillenniumWalk: View {
         }
         .lineLimit(1).minimumScaleFactor(0.7)
         .foregroundStyle(walk.isLate ? Panel.arrowRed : Panel.panelNavy)
-        .padding(.bottom, 16)
+        .frame(width: 98)
+        .padding(.bottom, walk.path == nil ? 0 : 16)
     }
 
     private func band(count: Int) -> some View {
-        HStack(spacing: 0) {
-            WalkSymbol(name: walk.kind == .toStation ? "tram.fill" : "flag.checkered", size: walk.kind == .toStation ? 9 : 8)
-                .foregroundStyle(.white)
-                .frame(width: 15, height: 15)
-                .background(Panel.panelNavy, in: Circle())
-                .frame(width: 98)
-            ForEach(0..<count, id: \.self) { _ in node.frame(maxWidth: .infinity) }
+        let end = WalkSymbol(name: walk.kind == .toStation ? "tram.fill" : "flag.checkered", size: walk.kind == .toStation ? 9 : 8)
+            .foregroundStyle(.white)
+            .frame(width: 15, height: 15)
+            .background(Panel.panelNavy, in: Circle())
+            .frame(width: 98)
+        let start = HStack(spacing: 0) {
+            let arrow = MillenniumArrowShape(pointsLeading: left).fill(Panel.arrowRed)
+                .frame(width: 11, height: 10).frame(width: 17)
+            if !left { arrow }
             node.frame(minWidth: 118, maxWidth: count == 0 ? .infinity : 118)
-            MillenniumArrowShape(pointsLeading: true).fill(Panel.arrowRed).frame(width: 11, height: 10)
-                .frame(width: 17)
+            if left { arrow }
+        }
+        return HStack(spacing: 0) {
+            if left { end } else { start }
+            ForEach(0..<count, id: \.self) { _ in node.frame(maxWidth: .infinity) }
+            if left { start } else { end }
         }
         .background(Panel.bandBlue.frame(height: 2.5))
         .frame(height: 18)
@@ -146,6 +165,7 @@ private struct ExpressWalk: View {
     let ja: WalkLCDContent
     let en: WalkLCDContent
     let neon: Bool
+    let left: Bool
 
     private var accent: Color { Color(hex: neon ? "#55E7CF" : "#F3D58B") }
     private var ink: Color { Color(hex: neon ? "#071A29" : "#101831") }
@@ -158,7 +178,7 @@ private struct ExpressWalk: View {
             Group {
                 if neon {
                     HStack(spacing: 0) {
-                        if let path = ja.path, !ja.isEstimate {
+                        if let path = ja.path {
                             VStack(spacing: 0) {
                                 HStack(spacing: 5) {
                                     LCDPositionArrow(left: false, moving: true)
@@ -253,18 +273,19 @@ private struct ExpressWalk: View {
 
     private var route: some View {
         let stops = ja.stops
+        let indices = left ? Array(stops.indices.reversed()) : Array(stops.indices)
         return HStack(spacing: 0) {
-            ForEach(stops.indices.reversed(), id: \.self) { index in
+            ForEach(indices, id: \.self) { index in
                 let stop = stops[index]
                 VStack(spacing: 0) {
                     Text(verbatim: stop.distance).font(LCDFont.latin(size: 11, weight: .bold)).foregroundStyle(accent)
                     ZStack {
                         HStack(spacing: 0) {
-                            Rectangle().fill(index == stops.count - 1 ? .clear : accent)
-                            Rectangle().fill(index == 0 ? .clear : accent)
+                            Rectangle().fill(index == indices.first ? .clear : accent)
+                            Rectangle().fill(index == indices.last ? .clear : accent)
                         }.frame(height: 3)
                         if index == 0 {
-                            LCDPositionArrow(left: true, moving: true).fill(accent).frame(width: 16, height: 13)
+                            LCDPositionArrow(left: left, moving: true).fill(accent).frame(width: 16, height: 13)
                         } else {
                             Circle().fill(ink).strokeBorder(accent, lineWidth: 2).frame(width: 10, height: 10)
                         }

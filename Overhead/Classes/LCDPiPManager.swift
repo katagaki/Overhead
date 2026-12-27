@@ -360,17 +360,17 @@ extension JourneySession {
         guard let state = positionState else { return nil }
         let defaults = UserDefaults.standard
         let style = TrainLCDStyle(stored: defaults.string(forKey: TrainLCDStyle.storageKey) ?? "")
+        let orientation = defaults.string(forKey: TrainLCDOrientation.storageKey).flatMap(TrainLCDOrientation.init) ?? .left
         let lcd = Group {
             if isWalking, let walkGuide {
-                WalkLCDView(guide: walkGuide, style: style, journey: journey, lineColor: currentLineColor)
+                WalkLCDView(guide: walkGuide, style: style, journey: journey, lineColor: currentLineColor, orientation: orientation)
             } else {
                 StyledTrainLCDView(
                     style: style,
                     journey: journey,
                     state: state,
                     lineColor: currentLineColor,
-                    orientation: defaults.string(forKey: TrainLCDOrientation.storageKey)
-                        .flatMap(TrainLCDOrientation.init) ?? .left,
+                    orientation: orientation,
                     selectedCar: lcdCarNumber
                 )
             }

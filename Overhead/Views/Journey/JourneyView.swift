@@ -209,15 +209,17 @@ struct JourneyView: View {
 
     @ViewBuilder
     private func lcd(journey: Journey, state: TrainPositionState) -> some View {
+        let style = TrainLCDStyle(stored: lcdStyleRaw)
+        let orientation = TrainLCDOrientation(rawValue: lcdOrientationRaw) ?? .left
         if session.isWalking, let guide = session.walkGuide {
-            WalkLCDView(guide: guide, style: TrainLCDStyle(stored: lcdStyleRaw), journey: journey, lineColor: lineColor)
+            WalkLCDView(guide: guide, style: style, journey: journey, lineColor: lineColor, orientation: orientation)
         } else {
             StyledTrainLCDView(
-                style: TrainLCDStyle(stored: lcdStyleRaw),
+                style: style,
                 journey: journey,
                 state: state,
                 lineColor: lineColor,
-                orientation: TrainLCDOrientation(rawValue: lcdOrientationRaw) ?? .left,
+                orientation: orientation,
                 selectedCar: session.lcdCarNumber
             )
         }
