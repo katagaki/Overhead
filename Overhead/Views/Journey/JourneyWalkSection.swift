@@ -92,13 +92,9 @@ struct JourneyWalkSection: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            if isExpanded {
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach(steps, id: \.start) { step in
-                        stepRow(step, isLast: step == steps.last,
-                                isNow: isCurrent && steps.last { $0.start <= guide.progress.along + 0.5 } == step)
-                    }
-                }
+            if isExpanded, let path = route?.directions, !steps.isEmpty {
+                minimap(path, steps: steps)
+                    .transition(.opacity)
             }
             if canSwitch { switchButton }
         }
@@ -125,22 +121,25 @@ struct JourneyWalkSection: View {
         .foregroundStyle(.secondary)
     }
 
-    private func stepRow(_ step: WalkPath.Step, isLast: Bool, isNow: Bool) -> some View {
-        HStack(alignment: .lastTextBaseline, spacing: 8) {
-            Image(systemName: isLast ? "flag.checkered" : step.turn.symbolName)
-                .font(.system(size: 13, weight: .semibold))
-                .frame(width: 20)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: WalkDistance.text(step.length))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Text(step.instruction)
-                    .font(.subheadline.weight(isNow ? .semibold : .regular))
-            }
+    private func minimap(_ path: WalkPath, steps: [WalkPath.Step]) -> some View {
+        // Redrawn on a timer so an outdated position disappears.
+        TimelineView(.periodic(from: .now, by: 15)) { _ in
+            WalkRouteMap(
+                path: path,
+                progress: isCurrent ? guide.progress.forDisplay(at: .now) : .init(),
+                palette: .init(route: Color(hex: "#0A7AFF"), lineWidth: 4.5, corner: 20),
+                endsAtStation: kind == .toStation,
+                isOverview: !isCurrent
+            )
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(isNow ? .isSelected : [])
+        .frame(maxWidth: 480)
+        .frame(height: 200)
+        .background(Color(uiColor: .secondarySystemBackground), in: .rect(cornerRadius: 20))
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isImage)
+        .accessibilityLabel(Text(verbatim: steps
+            .map { "\(WalkDistance.text($0.length)), \($0.instruction)" }
+            .joined(separator: "\n")))
     }
 
     private var switchButton: some View {
