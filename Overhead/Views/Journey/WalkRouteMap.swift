@@ -21,11 +21,14 @@ struct WalkRouteMap: View {
     let progress: WalkGuide.Progress
     let palette: Palette
     let endsAtStation: Bool
+    /// Marks where the walk starts instead of the next turn.
+    var isOverview = false
 
     @ObservedObject private var maps = WalkMapStore.shared
     @Environment(\.colorScheme) private var colorScheme
 
     private static let inset: CGFloat = 16
+    private var compassPadding: CGFloat { max(4, palette.corner / 2) }
 
     var body: some View {
         GeometryReader { geo in
@@ -84,7 +87,12 @@ struct WalkRouteMap: View {
             let destination = place(path.points[path.points.count - 1])
             let end = marker(at: destination, radius: 9 * unit, avoiding: here.map { [$0] } ?? [], in: size, line: line)
             drawLeader(in: &context, from: destination, to: end, unit: unit)
-            if let next = path.nextTurn(after: progress.along) {
+            if isOverview {
+                let start = place(path.points[0])
+                dot(start, 5, palette.casing)
+                dot(start, 3.8, palette.end)
+                dot(start, 1.6, palette.endSymbol)
+            } else if let next = path.nextTurn(after: progress.along) {
                 let corner = place(path.point(at: next.step.end))
                 let center = marker(at: corner, radius: 6 * unit, avoiding: [end, here].compactMap { $0 }, in: size, line: line)
                 drawLeader(in: &context, from: corner, to: center, unit: unit)
@@ -115,7 +123,8 @@ struct WalkRouteMap: View {
             }
             .font(.system(size: 8, weight: .bold))
             .opacity(0.6)
-            .padding(4)
+            .padding(compassPadding)
+            .accessibilityHidden(true)
         }
     }
 
@@ -124,7 +133,7 @@ struct WalkRouteMap: View {
         let bounds = CGRect(origin: .zero, size: size).insetBy(dx: radius, dy: radius)
         func fits(_ point: CGPoint) -> Bool {
             guard bounds.contains(point) else { return false }
-            if point.x > size.width - 19 - radius && point.y < 13 + radius { return false }
+            if point.x > size.width - 15 - compassPadding - radius && point.y < 9 + compassPadding + radius { return false }
             if point.x < 38 + radius && point.y > size.height - 12 - radius { return false }
             return points.allSatisfy { hypot(point.x - $0.x, point.y - $0.y) > 16 * unit }
         }
