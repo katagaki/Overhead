@@ -77,23 +77,7 @@ extension Journey {
     }
 
     func lcdLinearRoute(_ state: TrainPositionState, expand: Bool) -> (stations: [Station], focus: Int) {
-        let path = journeyStations
-        let focus = state.currentStationIndex ?? state.segmentTo
-        guard expand, hasSchedule, path.indices.contains(focus),
-              let first = service.timetable.first?.stationId,
-              let last = service.timetable.last?.stationId,
-              let start = line.stations.firstIndex(where: { $0.id == first }),
-              let end = line.stations.firstIndex(where: { $0.id == last }) else { return (path, focus) }
-        let ordered = start <= end ? Array(line.stations[start...end]) : Array(line.stations[end...start].reversed())
-        // A loop crossing its seam or a turnback cannot be represented
-        // by the slice between the first and last calls.
-        var remaining = ordered[...]
-        for call in service.timetable {
-            guard let stop = remaining.firstIndex(where: { $0.id == call.stationId }) else { return (path, focus) }
-            remaining = remaining[(stop + 1)...]
-        }
-        guard let index = ordered.firstIndex(where: { $0.id == path[focus].id }) else { return (path, focus) }
-        return (ordered, index)
+        linearServiceRoute(state, expand: expand)
     }
 
     // A Chiyoda through train can run in either direction, so Jōban
