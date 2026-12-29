@@ -508,7 +508,49 @@ struct JourneyCallTests {
     }
 
     @Test(arguments: [false, true])
-    func nonstopExpressKeepsIntermediateStations(reverse: Bool) {
+    func onboardExpressShowsTheTrainPastEarlyAlighting(reverse: Bool) throws {
+        let trip = journey(scheduled: true, reverse: reverse, short: true)
+        let passing = trip.passengerPosition(position(1))
+        let route = try #require(OnboardRoute(journey: trip, state: passing))
+        #expect(route.stations.count == 5)
+        #expect(route.calls == [0, 2, 4])
+        #expect(route.station.id == "station-2")
+        #expect(route.stations.last?.id == trip.service.destinationStationId)
+        #expect(route.position == 0.9)
+        #expect(route.stopPosition == 0.45)
+        #expect(route.skipsBeforeCall == 1)
+        #expect(route.upcomingStations(limit: 4) == 1..<5)
+        #expect(route.upcomingStations(limit: 1) == 2..<3)
+        let stopped = try #require(OnboardRoute(journey: trip, state: position(2)))
+        #expect(stopped.position == 2)
+        #expect(stopped.stopPosition == 1)
+        #expect(OnboardRoute(journey: trip, state: position(3)) == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func onboardMapKeepsUntimedStops(reverse: Bool) throws {
+        let trip = journey(scheduled: false, reverse: reverse)
+        let route = try #require(OnboardRoute(journey: trip, state: position(1)))
+        #expect(route.calls == Array(0..<5))
+        #expect(route.station.id == (reverse ? "station-3" : "station-1"))
+        #expect(route.stopPosition == 1)
+    }
+
+    @Test(arguments: [false, true])
+    func onboardMapSeparatesConnectingTrains(scheduled: Bool) throws {
+        let trip = journey(scheduled: scheduled, change: true)
+        var approaching = position(2)
+        approaching.currentStationIndex = nil
+        let before = try #require(OnboardRoute(journey: trip, state: approaching))
+        #expect(before.stations.map(\.id) == ["station-0", "station-1", "station-2"])
+        #expect(before.station.id == "station-2")
+        let after = try #require(OnboardRoute(journey: trip, state: position(2)))
+        #expect(after.stations.map(\.id) == ["station-2", "station-3", "station-4"])
+        #expect(after.stopPosition == 0)
+    }
+
+    @Test(arguments: [false, true])
+    func nonstopExpressKeepsIntermediateStations(reverse: Bool) throws {
         let line = journey(scheduled: true).line
         let path = reverse ? Array(line.stations.reversed()) : line.stations
         let calls = [path[0], path[4]].enumerated().map { i, station in
@@ -521,6 +563,16 @@ struct JourneyCallTests {
                            alightingStationId: path[4].id, startedAt: day.midday, serviceDay: day)
         #expect(trip.physicalStations(isLoop: false).map(\.id) == path.map(\.id))
         #expect(trip.physicalStations(isLoop: true).map(\.id) == calls.map(\.stationId))
+        let state = TrainPositionState(progress: 0.2, segmentFrom: 0, segmentTo: trip.journeyStations.count - 1,
+                                       segmentProgress: 0.2, currentStationIndex: nil, nextStationName: "",
+                                       nextStationNameEn: "", delayMinutes: 0, estimatedArrival: day.midday,
+                                       status: .onTime, trackingModeRaw: "Timetable")
+        let route = try #require(OnboardRoute(journey: trip, state: state))
+        #expect(route.position == 0.8)
+        #expect(route.skipsBeforeCall == 3)
+        #expect(route.upcomingStations(limit: 4) == 1..<5)
+        #expect(route.upcomingStations(limit: 2) == 3..<5)
+        #expect(route.focus == 4)
     }
 
     @Test func loopUsesTheReturnVisitForTimesAndDoors() {
@@ -543,6 +595,10 @@ struct JourneyCallTests {
             #expect(ride.upcomingTimetable(from: arrival).first?.arrivalTime == "08:05")
             #expect(ride.upcomingTimetable(from: arrival).first?.arrivalDoorSide == .right)
             #expect(ride.remainingServiceCalls(from: arrival).map(\.id) == ["station-0", "station-1"])
+            let map = OnboardRoute(journey: ride, state: arrival)
+            #expect(map?.station.id == "station-0")
+            #expect(map?.focus == 5 - boarding)
+            #expect(map?.stations.last?.id == "station-1")
         }
     }
 

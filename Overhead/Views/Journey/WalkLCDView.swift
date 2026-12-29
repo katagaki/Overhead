@@ -65,6 +65,8 @@ struct WalkLCDStyledScreen: View {
         switch style {
         case .ledMatrix, .shinkansen, .tube, .find:
             WalkLCDStrip(style: style, content: content)
+        case .sydneyMetro, .waratah, .waratahClassic, .mariyung, .hcmt, .hcmtMap, .xtrapolis, .xtrapolisMap, .siemens, .comeng:
+            AustralianWalkLCD(style: style, content: content.showing(.en), orientation: orientation)
         case .kivotos, .neon, .galaxy:
             WalkLCDFictional(style: style, content: content, orientation: orientation)
         case .tokyoMetro, .hankyu, .mrt, .keisei, .keiseiWide:

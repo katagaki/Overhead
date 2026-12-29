@@ -81,7 +81,7 @@ extension TrainLCDStyle {
         switch self {
         case .keihinTohoku, .keihinTohokuNumbered:
             return !journey.line.isCustom && journey.service.usesYokohamaFormation ? 8 : 10
-        case .joban, .jobanRenewed, .rinkai, .rinkaiClassic, .rinkai71000: return 10
+        case .joban, .jobanRenewed, .rinkai, .rinkaiClassic, .rinkai71000, .mariyung: return 10
         case .neon, .galaxy:
             // Use the line's formation when its guides agree. Otherwise simulate ten cars.
             if !journey.line.isCustom,
@@ -163,14 +163,14 @@ struct StyledTrainLCDView: View {
         case .neon, .galaxy: true
         case .tokyoMetro, .joban, .jobanRenewed, .yamanote, .yamanoteClassic, .keihinTohoku, .keihinTohokuNumbered,
              .keisei, .keiseiWide, .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressClassic, .rinkai, .rinkaiClassic, .rinkai71000, .hankyu: true
-        default: false
+        default: style.isAustralian
         }
     }
 
     private var passengerState: TrainPositionState {
         let showOrigin: Bool = switch style {
         case .ledMatrix, .shinkansen, .tsukubaExpress, .tsukubaExpressFullWidth, .tsukubaExpressClassic: true
-        default: false
+        default: style.isAustralian
         }
         return journey.passengerPosition(state, showOriginBeforeDeparture: showOrigin)
     }
@@ -234,7 +234,8 @@ struct StyledTrainLCDView: View {
             }
             return ([summary] + [state.lcdServiceStatus?.localizedJaEn].compactMap { $0 } + alerts).joined(separator: ". ")
         }
-        if (style == .neon || style == .galaxy || style == .ledMatrix), let status = state.lcdServiceStatus {
+        if (style == .neon || style == .galaxy || style == .ledMatrix || style.isAustralian),
+           let status = state.lcdServiceStatus {
             return summary + ". " + status.localizedJaEn
         }
         guard style == .tokyoMetro, journey.line.id == "Railway:TokyoMetro.Ginza" else { return summary }
@@ -291,6 +292,9 @@ struct StyledTrainLCDView: View {
         case .mrt:
             MRTLCDView(journey: journey, state: passengerState, lineColor: lineColor,
                        orientation: orientation)
+        case .sydneyMetro, .waratah, .waratahClassic, .mariyung, .hcmt, .hcmtMap, .xtrapolis, .xtrapolisMap, .siemens, .comeng:
+            AustralianTrainLCD(style: style, journey: journey, state: passengerState,
+                               lineColor: lineColor, orientation: orientation, walkingChange: walkingChange)
         }
     }
 }

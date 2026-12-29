@@ -258,8 +258,6 @@ private struct LCDCarPickerSection: View {
 
 // MARK: - Preview Cell
 
-/// Renders each fixed sample LCD once into a cached thumbnail so scrolling and
-/// selection never run 23 live `TimelineView`s or Liquid Glass bezels.
 @MainActor
 private enum LCDStyleThumbnailCache {
     struct Key: Hashable {
@@ -282,6 +280,7 @@ private enum LCDStyleThumbnailCache {
         case .ledMatrix: Date(timeIntervalSinceReferenceDate: 3.05)
         case .shinkansen: journey.startedAt.addingTimeInterval(2.21)
         case .tube: Date(timeIntervalSinceReferenceDate: 4.27)
+        case .waratahClassic: journey.startedAt
         default: Date(timeIntervalSinceReferenceDate: 0)
         }
     }
