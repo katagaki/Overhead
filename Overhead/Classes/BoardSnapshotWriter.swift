@@ -176,7 +176,7 @@ nonisolated enum BoardSnapshotWriter {
         case .semiExpress, .sectionSemiExpress, .commuterSemiExpress,
              .express, .sectionExpress, .rapidExpress, .commuterExpress:
             return .express
-        case .liner, .rapidLimitedExpress, .limitedExpress, .commuterLimitedExpress:
+        case .liner, .rapidLimitedExpress, .semiLimitedExpress, .limitedExpress, .commuterLimitedExpress:
             return .limited
         @unknown default:
             return .local

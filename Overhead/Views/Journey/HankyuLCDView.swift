@@ -780,7 +780,7 @@ struct HankyuLCDView: View {
         let readings = [
             "普通": "ふつう", "特急": "とっきゅう", "急行": "きゅうこう", "準急": "じゅんきゅう",
             "快速": "かいそく", "快速急行": "かいそくきゅうこう", "通勤急行": "つうきんきゅうこう",
-            "通勤特急": "つうきんとっきゅう", "通勤準急": "つうきんじゅんきゅう"
+            "準特急": "じゅんとっきゅう", "通勤特急": "つうきんとっきゅう", "通勤準急": "つうきんじゅんきゅう"
         ]
         let service = journey.displayTrainType(at: state)
         let text: String
@@ -795,7 +795,7 @@ struct HankyuLCDView: View {
         }
         let tint: Color
         switch service {
-        case .limitedExpress, .commuterLimitedExpress, .rapidLimitedExpress: tint = Color(hex: "#BD1B20")
+        case .semiLimitedExpress, .limitedExpress, .commuterLimitedExpress, .rapidLimitedExpress: tint = Color(hex: "#BD1B20")
         case .express, .commuterExpress, .rapidExpress: tint = Color(hex: "#DF740F")
         // Hankyu's Kobe and Takarazuka service keys distinguish these from local.
         case .semiExpress, .commuterSemiExpress: tint = Color(hex: "#00834F")

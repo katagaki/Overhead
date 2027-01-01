@@ -260,6 +260,7 @@ struct LEDMatrixView: View {
         case .commuterExpress: service = "Commuter Express"
         case .commuterSemiExpress: service = "Commuter Semi Express"
         case .rapidLimitedExpress: service = "Rapid Limited Express"
+        case .semiLimitedExpress: service = "Semi-Limited Express"
         case .commuterLimitedExpress: service = "Commuter Limited Express"
         default: service = journey.service.trainType.displayNameEn
         }

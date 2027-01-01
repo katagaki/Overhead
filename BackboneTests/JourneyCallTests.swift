@@ -6,6 +6,17 @@ import Testing
 struct JourneyCallTests {
     private let day = ServiceDay(year: 2026, month: 12, day: 16)
 
+    @Test func semiLimitedExpressLabels() throws {
+        let type = try JSONDecoder().decode(TrainService.TrainType.self, from: Data(#""SemiLimitedExpress""#.utf8))
+        #expect(type == .semiLimitedExpress)
+        #expect(type.skipsStations)
+        #expect(type.displayNameJa == "準特急")
+        #expect(type.displayNameEn == "Semi-Ltd. Exp.")
+        #expect(type.displayNameKo == "준특급")
+        #expect(type.displayNameZhHans == "准特急")
+        #expect(type.displayNameZhHant == "準特急")
+    }
+
     @Test func skyAccessServiceNames() {
         let sky = "Railway:Keisei.NaritaSkyAccess"
         let main = "Railway:Keisei.Main"

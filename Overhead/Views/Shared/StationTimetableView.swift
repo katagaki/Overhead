@@ -363,7 +363,7 @@ struct StationTimetableView: View {
         case .semiExpress, .sectionSemiExpress, .commuterSemiExpress,
              .express, .sectionExpress, .rapidExpress, .commuterExpress:
             return .orange
-        case .liner, .rapidLimitedExpress, .limitedExpress, .commuterLimitedExpress:
+        case .liner, .rapidLimitedExpress, .semiLimitedExpress, .limitedExpress, .commuterLimitedExpress:
             return .purple
         @unknown default:
             return .primary
